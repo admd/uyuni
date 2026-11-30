@@ -157,6 +157,8 @@ import com.redhat.rhn.domain.config.ConfigFileState;
 import com.redhat.rhn.domain.config.ConfigFileType;
 import com.redhat.rhn.domain.config.ConfigInfo;
 import com.redhat.rhn.domain.config.ConfigRevision;
+import com.redhat.rhn.domain.containerregistry.ContainerRegistry;
+import com.redhat.rhn.domain.containerregistry.ContainerRegistryMirror;
 import com.redhat.rhn.domain.contentmgmt.ContentEnvironment;
 import com.redhat.rhn.domain.contentmgmt.ContentEnvironmentDiff;
 import com.redhat.rhn.domain.contentmgmt.ContentFilter;
@@ -485,6 +487,8 @@ public class AnnotationRegistry {
             ConfigUploadMtimeAction.class,
             ConfigVerifyAction.class,
             ContactMethod.class,
+            ContainerRegistry.class,
+            ContainerRegistryMirror.class,
             ContentEnvironment.class,
             ContentEnvironmentDiff.class,
             ContentFilter.class,

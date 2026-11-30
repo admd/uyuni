@@ -27,8 +27,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.Temporal;
-import jakarta.persistence.TemporalType;
 
 /**
  * A single (repository, tag, architecture) tuple mirrored locally from a
@@ -135,7 +133,6 @@ public class ContainerRegistryMirror extends BaseDomainHelper {
      * @return the date of the last sync attempt, or null if never synced
      */
     @Column(name = "last_sync_date")
-    @Temporal(TemporalType.TIMESTAMP)
     public Date getLastSyncDate() {
         return lastSyncDate;
     }

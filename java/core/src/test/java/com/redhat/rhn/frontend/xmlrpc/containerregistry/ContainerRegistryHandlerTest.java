@@ -1,0 +1,143 @@
+/*
+ * Copyright (c) 2026 SUSE LLC
+ *
+ * This software is licensed to you under the GNU General Public License,
+ * version 2 (GPLv2). There is NO WARRANTY for this software, express or
+ * implied, including the implied warranties of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
+ * along with this software; if not, see
+ * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+package com.redhat.rhn.frontend.xmlrpc.containerregistry;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
+import com.redhat.rhn.domain.containerregistry.ContainerRegistry;
+import com.redhat.rhn.domain.containerregistry.ContainerRegistryMirror;
+import com.redhat.rhn.frontend.xmlrpc.BaseHandlerTestCase;
+import com.redhat.rhn.frontend.xmlrpc.InvalidParameterException;
+import com.redhat.rhn.frontend.xmlrpc.NoSuchContainerRegistryException;
+import com.redhat.rhn.frontend.xmlrpc.NoSuchContainerRegistryMirrorException;
+import com.redhat.rhn.testing.TestUtils;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+public class ContainerRegistryHandlerTest extends BaseHandlerTestCase {
+
+    private final ContainerRegistryHandler handler = new ContainerRegistryHandler();
+
+    @Test
+    public void testCreateAndGetRegistry() {
+        int ret = handler.create(admin, "registry.mgr", "registry.suse.com", null);
+        assertEquals(1, ret);
+
+        ContainerRegistry registry = handler.getDetails(admin, "registry.mgr");
+        assertEquals("registry.mgr", registry.getLabel());
+        assertEquals("registry.suse.com", registry.getUri());
+        assertNull(registry.getCreds(), "no credentials expected");
+
+        try {
+            handler.create(admin, "registry.mgr", "registry.suse.com", null);
+            fail("Should throw InvalidParameterException.");
+        }
+        catch (InvalidParameterException e) {
+            assertEquals("Container registry already exists.", e.getMessage());
+        }
+    }
+
+    @Test
+    public void testGetDetailsNoSuchRegistry() {
+        try {
+            handler.getDetails(admin, "does-not-exist");
+            fail("Should throw NoSuchContainerRegistryException.");
+        }
+        catch (NoSuchContainerRegistryException e) {
+            TestUtils.assertContains(e.getMessage(), "does-not-exist");
+        }
+    }
+
+    @Test
+    public void testDeleteRegistry() {
+        int ret = handler.create(admin, "registry.mgr", "registry.suse.com", null);
+        assertEquals(1, ret);
+
+        ret = handler.delete(admin, "registry.mgr");
+        assertEquals(1, ret);
+
+        try {
+            handler.getDetails(admin, "registry.mgr");
+            fail("Should throw NoSuchContainerRegistryException.");
+        }
+        catch (NoSuchContainerRegistryException e) {
+            TestUtils.assertContains(e.getMessage(), "registry.mgr");
+        }
+    }
+
+    @Test
+    public void testSetDetails() {
+        Map<String, String> creds = new HashMap<>();
+        creds.put("username", "admin");
+        creds.put("password", "secret");
+        int ret = handler.create(admin, "registry.mgr", "registry.suse.com", creds);
+        assertEquals(1, ret);
+
+        ContainerRegistry registry = handler.getDetails(admin, "registry.mgr");
+        assertNotNull(registry.getCreds(), "credentials expected");
+
+        Map<String, String> details = new HashMap<>();
+        details.put("uri", "registry.opensuse.org");
+        details.put("username", "");
+        ret = handler.setDetails(admin, "registry.mgr", details);
+        assertEquals(1, ret);
+
+        registry = handler.getDetails(admin, "registry.mgr");
+        assertEquals("registry.opensuse.org", registry.getUri());
+        assertNull(registry.getCreds(), "credentials should have been unset");
+    }
+
+    @Test
+    public void testAddListRemoveMirror() {
+        int ret = handler.create(admin, "registry.mgr", "registry.suse.com", null);
+        assertEquals(1, ret);
+
+        ret = handler.addMirror(admin, "registry.mgr", "suse/kea", "3.0", "amd64");
+        assertEquals(1, ret);
+
+        try {
+            handler.addMirror(admin, "registry.mgr", "suse/kea", "3.0", "amd64");
+            fail("Should throw InvalidParameterException.");
+        }
+        catch (InvalidParameterException e) {
+            assertEquals("This repository/tag/arch is already mirrored.", e.getMessage());
+        }
+
+        List<ContainerRegistryMirror> mirrors = handler.listMirrors(admin, "registry.mgr");
+        assertEquals(1, mirrors.size());
+        assertEquals("suse/kea", mirrors.get(0).getRepository());
+        assertEquals("3.0", mirrors.get(0).getTag());
+        assertEquals("amd64", mirrors.get(0).getArch());
+
+        ret = handler.removeMirror(admin, "registry.mgr", "suse/kea", "3.0", "amd64");
+        assertEquals(1, ret);
+        assertTrue(handler.listMirrors(admin, "registry.mgr").isEmpty());
+
+        try {
+            handler.removeMirror(admin, "registry.mgr", "suse/kea", "3.0", "amd64");
+            fail("Should throw NoSuchContainerRegistryMirrorException.");
+        }
+        catch (NoSuchContainerRegistryMirrorException e) {
+            // expected
+            assertNotNull(e.getMessage());
+        }
+    }
+}

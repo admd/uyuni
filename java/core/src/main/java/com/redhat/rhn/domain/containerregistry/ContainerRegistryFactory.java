@@ -58,10 +58,11 @@ public class ContainerRegistryFactory extends HibernateFactory {
     }
 
     /**
-     * Delete a {@link ContainerRegistry}.
+     * Delete a {@link ContainerRegistry}, and every {@link ContainerRegistryMirror} configured under it.
      * @param registry the registry to delete
      */
     public static void delete(ContainerRegistry registry) {
+        ContainerRegistryMirrorFactory.listByRegistry(registry).forEach(ContainerRegistryMirrorFactory::delete);
         INSTANCE.removeObject(registry);
     }
 
