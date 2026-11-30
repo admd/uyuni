@@ -1661,6 +1661,30 @@ INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.image.store.set_details', 'W', 'Set details of an image store')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.containerregistry.create', 'W', 'Create a new container registry')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.containerregistry.delete', 'W', 'Delete a container registry')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.containerregistry.get_details', 'R', 'Get details of a container registry')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.containerregistry.list_registries', 'R', 'List available container registries')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.containerregistry.set_details', 'W', 'Set details of a container registry')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.containerregistry.add_mirror', 'W', 'Add a repository to mirror from a container registry')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.containerregistry.list_mirrors', 'R', 'List repositories mirrored from a container registry')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.containerregistry.remove_mirror', 'W', 'Stop mirroring a repository')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.kickstart.profile.keys.add_activation_key', 'W', 'Add an activation key association to the kickstart profile')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
