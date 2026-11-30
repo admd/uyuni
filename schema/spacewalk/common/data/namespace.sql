@@ -1685,6 +1685,15 @@ INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.containerregistry.remove_mirror', 'W', 'Stop mirroring a repository')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.containerregistry.sync_now', 'W', 'Trigger immediate synchronization of a container registry')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.containerregistry.schedule_sync', 'W', 'Schedule periodic synchronization of a container registry')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.containerregistry.get_sync_schedule', 'R', 'Get the synchronization schedule of a container registry')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.kickstart.profile.keys.add_activation_key', 'W', 'Add an activation key association to the kickstart profile')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)

@@ -24,15 +24,30 @@ import com.redhat.rhn.frontend.xmlrpc.BaseHandlerTestCase;
 import com.redhat.rhn.frontend.xmlrpc.InvalidParameterException;
 import com.redhat.rhn.frontend.xmlrpc.NoSuchContainerRegistryException;
 import com.redhat.rhn.frontend.xmlrpc.NoSuchContainerRegistryMirrorException;
+import com.redhat.rhn.taskomatic.TaskomaticApi;
 import com.redhat.rhn.testing.TestUtils;
 
+import org.jmock.Expectations;
+import org.jmock.Mockery;
+import org.jmock.imposters.ByteBuddyClassImposteriser;
+import org.jmock.junit5.JUnit5Mockery;
+import org.jmock.lib.concurrent.Synchroniser;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+@ExtendWith(JUnit5Mockery.class)
 public class ContainerRegistryHandlerTest extends BaseHandlerTestCase {
+
+    @RegisterExtension
+    protected final Mockery mockContext = new JUnit5Mockery() {{
+        setThreadingPolicy(new Synchroniser());
+        setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
+    }};
 
     private final ContainerRegistryHandler handler = new ContainerRegistryHandler();
 
@@ -139,5 +154,88 @@ public class ContainerRegistryHandlerTest extends BaseHandlerTestCase {
             // expected
             assertNotNull(e.getMessage());
         }
+    }
+
+    @Test
+    public void testSyncNow() throws Exception {
+        handler.create(admin, "registry.mgr", "registry.suse.com", null);
+        ContainerRegistry registry = handler.getDetails(admin, "registry.mgr");
+
+        TaskomaticApi taskomaticMock = mockContext.mock(TaskomaticApi.class);
+        mockContext.checking(new Expectations() {{
+            oneOf(taskomaticMock).scheduleSingleContainerRegistrySync(with(registry), with(admin));
+        }});
+
+        ContainerRegistryHandler mockedHandler = new ContainerRegistryHandler(taskomaticMock);
+        assertEquals(1, mockedHandler.syncNow(admin, "registry.mgr"));
+    }
+
+    @Test
+    public void testSyncNowTaskomaticDown() throws Exception {
+        handler.create(admin, "registry.mgr", "registry.suse.com", null);
+
+        TaskomaticApi taskomaticMock = mockContext.mock(TaskomaticApi.class);
+        mockContext.checking(new Expectations() {{
+            allowing(taskomaticMock).scheduleSingleContainerRegistrySync(with(any(ContainerRegistry.class)),
+                    with(any(com.redhat.rhn.domain.user.User.class)));
+            will(throwException(new com.redhat.rhn.taskomatic.TaskomaticApiException(new RuntimeException())));
+        }});
+
+        ContainerRegistryHandler mockedHandler = new ContainerRegistryHandler(taskomaticMock);
+        try {
+            mockedHandler.syncNow(admin, "registry.mgr");
+            fail("Should throw TaskomaticApiException.");
+        }
+        catch (com.redhat.rhn.frontend.xmlrpc.TaskomaticApiException e) {
+            // expected
+        }
+    }
+
+    @Test
+    public void testScheduleAndUnscheduleSync() throws Exception {
+        handler.create(admin, "registry.mgr", "registry.suse.com", null);
+        ContainerRegistry registry = handler.getDetails(admin, "registry.mgr");
+        String cronExpr = "0 0 2 ? * *";
+
+        TaskomaticApi taskomaticMock = mockContext.mock(TaskomaticApi.class);
+        mockContext.checking(new Expectations() {{
+            oneOf(taskomaticMock).scheduleContainerRegistrySync(with(registry), with(admin), with(cronExpr));
+            oneOf(taskomaticMock).unscheduleContainerRegistrySync(with(registry), with(admin));
+        }});
+
+        ContainerRegistryHandler mockedHandler = new ContainerRegistryHandler(taskomaticMock);
+        assertEquals(1, mockedHandler.scheduleSync(admin, "registry.mgr", cronExpr));
+        assertEquals(1, mockedHandler.scheduleSync(admin, "registry.mgr", ""));
+    }
+
+    @Test
+    public void testGetSyncSchedule() throws Exception {
+        handler.create(admin, "registry.mgr", "registry.suse.com", null);
+        ContainerRegistry registry = handler.getDetails(admin, "registry.mgr");
+        String cronExpr = "0 0 2 ? * *";
+
+        TaskomaticApi taskomaticMock = mockContext.mock(TaskomaticApi.class);
+        mockContext.checking(new Expectations() {{
+            oneOf(taskomaticMock).getContainerRegistrySyncSchedule(with(registry), with(admin));
+            will(returnValue(cronExpr));
+        }});
+
+        ContainerRegistryHandler mockedHandler = new ContainerRegistryHandler(taskomaticMock);
+        assertEquals(cronExpr, mockedHandler.getSyncSchedule(admin, "registry.mgr"));
+    }
+
+    @Test
+    public void testGetSyncScheduleNone() throws Exception {
+        handler.create(admin, "registry.mgr", "registry.suse.com", null);
+        ContainerRegistry registry = handler.getDetails(admin, "registry.mgr");
+
+        TaskomaticApi taskomaticMock = mockContext.mock(TaskomaticApi.class);
+        mockContext.checking(new Expectations() {{
+            oneOf(taskomaticMock).getContainerRegistrySyncSchedule(with(registry), with(admin));
+            will(returnValue(null));
+        }});
+
+        ContainerRegistryHandler mockedHandler = new ContainerRegistryHandler(taskomaticMock);
+        assertEquals("", mockedHandler.getSyncSchedule(admin, "registry.mgr"));
     }
 }

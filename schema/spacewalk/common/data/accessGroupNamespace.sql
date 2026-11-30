@@ -615,10 +615,13 @@ INSERT INTO access.accessGroupNamespace
         'api.containerregistry.create',
         'api.containerregistry.delete',
         'api.containerregistry.get_details',
+        'api.containerregistry.get_sync_schedule',
         'api.containerregistry.list_mirrors',
         'api.containerregistry.list_registries',
         'api.containerregistry.remove_mirror',
-        'api.containerregistry.set_details'
+        'api.containerregistry.schedule_sync',
+        'api.containerregistry.set_details',
+        'api.containerregistry.sync_now'
     )
     ON CONFLICT DO NOTHING;
 

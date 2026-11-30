@@ -21,6 +21,8 @@ import com.redhat.rhn.frontend.xmlrpc.BaseHandler;
 import com.redhat.rhn.frontend.xmlrpc.InvalidParameterException;
 import com.redhat.rhn.frontend.xmlrpc.NoSuchContainerRegistryException;
 import com.redhat.rhn.frontend.xmlrpc.NoSuchContainerRegistryMirrorException;
+import com.redhat.rhn.frontend.xmlrpc.TaskomaticApiException;
+import com.redhat.rhn.taskomatic.TaskomaticApi;
 
 import com.suse.manager.api.ReadOnly;
 
@@ -40,6 +42,23 @@ import java.util.Set;
  * and the repositories mirrored from them.
  */
 public class ContainerRegistryHandler extends BaseHandler {
+
+    private final TaskomaticApi taskomaticApi;
+
+    /**
+     * Default constructor
+     */
+    public ContainerRegistryHandler() {
+        this(new TaskomaticApi());
+    }
+
+    /**
+     * Constructor allowing the {@link TaskomaticApi} instance to be set, for unit tests.
+     * @param taskomaticApiIn the {@link TaskomaticApi}
+     */
+    public ContainerRegistryHandler(TaskomaticApi taskomaticApiIn) {
+        taskomaticApi = taskomaticApiIn;
+    }
 
     /**
      * Create a new container registry
@@ -165,6 +184,83 @@ public class ContainerRegistryHandler extends BaseHandler {
         }
         ContainerRegistryFactory.save(registry);
         return 1;
+    }
+
+    /**
+     * Trigger immediate synchronization of a container registry
+     * @param loggedInUser the current User
+     * @param label the container registry label
+     * @return 1 on success
+     *
+     * @apidoc.doc Trigger immediate synchronization of all repositories mirrored from a
+     * container registry
+     * @apidoc.param #session_key()
+     * @apidoc.param #param("string", "label")
+     * @apidoc.returntype #return_int_success()
+     */
+    public int syncNow(User loggedInUser, String label) {
+        ContainerRegistry registry = lookupRegistry(loggedInUser, label);
+        try {
+            taskomaticApi.scheduleSingleContainerRegistrySync(registry, loggedInUser);
+        }
+        catch (com.redhat.rhn.taskomatic.TaskomaticApiException e) {
+            throw new TaskomaticApiException(e.getMessage());
+        }
+        return 1;
+    }
+
+    /**
+     * Schedule periodic synchronization of a container registry
+     * @param loggedInUser the current User
+     * @param label the container registry label
+     * @param cronExpr cron expression, if empty all periodic schedules will be disabled
+     * @return 1 on success
+     *
+     * @apidoc.doc Schedule periodic synchronization of all repositories mirrored from a
+     * container registry
+     * @apidoc.param #session_key()
+     * @apidoc.param #param("string", "label")
+     * @apidoc.param #param_desc("string", "cronExpr",
+     *      "cron expression, if empty all periodic schedules will be disabled")
+     * @apidoc.returntype #return_int_success()
+     */
+    public int scheduleSync(User loggedInUser, String label, String cronExpr) {
+        ContainerRegistry registry = lookupRegistry(loggedInUser, label);
+        try {
+            if (StringUtils.isEmpty(cronExpr)) {
+                taskomaticApi.unscheduleContainerRegistrySync(registry, loggedInUser);
+            }
+            else {
+                taskomaticApi.scheduleContainerRegistrySync(registry, loggedInUser, cronExpr);
+            }
+            return 1;
+        }
+        catch (com.redhat.rhn.taskomatic.TaskomaticApiException e) {
+            throw new TaskomaticApiException(e.getMessage());
+        }
+    }
+
+    /**
+     * Returns the synchronization cron expression of a container registry
+     * @param loggedInUser the current User
+     * @param label the container registry label
+     * @return cron expression, or an empty string if no periodic sync is scheduled
+     *
+     * @apidoc.doc Returns the synchronization cron expression of a container registry
+     * @apidoc.param #session_key()
+     * @apidoc.param #param("string", "label")
+     * @apidoc.returntype #param_desc("string", "cronExpr", "cron expression")
+     */
+    @ReadOnly
+    public String getSyncSchedule(User loggedInUser, String label) {
+        ContainerRegistry registry = lookupRegistry(loggedInUser, label);
+        try {
+            String cronExpr = taskomaticApi.getContainerRegistrySyncSchedule(registry, loggedInUser);
+            return StringUtils.isEmpty(cronExpr) ? "" : cronExpr;
+        }
+        catch (com.redhat.rhn.taskomatic.TaskomaticApiException e) {
+            throw new TaskomaticApiException(e.getMessage());
+        }
     }
 
     /**

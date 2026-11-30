@@ -7313,6 +7313,21 @@ INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     ON CONFLICT DO NOTHING;
 INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'api.containerregistry.sync_now' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/api/containerregistry/syncNow' AND ep.http_method = 'POST'
+    ON CONFLICT DO NOTHING;
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'api.containerregistry.schedule_sync' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/api/containerregistry/scheduleSync' AND ep.http_method = 'POST'
+    ON CONFLICT DO NOTHING;
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'api.containerregistry.get_sync_schedule' AND ns.access_mode = 'R'
+    AND ep.endpoint = '/manager/api/containerregistry/getSyncSchedule' AND ep.http_method = 'GET'
+    ON CONFLICT DO NOTHING;
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
     WHERE ns.namespace = 'api.containerregistry.add_mirror' AND ns.access_mode = 'W'
     AND ep.endpoint = '/manager/api/containerregistry/addMirror' AND ep.http_method = 'POST'
     ON CONFLICT DO NOTHING;

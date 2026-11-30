@@ -38,6 +38,7 @@ import com.redhat.rhn.frontend.xmlrpc.channel.appstreams.ChannelAppStreamHandler
 import com.redhat.rhn.frontend.xmlrpc.channel.org.ChannelOrgHandler;
 import com.redhat.rhn.frontend.xmlrpc.channel.software.ChannelSoftwareHandler;
 import com.redhat.rhn.frontend.xmlrpc.configchannel.ConfigChannelHandler;
+import com.redhat.rhn.frontend.xmlrpc.containerregistry.ContainerRegistryHandler;
 import com.redhat.rhn.frontend.xmlrpc.contentmgmt.ContentManagementHandler;
 import com.redhat.rhn.frontend.xmlrpc.distchannel.DistChannelHandler;
 import com.redhat.rhn.frontend.xmlrpc.errata.ErrataHandler;
@@ -202,6 +203,7 @@ public class HandlerFactory {
         factory.addHandler("channel.org", new ChannelOrgHandler());
         factory.addHandler("channel.software", channelSoftwareHandler);
         factory.addHandler("configchannel", new ConfigChannelHandler());
+        factory.addHandler("containerregistry", new ContainerRegistryHandler(taskomaticApi));
         factory.addHandler("contentmanagement", new ContentManagementHandler());
         factory.addHandler("distchannel", new DistChannelHandler());
         factory.addHandler("errata", new ErrataHandler());
