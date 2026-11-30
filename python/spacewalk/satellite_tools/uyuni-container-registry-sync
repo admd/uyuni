@@ -1,0 +1,239 @@
+#!/usr/bin/python3 -u
+# pylint: disable=missing-module-docstring,invalid-name
+#
+# Copyright (c) 2026 SUSE LLC
+#
+# This software is licensed to you under the GNU General Public License,
+# version 2 (GPLv2). There is NO WARRANTY for this software, express or
+# implied, including the implied warranties of MERCHANTABILITY or FITNESS
+# FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
+# along with this software; if not, see
+# http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+#
+# SPDX-License-Identifier: GPL-2.0-only
+#
+
+import base64
+import subprocess
+import sys
+from optparse import OptionParser
+from urllib.parse import urlparse
+
+from spacewalk.server import rhnSQL
+
+DEFAULT_LOCAL_REGISTRY = "localhost:5000"
+
+_QUERY_REGISTRY = rhnSQL.Statement("""
+    SELECT uri, creds_id FROM suseContainerRegistry WHERE id = :id
+    """)
+
+_QUERY_CREDENTIALS = rhnSQL.Statement("""
+    SELECT username, password FROM suseCredentials WHERE id = :id
+    """)
+
+_QUERY_PRIMARY_SCC_CREDENTIALS = rhnSQL.Statement("""
+    SELECT username, password FROM suseCredentials
+     WHERE type = 'scc' AND url IS NOT NULL
+     ORDER BY id
+    """)
+
+_QUERY_MIRRORS = rhnSQL.Statement("""
+    SELECT id, repository, tag, arch
+      FROM suseContainerRegistryMirror
+     WHERE registry_id = :registry_id
+    """)
+
+_UPDATE_MIRROR_STATUS = rhnSQL.Statement("""
+    UPDATE suseContainerRegistryMirror
+       SET last_sync_date = current_timestamp,
+           last_sync_status = :status,
+           digest = :digest,
+           error_message = :error_message,
+           modified = current_timestamp
+     WHERE id = :id
+    """)
+
+
+def systemExit(code, msg=None):
+    "Exit with a code and optional message. Saved a few lines of code."
+    if msg:
+        sys.stderr.write(str(msg) + "\n")
+    sys.exit(code)
+
+
+def _decode_password(password):
+    return base64.b64decode(password.encode()).decode()
+
+
+def _lookup_credentials(creds_id):
+    h = rhnSQL.prepare(_QUERY_CREDENTIALS)
+    h.execute(id=creds_id)
+    row = h.fetchone_dict()
+    if not row:
+        return None
+    return (row["username"], _decode_password(row["password"]))
+
+
+def _lookup_primary_scc_credentials():
+    h = rhnSQL.prepare(_QUERY_PRIMARY_SCC_CREDENTIALS)
+    h.execute()
+    row = h.fetchone_dict()
+    if not row:
+        return None
+    return (row["username"], _decode_password(row["password"]))
+
+
+def _resolve_credentials(uri, creds_id):
+    """Resolve the credentials to use to pull from an upstream registry.
+
+    Explicitly stored credentials take precedence; registry.suse.com has none
+    of its own and instead reuses the org's primary SCC credentials.
+    """
+    if creds_id:
+        return _lookup_credentials(creds_id)
+    if urlparse("//" + uri).hostname == "registry.suse.com":
+        return _lookup_primary_scc_credentials()
+    return None
+
+
+def _run(cmd):
+    return subprocess.run(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        encoding="utf-8",
+        check=False,
+    )
+
+
+def _inspect_digest(image_ref):
+    result = _run(
+        [
+            "skopeo",
+            "inspect",
+            "--tls-verify=false",
+            "--format",
+            "{{.Digest}}",
+            "docker://" + image_ref,
+        ]
+    )
+    if result.returncode != 0:
+        sys.stderr.write(
+            f"Could not inspect digest of {image_ref}: {result.stderr.strip()}\n"
+        )
+        return None
+    return result.stdout.strip()
+
+
+def _sync_mirror(uri, credentials, local_registry, mirror):
+    repository = mirror["repository"]
+    tag = mirror["tag"]
+    dest_ref = f"{local_registry}/{repository}:{tag}"
+
+    cmd = [
+        "skopeo",
+        "copy",
+        "--override-os",
+        "linux",
+        "--override-arch",
+        mirror["arch"],
+        "--dest-tls-verify=false",
+    ]
+    if credentials:
+        cmd.append(f"--src-creds={credentials[0]}:{credentials[1]}")
+    cmd += [
+        f"docker://{uri}/{repository}:{tag}",
+        "docker://" + dest_ref,
+    ]
+
+    result = _run(cmd)
+    if result.returncode != 0:
+        return False, None, result.stderr.strip()
+
+    return True, _inspect_digest(dest_ref), None
+
+
+def _update_mirror_status(mirror_id, success, digest, error_message):
+    h = rhnSQL.prepare(_UPDATE_MIRROR_STATUS)
+    h.execute(
+        id=mirror_id,
+        status="success" if success else "failed",
+        digest=digest,
+        error_message=error_message,
+    )
+
+
+def sync_registry(registry_id, local_registry):
+    """Sync every mirrored repository of a container registry. Returns the
+    number of mirrors that failed to sync."""
+    h = rhnSQL.prepare(_QUERY_REGISTRY)
+    h.execute(id=registry_id)
+    registry = h.fetchone_dict()
+    if not registry:
+        systemExit(1, f"No such container registry: {registry_id}")
+
+    credentials = _resolve_credentials(registry["uri"], registry["creds_id"])
+
+    h = rhnSQL.prepare(_QUERY_MIRRORS)
+    h.execute(registry_id=registry_id)
+    mirrors = h.fetchall_dict() or []
+
+    failures = 0
+    for mirror in mirrors:
+        success, digest, error_message = _sync_mirror(
+            registry["uri"], credentials, local_registry, mirror
+        )
+        _update_mirror_status(mirror["id"], success, digest, error_message)
+        rhnSQL.commit()
+        if not success:
+            failures += 1
+            repository = mirror["repository"]
+            tag = mirror["tag"]
+            arch = mirror["arch"]
+            sys.stderr.write(
+                f"Failed to sync {repository}:{tag} ({arch}): {error_message}\n"
+            )
+
+    return failures
+
+
+def main():
+    parser = OptionParser()
+    parser.add_option(
+        "--registry-id",
+        action="store",
+        type="int",
+        dest="registry_id",
+        help="Id of the container registry to sync.",
+    )
+    parser.add_option(
+        "--local-registry",
+        action="store",
+        dest="local_registry",
+        default=DEFAULT_LOCAL_REGISTRY,
+        help="host:port of the local Uyuni-hosted registry to mirror into.",
+    )
+    parser.add_option(
+        "--non-interactive",
+        action="store_true",
+        dest="non_interactive",
+        default=False,
+        help="Accepted for compatibility with the Taskomatic invocation; has no effect.",
+    )
+    # pylint: disable-next=unused-variable
+    options, _args = parser.parse_args()
+
+    if not options.registry_id:
+        systemExit(1, "--registry-id is required.")
+
+    rhnSQL.initDB()
+    try:
+        failures = sync_registry(options.registry_id, options.local_registry)
+    finally:
+        rhnSQL.closeDB()
+
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

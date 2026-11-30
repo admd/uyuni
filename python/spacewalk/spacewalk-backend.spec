@@ -444,6 +444,7 @@ fi
 %attr(755,root,root) %{_bindir}/spacewalk-debug
 %attr(755,root,root) %{_bindir}/update-packages
 %attr(755,root,root) %{_bindir}/spacewalk-repo-sync
+%attr(755,root,root) %{_bindir}/uyuni-container-registry-sync
 %attr(755,root,root) %{_bindir}/rhn-db-stats
 %attr(755,root,root) %{_bindir}/rhn-schema-stats
 %attr(755,root,root) %{_bindir}/satpasswd
