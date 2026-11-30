@@ -32,6 +32,7 @@ import com.redhat.rhn.domain.action.server.ServerAction;
 import com.redhat.rhn.domain.channel.Channel;
 import com.redhat.rhn.domain.channel.ChannelFactory;
 import com.redhat.rhn.domain.cloudpayg.PaygSshData;
+import com.redhat.rhn.domain.containerregistry.ContainerRegistry;
 import com.redhat.rhn.domain.org.Org;
 import com.redhat.rhn.domain.org.OrgFactory;
 import com.redhat.rhn.domain.recurringactions.RecurringAction;
@@ -543,6 +544,88 @@ public class TaskomaticApi {
             throws TaskomaticApiException {
         String jobLabel = createRepoSyncScheduleName(chan, user);
         Map<String, Object> task = findScheduleByBunchAndLabel("repo-sync-bunch", jobLabel, user);
+        if (task == null) {
+            return null;
+        }
+        return (String) task.get("cron_expr");
+    }
+
+    private String createContainerRegistrySyncScheduleName(ContainerRegistry registry, User user) {
+        return "container-registry-sync-" + user.getOrg().getId() + "-" + registry.getId();
+    }
+
+    /**
+     * Schedule a single container registry sync
+     *
+     * @param registry the container registry
+     * @param user the user
+     * @throws TaskomaticApiException if there was an error
+     */
+    public void scheduleSingleContainerRegistrySync(ContainerRegistry registry, User user)
+            throws TaskomaticApiException {
+        Map<String, Object> scheduleParams = new HashMap<>();
+        scheduleParams.put("registry_id", registry.getId().toString());
+        invoke("tasko.scheduleSingleBunchRun", user.getOrg().getId(),
+                "container-registry-sync-bunch", scheduleParams);
+    }
+
+    /**
+     * Schedule a recurring container registry sync
+     *
+     * @param registry the container registry
+     * @param user the user
+     * @param cron the cron format
+     * @return the date of the first scheduled run
+     * @throws TaskomaticApiException if there was an error
+     */
+    public Date scheduleContainerRegistrySync(ContainerRegistry registry, User user, String cron)
+            throws TaskomaticApiException {
+        String jobLabel = createContainerRegistrySyncScheduleName(registry, user);
+
+        Map<String, Object> task = findScheduleByBunchAndLabel("container-registry-sync-bunch", jobLabel, user);
+        if (task != null) {
+            unscheduleContainerRegistryTask(jobLabel, user);
+        }
+        Map<String, String> scheduleParams = new HashMap<>();
+        scheduleParams.put("registry_id", registry.getId().toString());
+        return (Date) invoke("tasko.scheduleBunch", user.getOrg().getId(),
+                "container-registry-sync-bunch", jobLabel, cron, scheduleParams);
+    }
+
+    /**
+     * Unschedule a container registry sync task
+     *
+     * @param registry the container registry
+     * @param user the user
+     * @throws TaskomaticApiException if there was an error
+     */
+    public void unscheduleContainerRegistrySync(ContainerRegistry registry, User user)
+            throws TaskomaticApiException {
+        String jobLabel = createContainerRegistrySyncScheduleName(registry, user);
+        Map<String, Object> task = findScheduleByBunchAndLabel("container-registry-sync-bunch", jobLabel, user);
+        if (task != null) {
+            unscheduleContainerRegistryTask(jobLabel, user);
+        }
+    }
+
+    private void unscheduleContainerRegistryTask(String jobLabel, User user)
+            throws TaskomaticApiException {
+        ensureChannelAdminRole(user);
+        invoke("tasko.unscheduleBunch", user.getOrg().getId(), jobLabel);
+    }
+
+    /**
+     * Get the cron format for a container registry sync schedule
+     *
+     * @param registry the container registry
+     * @param user the user
+     * @return the cron format, or null if not scheduled
+     * @throws TaskomaticApiException if there was an error
+     */
+    public String getContainerRegistrySyncSchedule(ContainerRegistry registry, User user)
+            throws TaskomaticApiException {
+        String jobLabel = createContainerRegistrySyncScheduleName(registry, user);
+        Map<String, Object> task = findScheduleByBunchAndLabel("container-registry-sync-bunch", jobLabel, user);
         if (task == null) {
             return null;
         }

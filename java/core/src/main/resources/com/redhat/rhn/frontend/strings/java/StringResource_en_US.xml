@@ -9726,6 +9726,12 @@ For a detailed analysis, please refer to the log files.</source>
       <trans-unit id="notification.channelsyncfinished" xml:space="preserve">
         <source>Channel &lt;a href="/rhn/channels/ChannelDetail.do?cid={0}"&gt;{1}&lt;/a&gt; sync completed</source>
       </trans-unit>
+      <trans-unit id="notification.containerregistrysyncfailed" xml:space="preserve">
+        <source>Error syncing container registry: {0}</source>
+      </trans-unit>
+      <trans-unit id="notification.containerregistrysyncfinished" xml:space="preserve">
+        <source>Container registry {0} sync completed</source>
+      </trans-unit>
       <trans-unit id="notification.onboardingfailed" xml:space="preserve">
         <source>Error registering minion id: {0}</source>
       </trans-unit>
