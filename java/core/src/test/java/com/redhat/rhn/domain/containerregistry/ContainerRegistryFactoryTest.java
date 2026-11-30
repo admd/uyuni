@@ -24,7 +24,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.redhat.rhn.domain.credentials.RegistryCredentials;
 import com.redhat.rhn.domain.org.Org;
 import com.redhat.rhn.domain.org.OrgFactory;
+import com.redhat.rhn.domain.user.User;
 import com.redhat.rhn.testing.BaseTestCaseWithUser;
+import com.redhat.rhn.testing.UserTestUtils;
 
 import org.junit.jupiter.api.Test;
 
@@ -56,6 +58,24 @@ public class ContainerRegistryFactoryTest extends BaseTestCaseWithUser {
     }
 
     @Test
+    public void testListAll() {
+        int before = ContainerRegistryFactory.listAll().size();
+
+        ContainerRegistry registry = createRegistry("myregistry", user);
+
+        Org otherOrg = OrgFactory.createOrg();
+        otherOrg.setName("other org");
+        otherOrg = OrgFactory.save(otherOrg);
+        User otherUser = UserTestUtils.createUser("otheruser", otherOrg.getId());
+        ContainerRegistry otherRegistry = createRegistry("otherregistry", otherUser);
+
+        List<ContainerRegistry> all = ContainerRegistryFactory.listAll();
+        assertEquals(before + 2, all.size());
+        assertTrue(all.contains(registry));
+        assertTrue(all.contains(otherRegistry));
+    }
+
+    @Test
     public void testLookupByLabelAndOrg() {
         ContainerRegistry registry = createRegistry("myregistry", user);
 
@@ -68,6 +88,18 @@ public class ContainerRegistryFactoryTest extends BaseTestCaseWithUser {
         org = OrgFactory.save(org);
 
         assertFalse(ContainerRegistryFactory.lookupByLabelAndOrg("myregistry", org).isPresent());
+    }
+
+    @Test
+    public void testLookupById() {
+        ContainerRegistry registry = createRegistry("myregistry", user);
+        assertNotNull(registry.getId());
+
+        Optional<ContainerRegistry> lookup = ContainerRegistryFactory.lookupById(registry.getId());
+        assertTrue(lookup.isPresent());
+        assertEquals(registry, lookup.get());
+
+        assertFalse(ContainerRegistryFactory.lookupById(registry.getId() + 1).isPresent());
     }
 
     @Test

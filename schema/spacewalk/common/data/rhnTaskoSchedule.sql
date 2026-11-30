@@ -168,6 +168,13 @@ INSERT INTO rhnTaskoSchedule (id, job_label, bunch_id, active_from, cron_expr)
         (SELECT id FROM rhnTaskoBunch WHERE name='mgr-sync-refresh-bunch'),
         current_timestamp, '0 0 0 ? * *');
 
+-- Once a day at 2am (2h after mgr-sync-refresh-default, so they don't run at the same time)
+
+INSERT INTO rhnTaskoSchedule (id, job_label, bunch_id, active_from, cron_expr)
+    VALUES (sequence_nextval('rhn_tasko_schedule_id_seq'), 'container-registry-sync-default',
+        (SELECT id FROM rhnTaskoBunch WHERE name='container-registry-sync-bunch'),
+        current_timestamp, '0 0 2 ? * *');
+
 INSERT INTO rhnTaskoSchedule (id, job_label, bunch_id, active_from, cron_expr)
     VALUES (sequence_nextval('rhn_tasko_schedule_id_seq'), 'gatherer-matcher-default',
         (SELECT id FROM rhnTaskoBunch WHERE name='gatherer-matcher-bunch'),

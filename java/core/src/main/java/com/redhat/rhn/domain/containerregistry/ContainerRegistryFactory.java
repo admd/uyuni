@@ -67,6 +67,15 @@ public class ContainerRegistryFactory extends HibernateFactory {
     }
 
     /**
+     * Lookup a {@link ContainerRegistry} by id.
+     * @param id the registry id
+     * @return the matching registry, if any
+     */
+    public static Optional<ContainerRegistry> lookupById(long id) {
+        return Optional.ofNullable(getSession().find(ContainerRegistry.class, id));
+    }
+
+    /**
      * Lookup a {@link ContainerRegistry} by label and org.
      * @param label the label
      * @param org the organization
@@ -96,6 +105,16 @@ public class ContainerRegistryFactory extends HibernateFactory {
                 builder.equal(root.get("id"), id),
                 builder.equal(root.get("org"), org)));
         return getSession().createQuery(criteria).uniqueResultOptional();
+    }
+
+    /**
+     * List every {@link ContainerRegistry} on the server, across all organizations.
+     * @return the registries
+     */
+    public static List<ContainerRegistry> listAll() {
+        return getSession()
+                .createQuery("SELECT r FROM ContainerRegistry r", ContainerRegistry.class)
+                .getResultList();
     }
 
     /**
