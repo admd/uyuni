@@ -21,7 +21,7 @@ from urllib.parse import urlparse
 
 from spacewalk.server import rhnSQL
 
-DEFAULT_LOCAL_REGISTRY = "localhost:5000"
+DEFAULT_LOCAL_REGISTRY = "uyuni-registry:5000"
 
 _QUERY_REGISTRY = rhnSQL.Statement("""
     SELECT uri, creds_id FROM suseContainerRegistry WHERE id = :id
