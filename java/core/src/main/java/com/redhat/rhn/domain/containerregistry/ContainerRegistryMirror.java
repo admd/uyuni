@@ -51,6 +51,7 @@ public class ContainerRegistryMirror extends BaseDomainHelper {
     private String digest;
     private Long sizeBytes;
     private String errorMessage;
+    private boolean autoSync;
 
     /**
      * @return the id
@@ -203,6 +204,21 @@ public class ContainerRegistryMirror extends BaseDomainHelper {
      */
     public void setErrorMessage(String errorMessageIn) {
         this.errorMessage = errorMessageIn;
+    }
+
+    /**
+     * @return whether this mirror is included in the nightly default sync sweep
+     */
+    @Column(name = "auto_sync")
+    public boolean getAutoSync() {
+        return autoSync;
+    }
+
+    /**
+     * @param autoSyncIn the autoSync to set
+     */
+    public void setAutoSync(boolean autoSyncIn) {
+        this.autoSync = autoSyncIn;
     }
 
     /**

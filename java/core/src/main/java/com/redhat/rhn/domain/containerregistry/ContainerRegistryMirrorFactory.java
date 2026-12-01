@@ -100,4 +100,17 @@ public class ContainerRegistryMirrorFactory extends HibernateFactory {
         criteria.where(builder.equal(root.get("registry"), registry));
         return getSession().createQuery(criteria).getResultList();
     }
+
+    /**
+     * List every {@link ContainerRegistryMirror} marked for inclusion in the nightly
+     * default sync sweep.
+     * @return the mirror entries with {@code auto_sync = true}
+     */
+    public static List<ContainerRegistryMirror> listAutoSync() {
+        CriteriaBuilder builder = getSession().getCriteriaBuilder();
+        CriteriaQuery<ContainerRegistryMirror> criteria = builder.createQuery(ContainerRegistryMirror.class);
+        Root<ContainerRegistryMirror> root = criteria.from(ContainerRegistryMirror.class);
+        criteria.where(builder.isTrue(root.get("autoSync")));
+        return getSession().createQuery(criteria).getResultList();
+    }
 }

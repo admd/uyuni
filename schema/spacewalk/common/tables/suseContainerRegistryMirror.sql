@@ -29,6 +29,8 @@ CREATE TABLE suseContainerRegistryMirror
     digest            VARCHAR(128),
     size_bytes        BIGINT,
     error_message     VARCHAR(4096),
+    auto_sync         BOOLEAN
+                        DEFAULT FALSE NOT NULL,
     created           TIMESTAMPTZ
                         DEFAULT (current_timestamp) NOT NULL,
     modified          TIMESTAMPTZ

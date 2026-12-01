@@ -911,13 +911,8 @@ INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.admin.containerregistry.remove_mirror', 'W', 'Remove a mirrored repository in the Setup Wizard')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
-    VALUES ('api.admin.containerregistry.sync_now', 'W', 'Trigger a container registry sync in the Setup Wizard')
-    ON CONFLICT (namespace, access_mode) DO NOTHING;
-INSERT INTO access.namespace (namespace, access_mode, description)
-    VALUES ('api.admin.containerregistry.get_schedule', 'R', 'Get a container registry sync schedule in the Setup Wizard')
-    ON CONFLICT (namespace, access_mode) DO NOTHING;
-INSERT INTO access.namespace (namespace, access_mode, description)
-    VALUES ('api.admin.containerregistry.set_schedule', 'W', 'Set a container registry sync schedule in the Setup Wizard')
+    VALUES ('api.admin.containerregistry.sync_mirrors', 'W',
+        'Trigger an immediate sync of specific mirrored repositories in the Setup Wizard')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.admin.gpg.upload_gpg_key', 'W', 'Upload and add a GPG key to the customer keyring.')

@@ -43,6 +43,13 @@ _QUERY_MIRRORS = rhnSQL.Statement("""
      WHERE registry_id = :registry_id
     """)
 
+_QUERY_MIRRORS_BY_IDS_TEMPLATE = """
+    SELECT id, repository, tag, arch
+      FROM suseContainerRegistryMirror
+     WHERE registry_id = :registry_id
+       AND id IN (%s)
+    """
+
 _UPDATE_MIRROR_STATUS = rhnSQL.Statement("""
     UPDATE suseContainerRegistryMirror
        SET last_sync_date = current_timestamp,
@@ -63,6 +70,19 @@ def systemExit(code, msg=None):
 
 def _decode_password(password):
     return base64.b64decode(password.encode()).decode()
+
+
+def _bind_many(values):
+    """Build a dict of named bind parameters and matching ":name" placeholders
+    for a dynamic-length "IN (...)" clause (rhnSQL has no array/ANY() bind
+    support, see contentRemove.py's _bind_many for the established pattern)."""
+    params = {}
+    placeholders = []
+    for i, value in enumerate(values):
+        key = f"p_{i}"
+        params[key] = value
+        placeholders.append(":" + key)
+    return params, placeholders
 
 
 def _lookup_credentials(creds_id):
@@ -164,9 +184,10 @@ def _update_mirror_status(mirror_id, success, digest, error_message):
     )
 
 
-def sync_registry(registry_id, local_registry):
-    """Sync every mirrored repository of a container registry. Returns the
-    number of mirrors that failed to sync."""
+def sync_registry(registry_id, local_registry, mirror_ids=None):
+    """Sync mirrored repositories of a container registry: every one of them,
+    or, if mirror_ids is given, only those specific ids. Returns the number of
+    mirrors that failed to sync."""
     h = rhnSQL.prepare(_QUERY_REGISTRY)
     h.execute(id=registry_id)
     registry = h.fetchone_dict()
@@ -175,8 +196,14 @@ def sync_registry(registry_id, local_registry):
 
     credentials = _resolve_credentials(registry["uri"], registry["creds_id"])
 
-    h = rhnSQL.prepare(_QUERY_MIRRORS)
-    h.execute(registry_id=registry_id)
+    if mirror_ids:
+        params, placeholders = _bind_many(mirror_ids)
+        h = rhnSQL.prepare(_QUERY_MIRRORS_BY_IDS_TEMPLATE % ", ".join(placeholders))
+        params["registry_id"] = registry_id
+        h.execute(**params)
+    else:
+        h = rhnSQL.prepare(_QUERY_MIRRORS)
+        h.execute(registry_id=registry_id)
     mirrors = h.fetchall_dict() or []
 
     failures = 0
@@ -208,6 +235,14 @@ def main():
         help="Id of the container registry to sync.",
     )
     parser.add_option(
+        "--mirror-id",
+        action="append",
+        type="int",
+        dest="mirror_ids",
+        help="Id of a specific mirrored repository to sync (repeatable). "
+        "If omitted, every mirror of the registry is synced.",
+    )
+    parser.add_option(
         "--local-registry",
         action="store",
         dest="local_registry",
@@ -229,7 +264,9 @@ def main():
 
     rhnSQL.initDB()
     try:
-        failures = sync_registry(options.registry_id, options.local_registry)
+        failures = sync_registry(
+            options.registry_id, options.local_registry, options.mirror_ids
+        )
     finally:
         rhnSQL.closeDB()
 

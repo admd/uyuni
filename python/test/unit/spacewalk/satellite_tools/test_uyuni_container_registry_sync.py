@@ -150,6 +150,13 @@ class ContainerRegistrySyncTest(unittest.TestCase):
         # pylint: disable-next=protected-access
         self.assertEqual(1, self.mod._run.call_count)
 
+    def test_bind_many(self):
+        # pylint: disable-next=protected-access
+        params, placeholders = self.mod._bind_many([10, 20, 30])
+
+        self.assertEqual({"p_0": 10, "p_1": 20, "p_2": 30}, params)
+        self.assertEqual([":p_0", ":p_1", ":p_2"], placeholders)
+
     def test_sync_registry_no_such_registry(self):
         self.mod.rhnSQL.prepare.return_value.fetchone_dict.return_value = None
         self.mod.systemExit = Mock(side_effect=SystemExit)
@@ -194,6 +201,33 @@ class ContainerRegistrySyncTest(unittest.TestCase):
         )
         self.assertEqual(2, self.mod.rhnSQL.commit.call_count)
 
+    def test_sync_registry_filters_by_mirror_ids(self):
+        registry_cursor = MagicMock()
+        registry_cursor.fetchone_dict.return_value = {
+            "uri": "registry.opensuse.org",
+            "creds_id": None,
+        }
+        mirrors_cursor = MagicMock()
+        mirrors_cursor.fetchall_dict.return_value = [
+            {"id": 2, "repository": "suse/kea", "tag": "3.0", "arch": "arm64"},
+        ]
+        update_cursor = MagicMock()
+        self.mod.rhnSQL.prepare.side_effect = [
+            registry_cursor,
+            mirrors_cursor,
+            update_cursor,
+        ]
+        # pylint: disable-next=protected-access
+        self.mod._sync_mirror = Mock(return_value=(True, "sha256:aaa", None))
+
+        failures = self.mod.sync_registry(1, "localhost:5000", [2])
+
+        self.assertEqual(0, failures)
+        # the mirrors query was built from the by-ids template with one placeholder
+        mirrors_query = self.mod.rhnSQL.prepare.call_args_list[1].args[0]
+        self.assertIn("id IN (:p_0)", mirrors_query)
+        mirrors_cursor.execute.assert_called_once_with(registry_id=1, p_0=2)
+
     def test_main_requires_registry_id(self):
         self.mod.systemExit = Mock(side_effect=SystemExit)
         with patch("sys.argv", ["uyuni-container-registry-sync"]):
@@ -209,7 +243,27 @@ class ContainerRegistrySyncTest(unittest.TestCase):
         self.mod.rhnSQL.initDB.assert_called_once()
         self.mod.rhnSQL.closeDB.assert_called_once()
         self.mod.sync_registry.assert_called_once_with(
-            7, self.mod.DEFAULT_LOCAL_REGISTRY
+            7, self.mod.DEFAULT_LOCAL_REGISTRY, None
+        )
+
+    def test_main_passes_repeatable_mirror_ids(self):
+        self.mod.sync_registry = Mock(return_value=0)
+        with patch(
+            "sys.argv",
+            [
+                "uyuni-container-registry-sync",
+                "--registry-id",
+                "7",
+                "--mirror-id",
+                "2",
+                "--mirror-id",
+                "5",
+            ],
+        ):
+            self.mod.main()
+
+        self.mod.sync_registry.assert_called_once_with(
+            7, self.mod.DEFAULT_LOCAL_REGISTRY, [2, 5]
         )
 
     def test_main_returns_1_on_failures(self):

@@ -33,6 +33,7 @@ import com.redhat.rhn.domain.channel.Channel;
 import com.redhat.rhn.domain.channel.ChannelFactory;
 import com.redhat.rhn.domain.cloudpayg.PaygSshData;
 import com.redhat.rhn.domain.containerregistry.ContainerRegistry;
+import com.redhat.rhn.domain.containerregistry.ContainerRegistryMirror;
 import com.redhat.rhn.domain.org.Org;
 import com.redhat.rhn.domain.org.OrgFactory;
 import com.redhat.rhn.domain.recurringactions.RecurringAction;
@@ -565,6 +566,25 @@ public class TaskomaticApi {
             throws TaskomaticApiException {
         Map<String, Object> scheduleParams = new HashMap<>();
         scheduleParams.put("registry_id", registry.getId().toString());
+        invoke("tasko.scheduleSingleBunchRun", user.getOrg().getId(),
+                "container-registry-sync-bunch", scheduleParams);
+    }
+
+    /**
+     * Schedule an immediate sync of specific container registry mirrors
+     *
+     * @param mirrors the mirrors to sync
+     * @param user the user
+     * @throws TaskomaticApiException if there was an error
+     */
+    public void scheduleContainerRegistryMirrorsSync(List<ContainerRegistryMirror> mirrors, User user)
+            throws TaskomaticApiException {
+        if (mirrors.isEmpty()) {
+            return;
+        }
+        List<String> mirrorIds = mirrors.stream().map(m -> m.getId().toString()).collect(Collectors.toList());
+        Map<String, List<String>> scheduleParams = new HashMap<>();
+        scheduleParams.put("mirror_ids", mirrorIds);
         invoke("tasko.scheduleSingleBunchRun", user.getOrg().getId(),
                 "container-registry-sync-bunch", scheduleParams);
     }

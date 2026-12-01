@@ -17,7 +17,8 @@ import com.redhat.rhn.common.conf.ConfigDefaults;
 import com.redhat.rhn.common.hibernate.HibernateFactory;
 import com.redhat.rhn.domain.access.AccessGroupFactory;
 import com.redhat.rhn.domain.containerregistry.ContainerRegistry;
-import com.redhat.rhn.domain.containerregistry.ContainerRegistryFactory;
+import com.redhat.rhn.domain.containerregistry.ContainerRegistryMirror;
+import com.redhat.rhn.domain.containerregistry.ContainerRegistryMirrorFactory;
 import com.redhat.rhn.domain.notification.UserNotificationFactory;
 import com.redhat.rhn.domain.notification.types.ContainerRegistrySyncFailed;
 import com.redhat.rhn.domain.notification.types.ContainerRegistrySyncFinished;
@@ -29,6 +30,8 @@ import org.quartz.JobExecutionContext;
 import org.quartz.JobExecutionException;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -58,55 +61,75 @@ public class ContainerRegistrySyncTask extends RhnJavaJob {
     public void execute(JobExecutionContext context) throws JobExecutionException {
         final JobDataMap jobDataMap = context.getJobDetail().getJobDataMap();
 
-        for (ContainerRegistry registry : getRegistries(jobDataMap)) {
-            log.info("Syncing container registry: {}", registry.getLabel());
-
-            Long registryId = registry.getId();
-            String[] cmd = getSyncCommand(registry).toArray(new String[0]);
-            String registryLabel = registry.getLabel();
-            Org registryOrg = registry.getOrg();
-            // do not keep the transaction open while the external sync runs
-            HibernateFactory.commitTransaction();
-            HibernateFactory.closeSession();
-
-            NotificationData notificationData;
-
-            try {
-                executeExtCmd(cmd);
-                notificationData = new ContainerRegistrySyncFinished(registryId, registryLabel);
+        Optional<List<Long>> explicitMirrorIds = getMirrorIds(jobDataMap);
+        List<Long> targetMirrorIds;
+        if (explicitMirrorIds.isPresent()) {
+            // explicit per-mirror sync, requested by the UI/API for a specific selection
+            targetMirrorIds = explicitMirrorIds.get();
+        }
+        else {
+            // Whether an explicit whole-registry sync (XML-RPC syncNow/scheduleSync) or the
+            // default nightly schedule (no parameters at all): only ever sync mirrors the
+            // admin has explicitly opted in by syncing them at least once before
+            // (auto_sync=true), never every configured mirror. An explicit registry_id/
+            // registry_ids further narrows this to just those registries' auto_sync mirrors.
+            List<ContainerRegistryMirror> autoSyncMirrors = ContainerRegistryMirrorFactory.listAutoSync();
+            if (jobDataMap != null &&
+                    (jobDataMap.containsKey("registry_id") || jobDataMap.containsKey("registry_ids"))) {
+                Set<Long> registryIds = new HashSet<>(getRegistryIds(jobDataMap));
+                autoSyncMirrors = autoSyncMirrors.stream()
+                        .filter(mirror -> registryIds.contains(mirror.getRegistry().getId()))
+                        .toList();
             }
-            catch (JobExecutionException e) {
-                notificationData = new ContainerRegistrySyncFailed(registryId, registryLabel, e.getMessage());
-                log.error("Unable to sync container registry {}", registryId, e);
-            }
+            targetMirrorIds = autoSyncMirrors.stream().map(ContainerRegistryMirror::getId).toList();
+        }
 
-            UserNotificationFactory.storeNotificationMessageFor(
-                UserNotificationFactory.createNotificationMessage(notificationData),
-                Set.of(AccessGroupFactory.getChannelAdmin()),
-                Optional.ofNullable(registryOrg)
-            );
+        syncMirrorGroups(groupMirrorsByRegistry(targetMirrorIds));
+    }
+
+    private void syncMirrorGroups(Map<ContainerRegistry, List<Long>> groups) {
+        for (Map.Entry<ContainerRegistry, List<Long>> entry : groups.entrySet()) {
+            syncRegistry(entry.getKey(), entry.getValue());
         }
     }
 
-    /**
-     * Gets the container registries to sync for a schedule/job data map: the registries
-     * referenced by "registry_id"/"registry_ids", or, if neither is set (the default
-     * global schedule has no per-registry parameters), every registry on the server.
-     *
-     * @param dataMap the data map
-     * @return the registries to sync
-     */
-    private List<ContainerRegistry> getRegistries(final Map<String, Object> dataMap) {
-        if (dataMap == null || (!dataMap.containsKey("registry_id") && !dataMap.containsKey("registry_ids"))) {
-            return ContainerRegistryFactory.listAll();
-        }
-
-        List<ContainerRegistry> result = new ArrayList<>();
-        for (Long registryId : getRegistryIds(dataMap)) {
-            ContainerRegistryFactory.lookupById(registryId).ifPresentOrElse(result::add,
-                    () -> log.error("No such container registry with registry_id {}", registryId));
+    private Map<ContainerRegistry, List<Long>> groupMirrorsByRegistry(List<Long> mirrorIds) {
+        Map<ContainerRegistry, List<Long>> result = new LinkedHashMap<>();
+        for (Long mirrorId : mirrorIds) {
+            ContainerRegistryMirrorFactory.lookupById(mirrorId).ifPresentOrElse(
+                    mirror -> result.computeIfAbsent(mirror.getRegistry(), r -> new ArrayList<>()).add(mirrorId),
+                    () -> log.error("No such container registry mirror with id {}", mirrorId));
         }
         return result;
+    }
+
+    private void syncRegistry(ContainerRegistry registry, List<Long> mirrorIds) {
+        log.info("Syncing container registry: {}", registry.getLabel());
+
+        Long registryId = registry.getId();
+        String[] cmd = getSyncCommand(registry, mirrorIds).toArray(new String[0]);
+        String registryLabel = registry.getLabel();
+        Org registryOrg = registry.getOrg();
+        // do not keep the transaction open while the external sync runs
+        HibernateFactory.commitTransaction();
+        HibernateFactory.closeSession();
+
+        NotificationData notificationData;
+
+        try {
+            executeExtCmd(cmd);
+            notificationData = new ContainerRegistrySyncFinished(registryId, registryLabel);
+        }
+        catch (JobExecutionException e) {
+            notificationData = new ContainerRegistrySyncFailed(registryId, registryLabel, e.getMessage());
+            log.error("Unable to sync container registry {}", registryId, e);
+        }
+
+        UserNotificationFactory.storeNotificationMessageFor(
+            UserNotificationFactory.createNotificationMessage(notificationData),
+            Set.of(AccessGroupFactory.getChannelAdmin()),
+            Optional.ofNullable(registryOrg)
+        );
     }
 
     /**
@@ -144,12 +167,43 @@ public class ContainerRegistrySyncTask extends RhnJavaJob {
         return result;
     }
 
-    private static List<String> getSyncCommand(ContainerRegistry registry) {
+    /**
+     * Gets the ids of specific container registry mirrors in a schedule/job data map, if
+     * any were given ("mirror_ids").
+     *
+     * @param dataMap the data map
+     * @return the mirror ids, if "mirror_ids" was set
+     */
+    @SuppressWarnings("unchecked")
+    public static Optional<List<Long>> getMirrorIds(final Map<String, Object> dataMap) {
+        if (dataMap == null || !dataMap.containsKey("mirror_ids")) {
+            return Optional.empty();
+        }
+
+        List<Long> result = new LinkedList<>();
+        for (String mirrorId : (List<String>) dataMap.get("mirror_ids")) {
+            try {
+                result.add(Long.parseLong(mirrorId));
+            }
+            catch (NumberFormatException nfe) {
+                // there is a mirror id but it is not valid
+            }
+        }
+        return Optional.of(result);
+    }
+
+    private static List<String> getSyncCommand(ContainerRegistry registry, List<Long> mirrorIds) {
         List<String> cmd = new ArrayList<>();
         cmd.add(Config.get().getString(ConfigDefaults.CONTAINER_REGISTRY_SYNC_PATH,
                 "/usr/bin/uyuni-container-registry-sync"));
         cmd.add("--registry-id");
         cmd.add(registry.getId().toString());
+        if (mirrorIds != null) {
+            for (Long mirrorId : mirrorIds) {
+                cmd.add("--mirror-id");
+                cmd.add(mirrorId.toString());
+            }
+        }
         cmd.add("--non-interactive");
         return cmd;
     }

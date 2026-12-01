@@ -41,13 +41,8 @@ INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.admin.containerregistry.remove_mirror', 'W', 'Remove a mirrored repository in the Setup Wizard')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
-    VALUES ('api.admin.containerregistry.sync_now', 'W', 'Trigger a container registry sync in the Setup Wizard')
-    ON CONFLICT (namespace, access_mode) DO NOTHING;
-INSERT INTO access.namespace (namespace, access_mode, description)
-    VALUES ('api.admin.containerregistry.get_schedule', 'R', 'Get a container registry sync schedule in the Setup Wizard')
-    ON CONFLICT (namespace, access_mode) DO NOTHING;
-INSERT INTO access.namespace (namespace, access_mode, description)
-    VALUES ('api.admin.containerregistry.set_schedule', 'W', 'Set a container registry sync schedule in the Setup Wizard')
+    VALUES ('api.admin.containerregistry.sync_mirrors', 'W',
+        'Trigger an immediate sync of specific mirrored repositories in the Setup Wizard')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 
 INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_required)
@@ -88,13 +83,7 @@ INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_re
     VALUES ('', '/manager/api/admin/containerregistry/:id/mirrors/remove', 'POST', 'W', True)
     ON CONFLICT (endpoint, http_method) DO NOTHING;
 INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_required)
-    VALUES ('', '/manager/api/admin/containerregistry/:id/sync', 'POST', 'W', True)
-    ON CONFLICT (endpoint, http_method) DO NOTHING;
-INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_required)
-    VALUES ('', '/manager/api/admin/containerregistry/:id/schedule', 'GET', 'W', True)
-    ON CONFLICT (endpoint, http_method) DO NOTHING;
-INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_required)
-    VALUES ('', '/manager/api/admin/containerregistry/:id/schedule', 'POST', 'W', True)
+    VALUES ('', '/manager/api/admin/containerregistry/:id/mirrors/sync', 'POST', 'W', True)
     ON CONFLICT (endpoint, http_method) DO NOTHING;
 
 -- Page views share the generic admin.config namespace, like the other Setup Wizard
@@ -164,18 +153,8 @@ INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     ON CONFLICT DO NOTHING;
 INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
-    WHERE ns.namespace = 'api.admin.containerregistry.sync_now' AND ns.access_mode = 'W'
-    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/sync' AND ep.http_method = 'POST'
-    ON CONFLICT DO NOTHING;
-INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
-    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
-    WHERE ns.namespace = 'api.admin.containerregistry.get_schedule' AND ns.access_mode = 'R'
-    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/schedule' AND ep.http_method = 'GET'
-    ON CONFLICT DO NOTHING;
-INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
-    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
-    WHERE ns.namespace = 'api.admin.containerregistry.set_schedule' AND ns.access_mode = 'W'
-    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/schedule' AND ep.http_method = 'POST'
+    WHERE ns.namespace = 'api.admin.containerregistry.sync_mirrors' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/mirrors/sync' AND ep.http_method = 'POST'
     ON CONFLICT DO NOTHING;
 
 -- No access.accessGroupNamespace grants: like admin.config and PAYG's api.admin.payg.*

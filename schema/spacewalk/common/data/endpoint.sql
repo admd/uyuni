@@ -6203,11 +6203,5 @@ INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_re
     VALUES ('', '/manager/api/admin/containerregistry/:id/mirrors/remove', 'POST', 'W', True)
     ON CONFLICT (endpoint, http_method) DO NOTHING;
 INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_required)
-    VALUES ('', '/manager/api/admin/containerregistry/:id/sync', 'POST', 'W', True)
-    ON CONFLICT (endpoint, http_method) DO NOTHING;
-INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_required)
-    VALUES ('', '/manager/api/admin/containerregistry/:id/schedule', 'GET', 'W', True)
-    ON CONFLICT (endpoint, http_method) DO NOTHING;
-INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_required)
-    VALUES ('', '/manager/api/admin/containerregistry/:id/schedule', 'POST', 'W', True)
+    VALUES ('', '/manager/api/admin/containerregistry/:id/mirrors/sync', 'POST', 'W', True)
     ON CONFLICT (endpoint, http_method) DO NOTHING;

@@ -192,14 +192,16 @@ public class ContainerRegistryHandler extends BaseHandler {
      * @param label the container registry label
      * @return 1 on success
      *
-     * @apidoc.doc Trigger immediate synchronization of all repositories mirrored from a
-     * container registry
+     * @apidoc.doc Trigger immediate synchronization of all repositories currently mirrored
+     * from a container registry. Marks them as included in the nightly default sync sweep
+     * going forward.
      * @apidoc.param #session_key()
      * @apidoc.param #param("string", "label")
      * @apidoc.returntype #return_int_success()
      */
     public int syncNow(User loggedInUser, String label) {
         ContainerRegistry registry = lookupRegistry(loggedInUser, label);
+        markMirrorsForSync(registry);
         try {
             taskomaticApi.scheduleSingleContainerRegistrySync(registry, loggedInUser);
         }
@@ -216,8 +218,10 @@ public class ContainerRegistryHandler extends BaseHandler {
      * @param cronExpr cron expression, if empty all periodic schedules will be disabled
      * @return 1 on success
      *
-     * @apidoc.doc Schedule periodic synchronization of all repositories mirrored from a
-     * container registry
+     * @apidoc.doc Schedule periodic synchronization of all repositories currently mirrored
+     * from a container registry, marking them as included in the nightly default sync
+     * sweep going forward. Repositories added to the registry afterwards are not picked up
+     * retroactively; call this (or {@code syncNow}) again to include them.
      * @apidoc.param #session_key()
      * @apidoc.param #param("string", "label")
      * @apidoc.param #param_desc("string", "cronExpr",
@@ -231,12 +235,26 @@ public class ContainerRegistryHandler extends BaseHandler {
                 taskomaticApi.unscheduleContainerRegistrySync(registry, loggedInUser);
             }
             else {
+                markMirrorsForSync(registry);
                 taskomaticApi.scheduleContainerRegistrySync(registry, loggedInUser, cronExpr);
             }
             return 1;
         }
         catch (com.redhat.rhn.taskomatic.TaskomaticApiException e) {
             throw new TaskomaticApiException(e.getMessage());
+        }
+    }
+
+    /**
+     * Marks every repository currently mirrored from a container registry as included in
+     * the nightly default sync sweep (and any explicit whole-registry sync), since the
+     * sweep only ever touches mirrors explicitly opted in this way.
+     * @param registry the container registry
+     */
+    private void markMirrorsForSync(ContainerRegistry registry) {
+        for (ContainerRegistryMirror mirror : ContainerRegistryMirrorFactory.listByRegistry(registry)) {
+            mirror.setAutoSync(true);
+            ContainerRegistryMirrorFactory.save(mirror);
         }
     }
 

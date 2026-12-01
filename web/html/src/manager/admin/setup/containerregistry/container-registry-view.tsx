@@ -16,6 +16,7 @@ import { Form } from "components/input/form/Form";
 import { Text } from "components/input/text/Text";
 import { Messages } from "components/messages/messages";
 import { TopPanel } from "components/panels/TopPanel";
+import { SectionToolbar } from "components/section-toolbar/section-toolbar";
 import { Column } from "components/table/Column";
 import { Table } from "components/table/Table";
 
@@ -48,9 +49,9 @@ type State = {
   registry?: any;
   mirrors: any[];
   newMirror: any;
-  schedule: any;
   messages: any;
   selectedMirror?: any;
+  selectedItems: any[];
 };
 
 class ContainerRegistryView extends Component<Props, State> {
@@ -59,15 +60,14 @@ class ContainerRegistryView extends Component<Props, State> {
     this.state = {
       mirrors: [],
       newMirror: {},
-      schedule: { cronExpr: "" },
       messages: [],
+      selectedItems: [],
     };
   }
 
   componentDidMount() {
     this.reloadRegistry();
     this.reloadMirrors();
-    this.reloadSchedule();
   }
 
   reloadRegistry = () => {
@@ -83,14 +83,6 @@ class ContainerRegistryView extends Component<Props, State> {
   reloadMirrors = () => {
     return Network.get("/rhn/manager/api/admin/containerregistry/" + window.registryId + "/mirrors").then((data) => {
       this.setState({ mirrors: data });
-    });
-  };
-
-  reloadSchedule = () => {
-    return Network.get("/rhn/manager/api/admin/containerregistry/" + window.registryId + "/schedule").then((res) => {
-      if (res.success) {
-        this.setState({ schedule: res.data });
-      }
     });
   };
 
@@ -120,8 +112,11 @@ class ContainerRegistryView extends Component<Props, State> {
     return Network.post("/rhn/manager/api/admin/containerregistry/" + window.registryId + "/mirrors/add", model).then(
       (data) => {
         if (data.success) {
-          this.setState({ newMirror: {} });
-          this.showSuccess(t("Mirror added."));
+          this.setState((prevState) => ({
+            newMirror: {},
+            selectedItems: [...prevState.selectedItems, data.data.id],
+          }));
+          this.showSuccess(t("Container image added."));
           this.reloadMirrors();
         } else {
           this.showErrors(data);
@@ -136,7 +131,7 @@ class ContainerRegistryView extends Component<Props, State> {
       mirror
     ).then((data) => {
       if (data.success) {
-        this.showSuccess(t("Mirror removed."));
+        this.showSuccess(t("Container image removed."));
         this.reloadMirrors();
       } else {
         this.showErrors(data);
@@ -144,26 +139,20 @@ class ContainerRegistryView extends Component<Props, State> {
     });
   };
 
-  syncNow = () => {
-    return Network.post("/rhn/manager/api/admin/containerregistry/" + window.registryId + "/sync", {}).then((data) => {
-      if (data.success) {
-        this.showSuccess(t("Synchronization has been scheduled."));
-      } else {
-        this.showErrors(data);
-      }
-    });
+  handleSelectItems = (items) => {
+    this.setState({ selectedItems: items });
   };
 
-  onScheduleChange = (model) => {
-    this.setState({ schedule: model });
+  clearSelection = () => {
+    this.setState({ selectedItems: [] });
   };
 
-  saveSchedule = (model) => {
-    return Network.post("/rhn/manager/api/admin/containerregistry/" + window.registryId + "/schedule", model).then(
+  syncIds = (ids) => {
+    return Network.post("/rhn/manager/api/admin/containerregistry/" + window.registryId + "/mirrors/sync", ids).then(
       (data) => {
         if (data.success) {
-          this.showSuccess(t("Schedule saved."));
-          this.reloadSchedule();
+          this.showSuccess(t("Synchronization has been scheduled."));
+          this.reloadMirrors();
         } else {
           this.showErrors(data);
         }
@@ -171,8 +160,14 @@ class ContainerRegistryView extends Component<Props, State> {
     );
   };
 
-  clearSchedule = () => {
-    return this.saveSchedule({ cronExpr: "" });
+  syncSelected = () => {
+    return this.syncIds(this.state.selectedItems).then(() => {
+      this.setState({ selectedItems: [] });
+    });
+  };
+
+  syncOne = (row) => {
+    return this.syncIds([row.id]);
   };
 
   selectMirror = (row) => {
@@ -196,7 +191,6 @@ class ContainerRegistryView extends Component<Props, State> {
               <a className="btn btn-default" href={`/rhn/manager/admin/setup/containerregistry/edit/${registry.id}`}>
                 {t("Edit")}
               </a>
-              <AsyncButton id="sync-now" icon="fa-refresh" text={t("Sync now")} action={this.syncNow} />
             </div>
           }
         >
@@ -208,33 +202,40 @@ class ContainerRegistryView extends Component<Props, State> {
             <strong>{t("Credentials")}:</strong> {registry.hasCredentials ? t("Yes") : t("No")}
           </p>
 
-          <h3>{t("Periodic synchronization")}</h3>
-          <Form model={this.state.schedule} onChange={this.onScheduleChange} onSubmit={this.saveSchedule}>
-            <Text
-              name="cronExpr"
-              label={t("Cron expression")}
-              labelClass="col-md-3"
-              divClass="col-md-6"
-              hint={t("Leave empty to disable periodic synchronization.")}
-            />
-            <div className="row">
-              <div className="col-md-offset-3 offset-md-3 col-md-6">
-                <SubmitButton id="save-schedule" className="btn-primary me-4" text={t("Save schedule")} />
+          <h3>{t("Container Images")}</h3>
+          <SectionToolbar>
+            <div className="action-button-wrapper">
+              <div className="btn-group">
                 <Button
-                  id="clear-schedule"
+                  id="clear-selection"
+                  icon="fa-eraser"
                   className="btn-default"
-                  text={t("Clear schedule")}
-                  handler={this.clearSchedule}
+                  title={t("Clear container images selection")}
+                  text={t("Clear")}
+                  handler={this.clearSelection}
+                  disabled={this.state.selectedItems.length === 0}
+                />
+                <AsyncButton
+                  id="sync-selected"
+                  icon="fa-refresh"
+                  className="btn-primary"
+                  text={
+                    t("Sync Container Images") +
+                    (this.state.selectedItems.length > 0 ? ` (${this.state.selectedItems.length})` : "")
+                  }
+                  disabled={this.state.selectedItems.length === 0}
+                  action={this.syncSelected}
                 />
               </div>
             </div>
-          </Form>
-
-          <h3>{t("Mirrored repositories")}</h3>
+          </SectionToolbar>
           <Table
             data={this.state.mirrors}
-            identifier={(row) => `${row.repository}:${row.tag}:${row.arch}`}
+            identifier={(row) => row.id}
             initialSortColumnKey="repository"
+            selectable
+            selectedItems={this.state.selectedItems}
+            onSelect={this.handleSelectItems}
           >
             <Column
               columnKey="repository"
@@ -264,33 +265,41 @@ class ContainerRegistryView extends Component<Props, State> {
               headerClass="text-right"
               header={t("Actions")}
               cell={(row) => (
-                <ModalButton
-                  className="btn-default btn-sm"
-                  title={t("Remove")}
-                  icon="fa-trash"
-                  target="remove-mirror-modal"
-                  item={row}
-                  onClick={this.selectMirror}
-                />
+                <div className="btn-group">
+                  <AsyncButton
+                    className="btn-default btn-sm"
+                    title={t("Sync")}
+                    icon="fa-refresh"
+                    action={() => this.syncOne(row)}
+                  />
+                  <ModalButton
+                    className="btn-default btn-sm"
+                    title={t("Remove")}
+                    icon="fa-trash"
+                    target="remove-mirror-modal"
+                    item={row}
+                    onClick={this.selectMirror}
+                  />
+                </div>
               )}
             />
           </Table>
 
-          <h4>{t("Add mirror")}</h4>
+          <h4>{t("Add Container Image")}</h4>
           <Form model={this.state.newMirror} onChange={this.onAddMirrorChange} onSubmit={this.addMirror}>
             <Text name="repository" label={t("Repository")} required labelClass="col-md-3" divClass="col-md-6" />
             <Text name="tag" label={t("Tag")} required labelClass="col-md-3" divClass="col-md-6" />
             <Text name="arch" label={t("Arch")} required labelClass="col-md-3" divClass="col-md-6" />
             <div className="row">
               <div className="col-md-offset-3 offset-md-3 col-md-6">
-                <SubmitButton id="add-mirror" className="btn-primary" text={t("Add mirror")} />
+                <SubmitButton id="add-mirror" className="btn-primary" text={t("Add Container Image")} />
               </div>
             </div>
           </Form>
         </TopPanel>
         <DeleteDialog
           id="remove-mirror-modal"
-          title={t("Remove Mirror")}
+          title={t("Remove Container Image")}
           content={
             <span>
               {t("Are you sure you want to stop mirroring")}{" "}

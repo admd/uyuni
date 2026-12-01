@@ -15,7 +15,8 @@ package com.suse.manager.webui.controllers;
 import static com.suse.manager.webui.utils.SparkApplicationHelper.json;
 import static com.suse.manager.webui.utils.SparkApplicationHelper.result;
 import static com.suse.manager.webui.utils.SparkApplicationHelper.withCsrfToken;
-import static com.suse.manager.webui.utils.SparkApplicationHelper.withUser;
+import static com.suse.manager.webui.utils.SparkApplicationHelper.withOrgAdmin;
+import static com.suse.manager.webui.utils.SparkApplicationHelper.withProductAdmin;
 import static com.suse.manager.webui.utils.SparkApplicationHelper.withUserPreferences;
 import static spark.Spark.get;
 import static spark.Spark.post;
@@ -74,32 +75,29 @@ public class ContainerRegistryController {
      */
     public static void initRoutes(JadeTemplateEngine jade) {
         get("/manager/admin/setup/containerregistry",
-                withUserPreferences(withCsrfToken(withUser(ContainerRegistryController::listView))), jade);
+                withUserPreferences(withCsrfToken(withOrgAdmin(ContainerRegistryController::listView))), jade);
         get("/manager/admin/setup/containerregistry/create",
-                withCsrfToken(withUser(ContainerRegistryController::createView)), jade);
+                withCsrfToken(withOrgAdmin(ContainerRegistryController::createView)), jade);
         get("/manager/admin/setup/containerregistry/edit/:id",
-                withCsrfToken(withUser(ContainerRegistryController::editView)), jade);
+                withCsrfToken(withOrgAdmin(ContainerRegistryController::editView)), jade);
         get("/manager/admin/setup/containerregistry/view/:id",
-                withCsrfToken(withUser(ContainerRegistryController::detailView)), jade);
+                withCsrfToken(withOrgAdmin(ContainerRegistryController::detailView)), jade);
 
-        get("/manager/api/admin/containerregistry", withUser(ContainerRegistryController::list));
-        get("/manager/api/admin/containerregistry/:id", withUser(ContainerRegistryController::getSingle));
-        post("/manager/api/admin/containerregistry/create", withUser(ContainerRegistryController::create));
-        post("/manager/api/admin/containerregistry/update/:id", withUser(ContainerRegistryController::update));
-        post("/manager/api/admin/containerregistry/delete", withUser(ContainerRegistryController::delete));
+        get("/manager/api/admin/containerregistry", withOrgAdmin(ContainerRegistryController::list));
+        get("/manager/api/admin/containerregistry/:id", withOrgAdmin(ContainerRegistryController::getSingle));
+        post("/manager/api/admin/containerregistry/create", withProductAdmin(ContainerRegistryController::create));
+        post("/manager/api/admin/containerregistry/update/:id",
+                withProductAdmin(ContainerRegistryController::update));
+        post("/manager/api/admin/containerregistry/delete", withProductAdmin(ContainerRegistryController::delete));
 
         get("/manager/api/admin/containerregistry/:id/mirrors",
-                withUser(ContainerRegistryController::listMirrors));
+                withOrgAdmin(ContainerRegistryController::listMirrors));
         post("/manager/api/admin/containerregistry/:id/mirrors/add",
-                withUser(ContainerRegistryController::addMirror));
+                withProductAdmin(ContainerRegistryController::addMirror));
         post("/manager/api/admin/containerregistry/:id/mirrors/remove",
-                withUser(ContainerRegistryController::removeMirror));
-
-        post("/manager/api/admin/containerregistry/:id/sync", withUser(ContainerRegistryController::syncNow));
-        get("/manager/api/admin/containerregistry/:id/schedule",
-                withUser(ContainerRegistryController::getSchedule));
-        post("/manager/api/admin/containerregistry/:id/schedule",
-                withUser(ContainerRegistryController::setSchedule));
+                withProductAdmin(ContainerRegistryController::removeMirror));
+        post("/manager/api/admin/containerregistry/:id/mirrors/sync",
+                withProductAdmin(ContainerRegistryController::syncMirrors));
     }
 
     /**
@@ -320,7 +318,7 @@ public class ContainerRegistryController {
         mirror.setArch(mirrorRequest.getArch());
         ContainerRegistryMirrorFactory.save(mirror);
 
-        return result(res, ResultJson.success(), new TypeToken<>() { });
+        return result(res, ResultJson.success(toJson(mirror)), new TypeToken<>() { });
     }
 
     /**
@@ -346,81 +344,48 @@ public class ContainerRegistryController {
     }
 
     /**
-     * Processes a POST request to trigger an immediate synchronization of a container registry
+     * Processes a POST request to trigger an immediate synchronization of specific mirrored
+     * repositories. Marks each of them as covered by the nightly default sync sweep.
      *
      * @param req the request object
      * @param res the response object
      * @param user the authorized user
      * @return the result JSON object
      */
-    public static Object syncNow(Request req, Response res, User user) {
-        ContainerRegistry registry = lookupRegistry(parseId(req), user);
-        try {
-            new TaskomaticApi().scheduleSingleContainerRegistrySync(registry, user);
-        }
-        catch (TaskomaticApiException e) {
-            LOG.error("Unable to schedule container registry sync", e);
-            return result(res, ResultJson.error(e.getMessage()), new TypeToken<>() { });
-        }
-        return result(res, ResultJson.success(), new TypeToken<>() { });
-    }
-
-    /**
-     * Processes a GET request to return the periodic synchronization schedule of a container registry
-     *
-     * @param req the request object
-     * @param res the response object
-     * @param user the authorized user
-     * @return the result JSON object
-     */
-    public static Object getSchedule(Request req, Response res, User user) {
-        ContainerRegistry registry = lookupRegistry(parseId(req), user);
-        try {
-            String cronExpr = new TaskomaticApi().getContainerRegistrySyncSchedule(registry, user);
-            JsonObject json = new JsonObject();
-            json.addProperty("cronExpr", StringUtils.isEmpty(cronExpr) ? "" : cronExpr);
-            return result(res, ResultJson.success(json), new TypeToken<>() { });
-        }
-        catch (TaskomaticApiException e) {
-            LOG.error("Unable to look up container registry sync schedule", e);
-            return result(res, ResultJson.error(e.getMessage()), new TypeToken<>() { });
-        }
-    }
-
-    /**
-     * Processes a POST request to set or clear the periodic synchronization schedule of a container registry
-     *
-     * @param req the request object
-     * @param res the response object
-     * @param user the authorized user
-     * @return the result JSON object
-     */
-    public static Object setSchedule(Request req, Response res, User user) {
+    public static Object syncMirrors(Request req, Response res, User user) {
         ContainerRegistry registry = lookupRegistry(parseId(req), user);
 
-        Map<String, String> body;
+        List<Long> ids;
         try {
-            body = GSON.fromJson(req.body(), new TypeToken<Map<String, String>>() { }.getType());
+            ids = Arrays.asList(GSON.fromJson(req.body(), Long[].class));
         }
         catch (JsonParseException e) {
             throw Spark.halt(HttpStatus.SC_BAD_REQUEST);
         }
-        String cronExpr = body.get("cronExpr");
+
+        List<ContainerRegistryMirror> mirrors = ids.stream()
+                .map(ContainerRegistryMirrorFactory::lookupById)
+                .filter(Optional::isPresent)
+                .map(Optional::get)
+                .filter(mirror -> mirror.getRegistry().getId().equals(registry.getId()))
+                .collect(Collectors.toList());
+        if (mirrors.size() < ids.size()) {
+            return result(res, ResultJson.error("not_found"), new TypeToken<>() { });
+        }
+
+        mirrors.forEach(mirror -> {
+            mirror.setAutoSync(true);
+            ContainerRegistryMirrorFactory.save(mirror);
+        });
 
         try {
-            TaskomaticApi taskomaticApi = new TaskomaticApi();
-            if (StringUtils.isEmpty(cronExpr)) {
-                taskomaticApi.unscheduleContainerRegistrySync(registry, user);
-            }
-            else {
-                taskomaticApi.scheduleContainerRegistrySync(registry, user, cronExpr);
-            }
-            return result(res, ResultJson.success(), new TypeToken<>() { });
+            new TaskomaticApi().scheduleContainerRegistryMirrorsSync(mirrors, user);
         }
         catch (TaskomaticApiException e) {
-            LOG.error("Unable to schedule container registry sync", e);
+            LOG.error("Unable to schedule container registry mirror sync", e);
             return result(res, ResultJson.error(e.getMessage()), new TypeToken<>() { });
         }
+        return result(res, ResultJson.success(), new TypeToken<>() { });
     }
 
     private static Long parseId(Request req) {
@@ -479,6 +444,8 @@ public class ContainerRegistryController {
 
     private static JsonObject toJson(ContainerRegistryMirror mirror) {
         JsonObject json = new JsonObject();
+        json.addProperty("id", mirror.getId());
+        json.addProperty("autoSync", mirror.getAutoSync());
         json.addProperty("repository", mirror.getRepository());
         json.addProperty("tag", mirror.getTag());
         json.addProperty("arch", mirror.getArch());

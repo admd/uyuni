@@ -9948,16 +9948,6 @@ INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     ON CONFLICT DO NOTHING;
 INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
-    WHERE ns.namespace = 'api.admin.containerregistry.sync_now' AND ns.access_mode = 'W'
-    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/sync' AND ep.http_method = 'POST'
-    ON CONFLICT DO NOTHING;
-INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
-    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
-    WHERE ns.namespace = 'api.admin.containerregistry.get_schedule' AND ns.access_mode = 'R'
-    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/schedule' AND ep.http_method = 'GET'
-    ON CONFLICT DO NOTHING;
-INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
-    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
-    WHERE ns.namespace = 'api.admin.containerregistry.set_schedule' AND ns.access_mode = 'W'
-    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/schedule' AND ep.http_method = 'POST'
+    WHERE ns.namespace = 'api.admin.containerregistry.sync_mirrors' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/mirrors/sync' AND ep.http_method = 'POST'
     ON CONFLICT DO NOTHING;
