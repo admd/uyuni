@@ -46,6 +46,7 @@ import com.suse.manager.webui.controllers.AnsibleController;
 import com.suse.manager.webui.controllers.CSVDownloadController;
 import com.suse.manager.webui.controllers.CVEAuditController;
 import com.suse.manager.webui.controllers.ConfidentialComputingController;
+import com.suse.manager.webui.controllers.ContainerRegistryController;
 import com.suse.manager.webui.controllers.DownloadController;
 import com.suse.manager.webui.controllers.FormulaCatalogController;
 import com.suse.manager.webui.controllers.FormulaController;
@@ -257,6 +258,9 @@ public class Router implements SparkApplication {
 
         // Products
         ProductsController.initRoutes(jade);
+
+        // Container Registries
+        ContainerRegistryController.initRoutes(jade);
 
         // Single Sign-On (SSO) via SAML
         SSOController ssoController = new SSOController(ssoSettings);
