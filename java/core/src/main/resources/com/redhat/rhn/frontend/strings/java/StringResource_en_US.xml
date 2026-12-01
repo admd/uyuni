@@ -9662,6 +9662,12 @@ Alternatively, you will want to download &lt;strong&gt;Incremental Channel Conte
       <trans-unit id="channelsyncfinished" xml:space="preserve">
         <source>Channel sync finished</source>
       </trans-unit>
+      <trans-unit id="containerregistrysyncfailed" xml:space="preserve">
+        <source>Container registry sync failed</source>
+      </trans-unit>
+      <trans-unit id="containerregistrysyncfinished" xml:space="preserve">
+        <source>Container registry sync finished</source>
+      </trans-unit>
       <trans-unit id="createbootstraprepofailed" xml:space="preserve">
         <source>Creating Bootstrap Repository failed</source>
       </trans-unit>
