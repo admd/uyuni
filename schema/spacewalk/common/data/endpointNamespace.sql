@@ -9885,3 +9885,79 @@ INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     WHERE ns.namespace = 'api.channel.listSoftwareChannelsByAutoSync' AND ns.access_mode = 'R'
     AND ep.endpoint = '/manager/api/channel/listSoftwareChannelsByAutoSync' AND ep.http_method = 'GET'
     ON CONFLICT DO NOTHING;
+
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'admin.config' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/admin/setup/containerregistry' AND ep.http_method = 'GET'
+    ON CONFLICT DO NOTHING;
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'admin.config' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/admin/setup/containerregistry/create' AND ep.http_method = 'GET'
+    ON CONFLICT DO NOTHING;
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'admin.config' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/admin/setup/containerregistry/edit/:id' AND ep.http_method = 'GET'
+    ON CONFLICT DO NOTHING;
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'admin.config' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/admin/setup/containerregistry/view/:id' AND ep.http_method = 'GET'
+    ON CONFLICT DO NOTHING;
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'api.admin.containerregistry.list' AND ns.access_mode = 'R'
+    AND ep.endpoint = '/manager/api/admin/containerregistry' AND ep.http_method = 'GET'
+    ON CONFLICT DO NOTHING;
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'api.admin.containerregistry.get_details' AND ns.access_mode = 'R'
+    AND ep.endpoint = '/manager/api/admin/containerregistry/:id' AND ep.http_method = 'GET'
+    ON CONFLICT DO NOTHING;
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'api.admin.containerregistry.create' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/api/admin/containerregistry/create' AND ep.http_method = 'POST'
+    ON CONFLICT DO NOTHING;
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'api.admin.containerregistry.update' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/api/admin/containerregistry/update/:id' AND ep.http_method = 'POST'
+    ON CONFLICT DO NOTHING;
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'api.admin.containerregistry.delete' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/api/admin/containerregistry/delete' AND ep.http_method = 'POST'
+    ON CONFLICT DO NOTHING;
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'api.admin.containerregistry.list_mirrors' AND ns.access_mode = 'R'
+    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/mirrors' AND ep.http_method = 'GET'
+    ON CONFLICT DO NOTHING;
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'api.admin.containerregistry.add_mirror' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/mirrors/add' AND ep.http_method = 'POST'
+    ON CONFLICT DO NOTHING;
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'api.admin.containerregistry.remove_mirror' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/mirrors/remove' AND ep.http_method = 'POST'
+    ON CONFLICT DO NOTHING;
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'api.admin.containerregistry.sync_now' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/sync' AND ep.http_method = 'POST'
+    ON CONFLICT DO NOTHING;
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'api.admin.containerregistry.get_schedule' AND ns.access_mode = 'R'
+    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/schedule' AND ep.http_method = 'GET'
+    ON CONFLICT DO NOTHING;
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'api.admin.containerregistry.set_schedule' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/schedule' AND ep.http_method = 'POST'
+    ON CONFLICT DO NOTHING;

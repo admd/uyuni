@@ -887,6 +887,39 @@ INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.admin.configuration.configure', 'W', 'Configure server.')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.admin.containerregistry.list', 'R', 'List container registries in the Setup Wizard')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.admin.containerregistry.get_details', 'R', 'Get details of a container registry in the Setup Wizard')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.admin.containerregistry.create', 'W', 'Create a container registry in the Setup Wizard')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.admin.containerregistry.update', 'W', 'Update a container registry in the Setup Wizard')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.admin.containerregistry.delete', 'W', 'Delete container registries in the Setup Wizard')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.admin.containerregistry.list_mirrors', 'R', 'List mirrored repositories in the Setup Wizard')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.admin.containerregistry.add_mirror', 'W', 'Add a mirrored repository in the Setup Wizard')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.admin.containerregistry.remove_mirror', 'W', 'Remove a mirrored repository in the Setup Wizard')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.admin.containerregistry.sync_now', 'W', 'Trigger a container registry sync in the Setup Wizard')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.admin.containerregistry.get_schedule', 'R', 'Get a container registry sync schedule in the Setup Wizard')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.admin.containerregistry.set_schedule', 'W', 'Set a container registry sync schedule in the Setup Wizard')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.admin.gpg.upload_gpg_key', 'W', 'Upload and add a GPG key to the customer keyring.')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
