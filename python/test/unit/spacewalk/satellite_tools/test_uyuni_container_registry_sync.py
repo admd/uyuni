@@ -104,6 +104,7 @@ class ContainerRegistrySyncTest(unittest.TestCase):
         self.assertIn("--override-arch", copy_cmd)
         self.assertIn("amd64", copy_cmd)
         self.assertIn("--src-creds=user:pass", copy_cmd)
+        self.assertIn("--remove-signatures", copy_cmd)
         self.assertIn("docker://registry.suse.com/suse/kea:3.0", copy_cmd)
         self.assertIn("docker://localhost:5000/suse/kea:3.0", copy_cmd)
 

@@ -138,6 +138,7 @@ def _sync_mirror(uri, credentials, local_registry, mirror):
         "--override-arch",
         mirror["arch"],
         "--dest-tls-verify=false",
+        "--remove-signatures",
     ]
     if credentials:
         cmd.append(f"--src-creds={credentials[0]}:{credentials[1]}")
