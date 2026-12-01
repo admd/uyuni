@@ -1,4 +1,11 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 export * from "./check/Check";
+export * from "./check/CheckInput";
 export * from "./check/DEPRECATED_Check";
 export * from "./datetime/DateTime";
 export * from "./form/Form";

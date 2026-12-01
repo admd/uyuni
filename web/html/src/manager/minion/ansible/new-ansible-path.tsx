@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { AsyncButton } from "components/buttons";
 import { TextField } from "components/fields";
 
@@ -14,7 +20,7 @@ const NewAnsiblePath = (props: Props) => {
   return (
     <>
       <h4>{props.title}</h4>
-      <div className="form-group">
+      <div className="row">
         <div>
           <TextField
             id={"new_" + props.pathType + "_path_input"}

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -23,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.redhat.rhn.domain.role.RoleFactory;
 import com.redhat.rhn.domain.server.Server;
 import com.redhat.rhn.domain.server.VirtualInstance;
+import com.redhat.rhn.frontend.listview.PageControl;
 import com.redhat.rhn.manager.system.SystemManager;
 import com.redhat.rhn.manager.system.entitling.SystemEntitlementManager;
 import com.redhat.rhn.manager.system.entitling.SystemEntitler;
@@ -30,8 +33,11 @@ import com.redhat.rhn.manager.system.entitling.SystemUnentitler;
 import com.redhat.rhn.testing.ServerTestUtils;
 import com.redhat.rhn.testing.SparkTestUtils;
 
+import com.suse.manager.reactor.utils.LocalDateTimeISOAdapter;
+import com.suse.manager.reactor.utils.OptionalTypeAdapterFactory;
 import com.suse.manager.webui.services.TestSaltApi;
 import com.suse.manager.webui.services.iface.SaltApi;
+import com.suse.manager.webui.utils.gson.SubscribeChannelsJson;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -40,13 +46,19 @@ import org.apache.commons.lang3.StringUtils;
 import org.jmock.imposters.ByteBuddyClassImposteriser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
 
 import spark.ModelAndView;
 import spark.Request;
@@ -68,10 +80,8 @@ public class SystemsControllerTest extends BaseControllerTestCase {
     private Map<String, Server> serversByHostServerName;
     private SystemsController systemsController;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         user.addPermanentRole(RoleFactory.ORG_ADMIN);
         setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
 
@@ -232,5 +242,50 @@ public class SystemsControllerTest extends BaseControllerTestCase {
         );
     }
 
+    @Test
+    public void testSubscribeChannelsJsonDeserialization() {
+        Gson gson = new GsonBuilder()
+                .registerTypeAdapter(LocalDateTime.class, new LocalDateTimeISOAdapter())
+                .registerTypeAdapterFactory(new OptionalTypeAdapterFactory())
+                .create();
+        String json = "{\"earliest\":\"2026-09-11T12:00:00\"," +
+                "\"actionDescription\":\"My description for schedule\",\"actionChain\":null}";
+        SubscribeChannelsJson parsed = gson.fromJson(json, SubscribeChannelsJson.class);
+        assertNotNull(parsed);
+        assertTrue(parsed.getActionDescription().isPresent());
+        assertEquals("My description for schedule", parsed.getActionDescription().get());
+    }
+
+    private static Stream<Arguments> provideValuesForFilterParser() {
+        return Stream.of(
+                Arguments.of("proxy", "proxy =", "true"),
+                Arguments.of("=proxy", "proxy =", "true"),
+                Arguments.of("!=proxy", "proxy !=", "true"),
+                Arguments.of("!=proxy", "proxy !=", "true"),
+                Arguments.of("mgr_server", "mgr_server =", "true"),
+                Arguments.of("= mgr_server", "mgr_server =", "true"),
+                Arguments.of("!= mgr_server", "mgr_server !=", "true"),
+                Arguments.of("virtual_host", "virtual_host =", "true"),
+                Arguments.of("= virtual_host", "virtual_host =", "true"),
+                Arguments.of("!= virtual_host", "virtual_host !=", "true"),
+                Arguments.of("virtual_guest", "virtual_guest =", "true"),
+                Arguments.of("= virtual_guest", "virtual_guest =", "true"),
+                Arguments.of("!= virtual_guest", "virtual_guest !=", "true"),
+                Arguments.of("physical", "virtual_guest =", "false"),
+                Arguments.of("= physical", "virtual_guest =", "false"),
+                Arguments.of("!= physical", "virtual_guest !=", "false")
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideValuesForFilterParser")
+    public void testFilterParserIsProxy(String value, String expectedFilter, String expectedValue) {
+        PageControl pc = new PageControl(0, 25, "name", true, "system_kind", value);
+        var parser = SystemsController.getFilterParser(pc);
+        var actualFilter = parser.apply(Optional.of(pc));
+
+        assertEquals(String.format(" %s CAST(:filter_value AS BOOLEAN) ", expectedFilter), actualFilter.getFilter());
+        assertEquals(expectedValue, actualFilter.getValue());
+    }
 
 }

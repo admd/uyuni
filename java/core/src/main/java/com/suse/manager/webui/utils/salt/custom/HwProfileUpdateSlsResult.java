@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 package com.suse.manager.webui.utils.salt.custom;
 
@@ -41,8 +43,7 @@ public class HwProfileUpdateSlsResult {
     @SerializedName("module_|-cpuinfo_|-status.cpuinfo_|-run")
     private StateApplyResult<Ret<Map<String, Object>>> cpuInfo;
 
-    @SerializedName(value = "module_|-udev_|-udev.exportdb_|-run",
-            alternate = {"module_|-udevdb_|-udevdb.exportdb_|-run"})
+    @SerializedName("module_|-udev_|-udev.exportdb_|-run")
     private StateApplyResult<Ret<List<Map<String, Object>>>> udevdb;
 
     @SerializedName("module_|-network-interfaces_|-network.interfaces_|-run")

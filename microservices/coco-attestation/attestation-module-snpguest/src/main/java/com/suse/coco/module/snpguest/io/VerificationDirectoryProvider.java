@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 
 package com.suse.coco.module.snpguest.io;
@@ -36,7 +38,7 @@ import java.util.stream.Stream;
  * @see AbstractSNPGuestWrapper
  */
 public class VerificationDirectoryProvider {
-    public static final Path DEFAULT_CERTIFICATION_PATH = Path.of("/usr/share/coco-attestation/certs");
+    public static final Path DEFAULT_CERTIFICATION_PATH = Path.of("/usr/share/coco-attestation/certs/snpguest");
 
     private static final Logger LOGGER = LogManager.getLogger(VerificationDirectoryProvider.class);
 

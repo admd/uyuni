@@ -8,6 +8,8 @@
 -- along with this software; if not, see
 -- http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 --
+-- SPDX-License-Identifier: GPL-2.0-only
+--
 -- Red Hat trademarks are not licensed under GPLv2. No permission is
 -- granted to use or replicate Red Hat trademarks that are incorporated
 -- in this software or its documentation.
@@ -20,7 +22,7 @@ CREATE TABLE rhnRepoRegenQueue
                         CONSTRAINT rhn_reporegenq_id_pk PRIMARY KEY,
     channel_label   VARCHAR(128) NOT NULL,
     client          VARCHAR(128),
-    reason          VARCHAR(128),
+    reason          VARCHAR(256),
     force           CHAR(1),
     bypass_filters  CHAR(1),
     next_action     TIMESTAMPTZ

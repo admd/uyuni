@@ -1,3 +1,10 @@
+<%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
 <%@ taglib uri="http://rhn.redhat.com/rhn" prefix="rhn" %>
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="http://struts.apache.org/tags-html" prefix="html" %>
@@ -20,7 +27,7 @@
                 <c:when test="${requestScope.has_script_run == true}">
                 <form name="remoteCommandForm" action="/rhn/systems/details/SystemRemoteCommand.do?sid=${system.id}" method="post" class="form-horizontal" role="form">
                     <rhn:csrf />
-                    <div class="form-group">
+                    <div class="row">
                         <label class="col-lg-3 control-label" for="fUidInput">
                             <bean:message key="ssm.operations.provisioning.remotecommand.form.uid.label"/>
                             <span class="required-form-field">*</span>:
@@ -30,7 +37,7 @@
                                    value="${formData.uid}" size="" id="fUidInput"/>
                         </div>
                     </div>
-                    <div class="form-group">
+                    <div class="row">
                         <label class="col-lg-3 control-label" for="fGidInput">
                             <bean:message key="ssm.operations.provisioning.remotecommand.form.gid.label"/>
                             <span class="required-form-field">*</span>:
@@ -40,7 +47,7 @@
                                    value="${formData.gid}" size="" id="fGidInput"/>
                         </div>
                     </div>
-                    <div class="form-group">
+                    <div class="row">
                         <label class="col-lg-3 control-label" for="fTmoInput">
                             <bean:message key="ssm.operations.provisioning.remotecommand.form.timeout.label"/>:
                         </label>
@@ -49,7 +56,7 @@
                                    value="${formData.timeout}" size="" id="fTmoInput"/>
                         </div>
                     </div>
-                    <div class="form-group">
+                    <div class="row">
                         <label class="col-lg-3 control-label" for="fLblInput">
                             <bean:message key="ssm.operations.provisioning.remotecommand.form.lbl.label"/>:
                         </label>
@@ -58,7 +65,7 @@
                                    value="${formData.label}" size="" id="fLblInput"/>
                         </div>
                     </div>
-                    <div class="form-group">
+                    <div class="row">
                         <label class="col-lg-3 control-label" for="fSptInput">
                             <bean:message key="ssm.operations.provisioning.remotecommand.form.script_body.label"/>
                             <span class="required-form-field">*</span>:
@@ -68,8 +75,19 @@
                                       rows="8" wrap="off" style="width: 100%;">${formData.scriptBody}</textarea>
                         </div>
                     </div>
+                    <c:if test="${requestScope.has_transactional_update}">
+                        <div class="row">
+                            <div class="col-lg-offset-3 offset-lg-3 col-lg-6">
+                                <label class="checkbox">
+                                    <input type="checkbox" name="use_transactional_update" value="true"
+                                        <c:if test="${formData.useTransactionalUpdate}">checked</c:if> />
+                                    <bean:message key="ssm.operations.provisioning.remotecommand.form.use_transactional_update.label"/>
+                                </label>
+                            </div>
+                        </div>
+                    </c:if>
                     <jsp:include page="/WEB-INF/pages/common/fragments/schedule-options.jspf"/>
-                    <div class="form-group">
+                    <div class="row">
                         <div class="col-lg-offset-3 offset-lg-3 col-lg-6">
                             <button type="submit" name="schedule" class="btn btn-primary">
                                 <bean:message key="ssm.operations.provisioning.remotecommand.form.submit" />

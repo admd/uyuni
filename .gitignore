@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 SUSE LLC
+#
+# SPDX-License-Identifier: Apache-2.0
+
 *.swp
 *.swo
 *.bak
@@ -68,6 +72,7 @@ backend/satellite_tools/spacewalk-repo-syncc
 node_modules
 node-modules.tar.gz
 node_modules.tar.gz
+web/storybook-static
 # This should never be used since we use NPM, but avoid anyone accidentally committing it
 yarn.lock
 yarn-error.log
@@ -112,5 +117,8 @@ schema/reportdb/postgres/documentation.sql
 schema/reportdb/postgres/main.sql
 schema/reportdb/postgres/tables/common/
 schema/reportdb/postgres/views/common/
+# Charts
+.debug
 
-
+# Local agent instructions
+AGENTS_CUSTOM.md

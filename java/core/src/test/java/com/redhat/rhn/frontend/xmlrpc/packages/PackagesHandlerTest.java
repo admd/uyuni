@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -16,12 +18,15 @@ package com.redhat.rhn.frontend.xmlrpc.packages;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import com.redhat.rhn.FaultException;
 import com.redhat.rhn.domain.rhnpackage.Package;
+import com.redhat.rhn.domain.rhnpackage.PackageFactory;
 import com.redhat.rhn.domain.rhnpackage.PackageFactoryTest;
+import com.redhat.rhn.domain.rhnpackage.PackageKey;
 import com.redhat.rhn.domain.rhnpackage.PackageSource;
 import com.redhat.rhn.domain.rhnpackage.PackageTest;
 import com.redhat.rhn.domain.rpm.SourceRpm;
@@ -31,6 +36,7 @@ import com.redhat.rhn.frontend.xmlrpc.BaseHandlerTestCase;
 import com.redhat.rhn.testing.TestUtils;
 import com.redhat.rhn.testing.UserTestUtils;
 
+import org.apache.commons.lang3.RandomStringUtils;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -73,7 +79,7 @@ public class PackagesHandlerTest extends BaseHandlerTestCase {
         assertEquals(2, files.length);
 
 
-        //TODO: Once we work out the mappings between packages -> files -> capabilities
+        //OLDTODO: Once we work out the mappings between packages -> files -> capabilities
         //we should do some more exhaustive testing of this method.
     }
 
@@ -164,6 +170,67 @@ public class PackagesHandlerTest extends BaseHandlerTestCase {
     }
 
     @Test
+    public void testRemoveOneOfMultiplePackageCopies() {
+        User user1 = new UserTestUtils.UserBuilder().orgId(admin.getOrg().getId()).build();
+        User user2 = UserTestUtils.createUser("user2", "anotherOrg");
+
+        Package pkg1 = PackageTest.createTestPackage(user1.getOrg());
+        PackageFactory.save(pkg1);
+
+        Package pkg2 = PackageTest.createTestPackage(user2.getOrg());
+        pkg2.setChecksum(pkg1.getChecksum());
+        PackageFactory.save(pkg2);
+        TestUtils.flushAndClearSession();
+
+        handler.removePackage(admin, pkg1.getId().intValue());
+        TestUtils.flushAndClearSession();
+
+        var pkg = PackageFactory.lookupByIdAndUser(pkg1.getId(), user1);
+        assertNull(pkg);
+        pkg = PackageFactory.lookupByIdAndUser(pkg2.getId(), user2);
+        assertEquals(pkg2, pkg);
+    }
+
+    @Test
+    public void testRemovePackageWithKeys() {
+        User user = new UserTestUtils.UserBuilder().orgId(admin.getOrg().getId()).build();
+        String keyStr = RandomStringUtils.insecure().nextAlphanumeric(64);
+
+        PackageKey key = new PackageKey();
+        key.setKey(keyStr);
+        key.setType(PackageFactory.PACKAGE_KEY_TYPE_GPG);
+
+        Package pkg1 = PackageTest.createTestPackage(user.getOrg());
+        pkg1.getPackageKeys().add(key);
+
+        Package pkg2 = PackageTest.createTestPackage(user.getOrg());
+        pkg2.getPackageKeys().add(key);
+
+        TestUtils.flushAndClearSession();
+
+        handler.removePackage(admin, pkg1.getId().intValue());
+        TestUtils.flushAndClearSession();
+
+        var packages = PackageFactory.lookupByIdAndOrg(List.of(pkg1.getId(), pkg2.getId()), user.getOrg());
+        assertEquals(1, packages.size());
+        assertEquals(pkg2, packages.get(0));
+
+        key = PackageFactory.lookupPackageKey(keyStr);
+        assertNotNull(key);
+
+        TestUtils.clearSession();
+
+        handler.removePackage(admin, pkg2.getId().intValue());
+        TestUtils.flushAndClearSession();
+
+        packages = PackageFactory.lookupByIdAndOrg(List.of(pkg1.getId(), pkg2.getId()), user.getOrg());
+        assertEquals(0, packages.size());
+
+        key = PackageFactory.lookupPackageKey(keyStr);
+        assertNotNull(key);
+    }
+
+    @Test
     public void testRemovePackageSource() {
         User user = new UserTestUtils.UserBuilder().orgId(admin.getOrg().getId()).build();
         SourceRpm srpm = SourceRpmTest.createTestSourceRpm();
@@ -171,7 +238,6 @@ public class PackagesHandlerTest extends BaseHandlerTestCase {
         TestUtils.persist(pkg);
         handler.removeSourcePackage(admin, pkg.getId().intValue());
     }
-
 
     @Test
     public void testFindByNevra() {

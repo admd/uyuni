@@ -1,3 +1,10 @@
+<%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
 <%@ taglib uri="http://rhn.redhat.com/rhn" prefix="rhn" %>
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="http://struts.apache.org/tags-html" prefix="html" %>
@@ -22,7 +29,7 @@
         <div class="spacewalk-section-toolbar">
             <div class="action-button-wrapper">
                 <rl:csv dataset="pageList" name="packageList" exportColumns="id, nvrea, provider"/>
-                <button type="submit" name="confirm" class="btn btn-default">
+                <button type="submit" name="confirm" class="btn btn-default" value="removepackages">
                     <bean:message key='channel.jsp.package.removebutton'/>
                 </button>
             </div>

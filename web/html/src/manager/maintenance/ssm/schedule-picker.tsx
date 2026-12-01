@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { useContext, useEffect, useState } from "react";
 
 import { AsyncButton } from "components/buttons";
@@ -72,7 +78,7 @@ export function SchedulePickerForm(props: SchedulePickerFormProps) {
     <>
       <Form model={model} onChange={onChange} onValidate={setIsValid}>
         <SchedulePicker schedules={props.schedules} />
-        <div className="form-group">
+        <div className="row">
           <div className="col-md-offset-3 offset-md-3 col-md-6">
             {model.scheduleId === "0" ? (
               <AsyncButton

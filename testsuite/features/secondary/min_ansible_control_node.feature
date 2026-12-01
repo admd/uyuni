@@ -1,5 +1,5 @@
 # Copyright (c) 2021-2026 SUSE LLC
-# Licensed under the terms of the MIT license.
+# SPDX-License-Identifier: MIT
 
 @skip_if_github_validation
 @scope_ansible
@@ -31,10 +31,6 @@ Feature: Operate an Ansible control node in a normal minion
     And I check "ansible_control_node"
     And I click on "Update Properties"
     Then I wait until I see "Ansible Control Node type has been applied." text
-
-  Scenario: Check that the automatic Ansible inventory refresh succeeds
-    Given I am on the Systems overview page of this "sle_minion"
-    When I wait until a new "Refresh Ansible inventories scheduled by (system)" event is completed for "sle_minion"
 
   Scenario: Apply highstate and check that Ansible is installed
     Given I am on the Systems overview page of this "sle_minion"

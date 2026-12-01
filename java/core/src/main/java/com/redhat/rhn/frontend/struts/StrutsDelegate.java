@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -112,7 +114,7 @@ public class StrutsDelegate {
      * @param msgKey to add
      * @param errors to add too
      */
-    // TODO Write unit tests for addError(String, ActionErrors)
+    // OLDTODO Write unit tests for addError(String, ActionErrors)
     public void addError(String msgKey, ActionErrors errors) {
         addError(errors, msgKey);
     }
@@ -124,7 +126,7 @@ public class StrutsDelegate {
      * @param msgKey to add
      * @param params key params
      */
-    // TODO Write unit tests for addError(String, ActionErrors)
+    // OLDTODO Write unit tests for addError(String, ActionErrors)
     public void addError(ActionErrors errors, String msgKey, Object...params) {
         ActionMessages msg = new ActionMessages();
         msg.add(ActionMessages.GLOBAL_MESSAGE, new ActionMessage(msgKey,
@@ -172,7 +174,7 @@ public class StrutsDelegate {
      * @param params formatted params for the localized message
      * @param req used to store the message in.
      */
-    // TODO Write unit tests for saveMessage(String, String[], HttpServletRequest)
+    // OLDTODO Write unit tests for saveMessage(String, String[], HttpServletRequest)
     public void saveMessage(String msgKey, String[] params, HttpServletRequest req) {
         if (params == null) {
             params = new String[0];
@@ -188,7 +190,7 @@ public class StrutsDelegate {
      * @param request Request where messages will be saved.
      * @param messages Messages to be saved.
      */
-    // TODO Write unit tests for saveMessages(HttpServletRequest, ActionMessages)
+    // OLDTODO Write unit tests for saveMessages(HttpServletRequest, ActionMessages)
     public void saveMessages(HttpServletRequest request, ActionMessages messages) {
         HttpSession session = request.getSession();
 
@@ -266,7 +268,7 @@ public class StrutsDelegate {
      * @param paramName of the FormFile
      * @return String version of the upload.
      */
-    // TODO Write unit tests for getFormFileString(DynaActionForm, String)
+    // OLDTODO Write unit tests for getFormFileString(DynaActionForm, String)
     public String getFormFileString(DynaActionForm form, String paramName) {
         if (form.getDynaClass().getDynaProperty(paramName) == null) {
             return "";
@@ -347,7 +349,7 @@ public class StrutsDelegate {
                 String.valueOf(form.get(DatePicker.SCHEDULE_TYPE)).isEmpty() ||
                 form.get(DatePicker.SCHEDULE_TYPE).equals(DatePicker.ScheduleType.DATE.asString())) {
             DatePicker p = getDatePicker(name, yearDirection);
-            p.readForm(form);
+            p.readMap(form.getMap());
             return p.getDate();
         }
         return new Date();
@@ -393,7 +395,7 @@ public class StrutsDelegate {
 
         //The datepicker itself can write the rest.
         DatePicker p = getDatePicker(name, yearDirection);
-        p.readForm(form);
+        p.readMap(form.getMap());
         p.writeToMap(requestParams);
     }
 
@@ -419,7 +421,7 @@ public class StrutsDelegate {
         p.readMap(request.getParameterMap());
 
         //prepopulate the form for this picker
-        p.writeToForm(form);
+        p.writeToMap(form.getMap());
         if (!StringUtils.isEmpty(request.getParameter(DatePicker.SCHEDULE_TYPE))) {
             String preset = request.getParameter(DatePicker.SCHEDULE_TYPE);
             form.set(DatePicker.SCHEDULE_TYPE, preset);

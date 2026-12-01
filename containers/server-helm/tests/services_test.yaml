@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 SUSE LLC
+#
+# SPDX-License-Identifier: MIT
+
 suite: test services
 templates:
   - services.yaml
@@ -181,6 +185,21 @@ tests:
         documentSelector:
           path: metadata.name
           value: search
+      
+  - it: should add local external traffic policy for LB reportdb
+    set:
+      global.fqdn: uyuni.example.com
+      exposeJavaDebug: true
+      services:
+        reportdb:
+          type: LoadBalancer
+    asserts:
+      - equal:
+          path: spec.externalTrafficPolicy
+          value: Local
+        documentSelector:
+          path: metadata.name
+          value: reportdb
 
   - it: should render services types and annotations with overridden values
     set:
@@ -220,7 +239,6 @@ tests:
             annotation1: search1
             annotation2: search2
         tftp:
-          type: ClusterIP
           annotations:
             annotation1: tftp1
             annotation2: tftp2

@@ -9,6 +9,8 @@
 # FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
 # along with this software; if not, see
 # http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+#
+# SPDX-License-Identifier: GPL-2.0-only
 
 from unittest.mock import Mock, patch
 from queue import Queue
@@ -39,16 +41,16 @@ def test_reposync_timeout_minrate_are_passed_to_curl():
     params = NoKeyErrorsDict({"http_headers": dict(), "urls": ["http://example.com"]})
 
     # pylint: disable-next=invalid-name
-    CFG = Mock()
-    CFG.REPOSYNC_TIMEOUT = 42
-    CFG.REPOSYNC_MINRATE = 42
-    CFG.REPOSYNC_DOWNLOAD_THREADS = 42  # Throws ValueError if not defined
+    DB_CFG = Mock()
+    DB_CFG.REPOSYNC_TIMEOUT = 42
+    DB_CFG.REPOSYNC_MINRATE = 42
+    DB_CFG.REPOSYNC_DOWNLOAD_THREADS = 42  # Throws ValueError if not defined
 
     curl_spy = Mock()
 
     with patch(
         "spacewalk.satellite_tools.download.pycurl.Curl", Mock(return_value=curl_spy)
-    ), patch("spacewalk.common.rhnConfig.CFG", CFG):
+    ), patch("spacewalk.satellite_tools.download.DB_CFG", DB_CFG):
         td = ThreadedDownloader(force=True)
         td.add(params)
         td.run()
@@ -74,21 +76,82 @@ def test_reposync_threaded_downloader_sets_failed_pkgs():
     )
 
     # pylint: disable-next=invalid-name
-    CFG = Mock()
-    CFG.REPOSYNC_TIMEOUT = 1
-    CFG.REPOSYNC_MINRATE = 1
-    CFG.REPOSYNC_DOWNLOAD_THREADS = 1
+    DB_CFG = Mock()
+    DB_CFG.REPOSYNC_TIMEOUT = 1
+    DB_CFG.REPOSYNC_MINRATE = 1
+    DB_CFG.REPOSYNC_DOWNLOAD_THREADS = 1
 
     curl_spy = Mock()
 
     with patch(
         "spacewalk.satellite_tools.download.pycurl.Curl", Mock(return_value=curl_spy)
-    ), patch("spacewalk.common.rhnConfig.CFG", CFG):
+    ), patch("spacewalk.satellite_tools.download.DB_CFG", DB_CFG):
         td = ThreadedDownloader(retries=0, force=True)
         td.add(params)
         td.run()
         assert len(td.failed_pkgs) == 1
         assert fail_pkg_name in td.failed_pkgs
+
+
+@patch("spacewalk.common.rhnConfig.initCFG", Mock())
+@patch("spacewalk.satellite_tools.download.log", Mock())  # no logging
+@patch("spacewalk.satellite_tools.download.log2", Mock())  # no logging
+def test_reposync_threaded_downloader_multi_queue_accumulates_failed_pkgs():
+    fail_pkg_name = "fail.rpm"
+    success_pkg_name = "success.rpm"
+
+    params_fail = NoKeyErrorsDict(
+        {
+            "http_headers": dict(),
+            "urls": ["http://example.com/repo1"],
+            "target_file": fail_pkg_name,
+            "ssl_ca_cert": "ca1.crt",
+            "ssl_client_cert": "client1.crt",
+            "ssl_client_key": "client1.key",
+        }
+    )
+    params_success = NoKeyErrorsDict(
+        {
+            "http_headers": dict(),
+            "urls": ["http://example.com/repo2"],
+            "target_file": success_pkg_name,
+            "ssl_ca_cert": "ca2.crt",
+            "ssl_client_cert": "client2.crt",
+            "ssl_client_key": "client2.key",
+        }
+    )
+
+    # pylint: disable-next=invalid-name
+    DB_CFG = Mock()
+    DB_CFG.REPOSYNC_TIMEOUT = 1
+    DB_CFG.REPOSYNC_MINRATE = 1
+    DB_CFG.REPOSYNC_DOWNLOAD_THREADS = 1
+
+    # pylint: disable-next=unused-argument
+    def mock_file_obj(url, filename, opts, curl, parent):
+        if filename == fail_pkg_name:
+            return None
+        return Mock()
+
+    with patch(
+        "spacewalk.satellite_tools.download.pycurl.Curl", Mock(return_value=Mock())
+    ), patch(
+        "spacewalk.satellite_tools.download.PyCurlFileObjectThread",
+        side_effect=mock_file_obj,
+    ), patch(
+        "spacewalk.satellite_tools.download.ThreadedDownloader._validate",
+        return_value=True,
+    ), patch(
+        "spacewalk.satellite_tools.download.DB_CFG", DB_CFG
+    ):
+        td = ThreadedDownloader(retries=0, force=True)
+        td.add(params_fail)
+        td.add(params_success)
+        td.run()
+
+        assert len(td.failed_pkgs) == 1
+        assert fail_pkg_name in td.failed_pkgs
+        assert success_pkg_name not in td.failed_pkgs
 
 
 @patch("spacewalk.satellite_tools.download.log", Mock())  # no logging
@@ -105,9 +168,6 @@ def test_reposync_configured_http_proxy_passed_to_urlgrabber():
     # pylint: disable-next=invalid-name
     CFG = Mock()
     CFG.http_proxy = http_proxy
-    CFG.REPOSYNC_TIMEOUT = 42
-    CFG.REPOSYNC_MINRATE = 42
-    CFG.REPOSYNC_DOWNLOAD_THREADS = 42  # Throws ValueError if not defined
 
     curl_spy = Mock()
 

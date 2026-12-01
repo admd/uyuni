@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -16,10 +18,10 @@ package com.redhat.rhn.frontend.action.satellite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.redhat.rhn.common.conf.Config;
-import com.redhat.rhn.common.conf.ConfigDefaults;
+import com.redhat.rhn.domain.common.RhnConfiguration;
+import com.redhat.rhn.domain.common.RhnConfigurationFactory;
 import com.redhat.rhn.domain.role.RoleFactory;
 import com.redhat.rhn.frontend.struts.RhnAction;
 import com.redhat.rhn.testing.RhnPostMockStrutsTestCase;
@@ -27,31 +29,19 @@ import com.redhat.rhn.testing.RhnPostMockStrutsTestCase;
 import org.apache.struts.action.DynaActionForm;
 import org.junit.jupiter.api.Test;
 
-import java.util.HashMap;
-import java.util.Map;
-
 /**
  * GeneralConfigActionTest
  */
 public class GeneralConfigActionTest extends RhnPostMockStrutsTestCase {
-    private static final String TEST_CONFIG_BOOLEAN = ConfigDefaults.DISCONNECTED;
-
-    @Test
-    public void testTestValue() {
-
-        assertTrue(GeneralConfigAction.getAllowedConfigs().contains(TEST_CONFIG_BOOLEAN));
-    }
 
     @Test
     public void testNonSubmit() {
         user.getOrg().addRole(RoleFactory.SAT_ADMIN);
         user.addPermanentRole(RoleFactory.SAT_ADMIN);
         setRequestPathInfo("/admin/config/GeneralConfig");
-        Map<String, String> originalConfigValues = new HashMap<>();
         for (String config : GeneralConfigAction.getAllowedConfigs()) {
             String value = Config.get().getString(config);
             if (value != null) {
-                originalConfigValues.put(config, value);
                 Config.get().setString(config, "1");
             }
         }
@@ -63,7 +53,6 @@ public class GeneralConfigActionTest extends RhnPostMockStrutsTestCase {
             Object formValue = af.get(config);
             if (configValue != null) {
                 assertNotNull(formValue);
-                Config.get().setString(config, originalConfigValues.get(config));
             }
         }
     }
@@ -78,33 +67,28 @@ public class GeneralConfigActionTest extends RhnPostMockStrutsTestCase {
                 TestConfigureSatelliteCommand.class.getName());
         addRequestParameter(RhnAction.SUBMITTED, Boolean.TRUE.toString());
 
-        boolean origValue = Config.get().getBoolean(TEST_CONFIG_BOOLEAN);
-        boolean changedValue = !origValue;
-
-        addRequestParameter(
-                GeneralConfigAction.translateFormPropertyName(
-                        TEST_CONFIG_BOOLEAN), Boolean.toString(changedValue));
-        actionPerform();
-        assertEquals(origValue, Config.get().getBoolean(TEST_CONFIG_BOOLEAN));
-        Config.get().setBoolean(TEST_CONFIG_BOOLEAN, Boolean.toString(origValue));
-        verifyForward("failure");
-
         addRequestParameter(
                 GeneralConfigAction.translateFormPropertyName("traceback_mail"),
                 "testuser@redhat.com");
         addRequestParameter(
                 GeneralConfigAction.translateFormPropertyName("java.hostname"),
                 "testbox");
+        addRequestParameter(
+                GeneralConfigAction.translateFormPropertyName("server.satellite.http_proxy"),
+                "proxy.example.com:3128");
+        addRequestParameter(
+                GeneralConfigAction.translateFormPropertyName("server.satellite.http_proxy_username"),
+                "proxyuser");
 
         actionPerform();
 
         assertEquals("testuser@redhat.com", Config.get().getString("traceback_mail"));
         assertEquals("testbox", Config.get().getString("java.hostname"));
+        RhnConfigurationFactory factory = RhnConfigurationFactory.getSingleton();
+        assertEquals("proxy.example.com:3128", factory.getString(RhnConfiguration.KEYS.HTTP_PROXY));
+        assertEquals("proxyuser", factory.getString(RhnConfiguration.KEYS.HTTP_PROXY_USERNAME));
 
-        verifyActionMessages(new String[] {"config.restartrequired"});
-
-
-        Config.get().setBoolean(TEST_CONFIG_BOOLEAN, Boolean.toString(origValue));
+        testActionHasMessages(new String[] {"config.restartrequired"});
     }
 
 }

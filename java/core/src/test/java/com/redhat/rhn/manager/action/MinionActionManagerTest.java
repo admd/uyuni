@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -22,6 +24,8 @@ import com.redhat.rhn.common.conf.Config;
 import com.redhat.rhn.common.db.datasource.DataResult;
 import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionFactory;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
+import com.redhat.rhn.domain.action.server.ServerActionFactory;
 import com.redhat.rhn.domain.channel.Channel;
 import com.redhat.rhn.domain.channel.ChannelFactory;
 import com.redhat.rhn.domain.channel.ChannelFactoryTest;
@@ -109,10 +113,8 @@ public class MinionActionManagerTest extends JMockBaseTestCaseWithUser {
     private SystemManager systemManager =
             new SystemManager(ServerFactory.SINGLETON, ServerGroupFactory.SINGLETON, saltApi);
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
     }
 
@@ -439,7 +441,7 @@ public class MinionActionManagerTest extends JMockBaseTestCaseWithUser {
         Errata e1 = ErrataFactoryTest.createTestErrata(user.getId());
         channel1.addErrata(e1);
         e1.setAdvisoryName("SUSE-2016-1234");
-        e1.getPackages().add(createTestPackage(user, channel1, "noarch"));
+        e1.addPackage(createTestPackage(user, channel1, "noarch"));
 
         ChannelFactory.save(channel1);
 
@@ -498,7 +500,7 @@ public class MinionActionManagerTest extends JMockBaseTestCaseWithUser {
         Errata e1 = ErrataFactoryTest.createTestErrata(user.getId());
         channel1.addErrata(e1);
         e1.setAdvisoryName("SUSE-2016-1234");
-        e1.getPackages().add(createTestPackage(user, channel1, "noarch"));
+        e1.addPackage(createTestPackage(user, channel1, "noarch"));
 
         ChannelFactory.save(channel1);
         ErrataCacheManager.insertNeededErrataCache(
@@ -560,7 +562,7 @@ public class MinionActionManagerTest extends JMockBaseTestCaseWithUser {
         Errata e1 = ErrataFactoryTest.createTestErrata(user.getId());
         channel1.addErrata(e1);
         e1.setAdvisoryName("SUSE-2016-1234");
-        e1.getPackages().add(createTestPackage(user, channel1, "noarch"));
+        e1.addPackage(createTestPackage(user, channel1, "noarch"));
 
         ChannelFactory.save(channel1);
 
@@ -627,7 +629,7 @@ public class MinionActionManagerTest extends JMockBaseTestCaseWithUser {
         Errata e1 = ErrataFactoryTest.createTestErrata(user.getId());
         channel1.addErrata(e1);
         e1.setAdvisoryName("SUSE-2016-1234");
-        e1.getPackages().add(createTestPackage(user, channel1, "noarch"));
+        e1.addPackage(createTestPackage(user, channel1, "noarch"));
 
         ChannelFactory.save(channel1);
         ChannelFactory.save(channel2);
@@ -687,7 +689,7 @@ public class MinionActionManagerTest extends JMockBaseTestCaseWithUser {
         Errata e1 = ErrataFactoryTest.createTestErrata(user.getId());
         channel1.addErrata(e1);
         e1.setAdvisoryName("SUSE-2016-1234");
-        e1.getPackages().add(createTestPackage(user, channel1, "noarch"));
+        e1.addPackage(createTestPackage(user, channel1, "noarch"));
 
         ChannelFactory.save(channel1);
         ErrataCacheManager.insertNeededErrataCache(
@@ -743,9 +745,9 @@ public class MinionActionManagerTest extends JMockBaseTestCaseWithUser {
         final ZonedDateTime now = ZonedDateTime.now(ZoneId.systemDefault());
         final ZonedDateTime executionTime = now.plusHours(24);
 
-        Action action = ActionFactory.createAndSaveAction(ActionFactory.TYPE_PACKAGES_UPDATE, user,
+        Action action = ActionFactory.createAndSaveAction(ActionTypeEnum.TYPE_PACKAGES_UPDATE, user,
                 "test action", Date.from(executionTime.toInstant()));
-        ActionFactory.scheduleForExecution(action,
+        ServerActionFactory.scheduleForExecution(action,
                 new HashSet<>(Arrays.asList(minion1.getId(), minion2.getId())));
         ActionFactory.save(action);
 
@@ -796,9 +798,9 @@ public class MinionActionManagerTest extends JMockBaseTestCaseWithUser {
         final ZonedDateTime now = ZonedDateTime.now(ZoneId.systemDefault());
         final ZonedDateTime executionTime = now.plusHours(24);
 
-        Action action = ActionFactory.createAndSaveAction(ActionFactory.TYPE_PACKAGES_UPDATE, user,
+        Action action = ActionFactory.createAndSaveAction(ActionTypeEnum.TYPE_PACKAGES_UPDATE, user,
                 "test action", Date.from(executionTime.toInstant()));
-        ActionFactory.scheduleForExecution(action,
+        ServerActionFactory.scheduleForExecution(action,
                 new HashSet<>(Arrays.asList(minion1.getId(), minion2.getId())));
         ActionFactory.save(action);
 
@@ -849,9 +851,9 @@ public class MinionActionManagerTest extends JMockBaseTestCaseWithUser {
         final ZonedDateTime now = ZonedDateTime.now(ZoneId.systemDefault());
         final ZonedDateTime executionTime = now.plusHours(24);
 
-        Action action = ActionFactory.createAndSaveAction(ActionFactory.TYPE_PACKAGES_UPDATE, user,
+        Action action = ActionFactory.createAndSaveAction(ActionTypeEnum.TYPE_PACKAGES_UPDATE, user,
                 "test action", Date.from(now.toInstant()));
-        ActionFactory.scheduleForExecution(action,
+        ServerActionFactory.scheduleForExecution(action,
                 new HashSet<>(Arrays.asList(minion1.getId(), minion2.getId())));
         ActionFactory.save(action);
 
@@ -902,9 +904,9 @@ public class MinionActionManagerTest extends JMockBaseTestCaseWithUser {
         final ZonedDateTime now = ZonedDateTime.now(ZoneId.systemDefault());
         final ZonedDateTime executionTime = now.plusHours(24);
 
-        Action action = ActionFactory.createAndSaveAction(ActionFactory.TYPE_PACKAGES_UPDATE, user,
+        Action action = ActionFactory.createAndSaveAction(ActionTypeEnum.TYPE_PACKAGES_UPDATE, user,
                 "test action", Date.from(now.toInstant()));
-        ActionFactory.scheduleForExecution(action,
+        ServerActionFactory.scheduleForExecution(action,
                 new HashSet<>(Arrays.asList(minion1.getId(), minion2.getId())));
         ActionFactory.save(action);
 
@@ -956,9 +958,9 @@ public class MinionActionManagerTest extends JMockBaseTestCaseWithUser {
         final ZonedDateTime now = ZonedDateTime.now(ZoneId.systemDefault());
         final ZonedDateTime executionTime = now.plusHours(24);
 
-        Action action = ActionFactory.createAndSaveAction(ActionFactory.TYPE_PACKAGES_UPDATE, user,
+        Action action = ActionFactory.createAndSaveAction(ActionTypeEnum.TYPE_PACKAGES_UPDATE, user,
                 "test action", Date.from(now.toInstant()));
-        ActionFactory.scheduleForExecution(action,
+        ServerActionFactory.scheduleForExecution(action,
                 new HashSet<>(Arrays.asList(minion1.getId(), minion2.getId())));
         ActionFactory.save(action);
 
@@ -1009,9 +1011,9 @@ public class MinionActionManagerTest extends JMockBaseTestCaseWithUser {
         final ZonedDateTime now = ZonedDateTime.now(ZoneId.systemDefault());
         final ZonedDateTime executionTime = now.plusHours(24);
 
-        Action action = ActionFactory.createAndSaveAction(ActionFactory.TYPE_PACKAGES_UPDATE, user,
+        Action action = ActionFactory.createAndSaveAction(ActionTypeEnum.TYPE_PACKAGES_UPDATE, user,
                 "test action", Date.from(now.toInstant()));
-        ActionFactory.scheduleForExecution(action,
+        ServerActionFactory.scheduleForExecution(action,
                 new HashSet<>(Arrays.asList(minion1.getId(), minion2.getId())));
         ActionFactory.save(action);
 
@@ -1062,9 +1064,9 @@ public class MinionActionManagerTest extends JMockBaseTestCaseWithUser {
         final ZonedDateTime now = ZonedDateTime.now(ZoneId.systemDefault());
         final ZonedDateTime executionTime = now.plusHours(24);
 
-        Action action = ActionFactory.createAndSaveAction(ActionFactory.TYPE_PACKAGES_UPDATE, user,
+        Action action = ActionFactory.createAndSaveAction(ActionTypeEnum.TYPE_PACKAGES_UPDATE, user,
                 "test action", Date.from(now.toInstant()));
-        ActionFactory.scheduleForExecution(action,
+        ServerActionFactory.scheduleForExecution(action,
                 new HashSet<>(Arrays.asList(s1.getId(), s2.getId())));
         ActionFactory.save(action);
 

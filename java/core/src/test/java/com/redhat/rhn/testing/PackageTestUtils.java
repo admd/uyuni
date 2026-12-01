@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -222,8 +224,8 @@ public class PackageTestUtils {
         addRequiresHeader(ptfPackage, findOrCreateCapability(masterPtfPackage.getPackageName().getName(),
             masterPtfPackage.getPackageEvr().getVersion() + "-0"), 8L);
 
-        masterPtfPackage = TestUtils.saveAndFlush(masterPtfPackage);
-        ptfPackage = TestUtils.saveAndFlush(ptfPackage);
+        TestUtils.saveAndFlush(masterPtfPackage); //reassign variable if still needed
+        TestUtils.saveAndFlush(ptfPackage); //reassign variable if still needed
     }
 
     /**
@@ -237,7 +239,7 @@ public class PackageTestUtils {
         packageProvides.setCapability(capability);
         packageProvides.setPack(pack);
         packageProvides.setSense(sense);
-        packageProvides = TestUtils.saveAndFlush(packageProvides);
+        TestUtils.saveAndFlush(packageProvides); //reassign variable if still needed
     }
 
     /**
@@ -251,7 +253,7 @@ public class PackageTestUtils {
         packageProvides.setCapability(capability);
         packageProvides.setPack(pack);
         packageProvides.setSense(sense);
-        packageProvides = TestUtils.saveAndFlush(packageProvides);
+        TestUtils.saveAndFlush(packageProvides); //reassign variable if still needed
     }
 
     /**

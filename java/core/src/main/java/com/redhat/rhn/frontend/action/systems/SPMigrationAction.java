@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 package com.redhat.rhn.frontend.action.systems;
 
@@ -19,6 +21,7 @@ import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.dup.DistUpgradeAction;
 import com.redhat.rhn.domain.action.dup.DistUpgradeActionDetails;
 import com.redhat.rhn.domain.action.dup.DistUpgradeChannelTask;
+import com.redhat.rhn.domain.action.server.ServerActionFactory;
 import com.redhat.rhn.domain.channel.Channel;
 import com.redhat.rhn.domain.channel.ChannelArch;
 import com.redhat.rhn.domain.channel.ChannelFactory;
@@ -80,8 +83,6 @@ public class SPMigrationAction extends RhnAction {
     private static Logger logger = LogManager.getLogger(SPMigrationAction.class);
 
     // Request attributes
-    private static final String UPGRADE_SUPPORTED = "upgradeSupported";
-    private static final String ZYPP_INSTALLED = "zyppPluginInstalled";
     private static final String MIGRATION_SCHEDULED = "migrationScheduled";
     private static final String LATEST_SP = "latestServicePack";
     private static final String MISSING_SUCCESSOR_EXTENSIONS = "missingSuccessorExtensions";
@@ -148,10 +149,7 @@ public class SPMigrationAction extends RhnAction {
         setGeneralAttributes(request, ctx, server, minion, parHolder);
 
         // Check if there is already a migration in the schedule
-        Action migration = null;
-        if (parHolder.isTradCliUpgradesViaCapabilitySupported()) {
-            migration = ActionFactory.isMigrationScheduledForServer(server.getId());
-        }
+        Action migration = ServerActionFactory.isMigrationScheduledForServer(server.getId());
         request.setAttribute(MIGRATION_SCHEDULED, migration);
 
         String targetProductSelected = request.getParameter(TARGET_PRODUCT_SELECTED);
@@ -175,8 +173,7 @@ public class SPMigrationAction extends RhnAction {
         ActionForward forward = findForward(actionMapping, actionStep, dispatch, parHolder.isGoBack());
 
         // Put data to the request
-        if (forward.getName().equals(TARGET) && parHolder.isTradCliUpgradesViaCapabilitySupported() &&
-                migration == null) {
+        if (forward.getName().equals(TARGET) && migration == null) {
 
             boolean mustReturn = handleTargetForward(request, ctx, server);
             if (mustReturn) {
@@ -227,21 +224,7 @@ public class SPMigrationAction extends RhnAction {
         request.setAttribute(IS_SALT_UP_TO_DATE, parHolder.isSaltPackageUpToDateOnMinion());
         request.setAttribute(SALT_PACKAGE, parHolder.getSaltPackageOnMinion());
 
-        // Check if this server supports distribution upgrades via capabilities
-        // (for traditional clients only)
-        parHolder.setTradCliUpgradesViaCapabilitySupported(parHolder.isSuseMinion() || parHolder.isRedHatMinion() ||
-                DistUpgradeManager.isUpgradeSupported(server, ctx.getCurrentUser()));
-        logger.debug("Upgrade supported for '{}'? {}", server.getName(),
-                parHolder.isTradCliUpgradesViaCapabilitySupported());
-        request.setAttribute(UPGRADE_SUPPORTED, parHolder.isTradCliUpgradesViaCapabilitySupported());
-
-        // Check if zypp-plugin-spacewalk is installed (for traditional clients only)
-        parHolder.setTradCliZyppPluginInstalled(PackageFactory.
-                lookupByNameAndServer("zypp-plugin-spacewalk", server) != null);
-        logger.debug("zypp plugin installed? {}", parHolder.isTradCliZyppPluginInstalled());
-        request.setAttribute(ZYPP_INSTALLED, parHolder.isTradCliZyppPluginInstalled());
-
-        // Check if the newest update stack is installed (for traditional clients only)
+        // Check if the newest update stack is installed (unconditional warning banner)
         parHolder.setTradCliUpdateStackUpdateNeeded(ErrataManager
                 .updateStackUpdateNeeded(ctx.getCurrentUser(), server));
         logger.debug("update stack update needed? {}", parHolder.isTradCliUpdateStackUpdateNeeded());
@@ -484,12 +467,12 @@ public class SPMigrationAction extends RhnAction {
         boolean isSLES15Source = sourceProducts
                 .map(SUSEProductSet::getBaseProduct)
                 .filter(Objects::nonNull)
-                .map(SUSEProduct::isSles15)
+                .map(SUSEProduct::isSle15)
                 .orElse(false);
         boolean isSLES16Target = targetProducts.stream()
                 .map(SUSEProductSet::getBaseProduct)
-                .anyMatch(p -> p != null && p.isSles16());
-        // Skip the successors warning for specific SLES 15 -> 16 migrations, show the pre-flight checklist instead
+                .anyMatch(p -> p != null && p.isSle16());
+        // Skip the successors warning for specific SLES 15.x -> 16.y migrations, show the pre-flight checklist instead
         if (isSLES15Source && isSLES16Target) {
             request.setAttribute("hasSLES16Target", true);
         }

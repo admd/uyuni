@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -54,7 +56,8 @@ import com.redhat.rhn.frontend.dto.UserOverview;
 import com.redhat.rhn.frontend.listview.PageControl;
 import com.redhat.rhn.manager.rhnset.RhnSetManager;
 import com.redhat.rhn.manager.system.SystemManager;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
+import com.redhat.rhn.testing.SaltTestCaseExtension;
 import com.redhat.rhn.testing.TestStatics;
 import com.redhat.rhn.testing.TestUtils;
 import com.redhat.rhn.testing.UserTestUtils;
@@ -65,6 +68,7 @@ import com.suse.manager.webui.services.iface.SaltApi;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -79,7 +83,8 @@ import java.util.stream.Collectors;
 /** JUnit test case for the User
  *  class.
  */
-public class UserManagerTest extends RhnBaseTestCase {
+@ExtendWith(SaltTestCaseExtension.class)
+public class UserManagerTest extends BaseTestCase {
 
     private SystemManager systemManager;
     private Set<User> users;
@@ -87,10 +92,8 @@ public class UserManagerTest extends RhnBaseTestCase {
     /**
      * {@inheritDoc}
      */
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         this.users = new HashSet<>();
         SaltApi saltApi = new TestSaltApi();
         systemManager = new SystemManager(ServerFactory.SINGLETON, ServerGroupFactory.SINGLETON, saltApi);
@@ -99,10 +102,8 @@ public class UserManagerTest extends RhnBaseTestCase {
     /**
      * {@inheritDoc}
      */
-    @Override
-    @AfterEach
+        @AfterEach
     public void tearDown() throws Exception {
-        super.tearDown();
 
         this.users = null;
     }
@@ -522,9 +523,9 @@ public class UserManagerTest extends RhnBaseTestCase {
     @Test
     public void testGetTimeZoneId() {
         RhnTimeZone tz = UserManager.getTimeZone(UserManager
-                .getTimeZone("Indian/Maldives").getTimeZoneId());
-        assertEquals(UserManager.getTimeZone("Indian/Maldives"), tz);
-        assertEquals("Indian/Maldives", tz.getOlsonName());
+                .getTimeZone("Asia/Karachi").getTimeZoneId());
+        assertEquals(UserManager.getTimeZone("Asia/Karachi"), tz);
+        assertEquals("Asia/Karachi", tz.getOlsonName());
 
         RhnTimeZone tz2 = UserManager.getTimeZone(-23);
         assertNull(tz2);
@@ -612,7 +613,7 @@ public class UserManagerTest extends RhnBaseTestCase {
        UserServerPreference usp = new UserServerPreference(user, s, UserServerPreferenceId.RECEIVE_NOTIFICATIONS);
        usp.setValue("0");
 
-       usp = TestUtils.saveAndFlush(usp);
+       TestUtils.saveAndFlush(usp); //reassign variable if still needed
 
        assertFalse(UserManager.lookupUserServerPreferenceValue(user,
                                                                s,

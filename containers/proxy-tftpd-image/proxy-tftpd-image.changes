@@ -1,4 +1,35 @@
 -------------------------------------------------------------------
+Tue Nov 24 14:03:19 CET 2026 - antonio.garofalo@suse.com
+
+- version 5.3.3
+  * Introduce handling of license handling using reuse
+
+-------------------------------------------------------------------
+Thu Oct 08 01:14:54 CEST 2026 - marina.latini@suse.com
+
+- version 5.3.2
+  * Use custom entry id for grub saltboot entries
+    (bsc#1258382, bsc#1208800)
+  * Add missing BuildName tag
+
+-------------------------------------------------------------------
+Wed Aug 05 12:37:32 CEST 2026 - antonio.garofalo@suse.com
+
+- version 5.3.1
+  * Add a README file for artifacthub to display
+  * Bump version to 5.3.0
+  * Install python3 to provide /usr/bin/python3 required by the
+    container entry point scripts on BCI 16.0
+    (gh#uyuni-project/uyuni#12368, bsc#1273343)
+
+-------------------------------------------------------------------
+Wed Jun 17 15:02:03 CEST 2026 - michael.calmer@suse.com
+
+- version 5.2.8
+  * Image rebuilt to the newest version with updated dependencies
+    for SUSE Multi-Linux Manager 5.2.0
+
+-------------------------------------------------------------------
 Fri May 22 13:56:12 CEST 2026 - michael.calmer@suse.com
 
 - version 5.2.7

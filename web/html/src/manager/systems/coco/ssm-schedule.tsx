@@ -1,7 +1,18 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { type ReactNode, Component } from "react";
 
 import { ActionChain, ActionSchedule } from "components/action-schedule";
 import { AsyncButton } from "components/buttons";
+import {
+  type CoCoScheduleRequest,
+  COCO_ATTESTATION_ACTION_TYPE,
+  scheduleSsmCoCoAttestation,
+} from "components/coco-attestation/api";
 import { ActionChainLink, ActionLink } from "components/links";
 import { Messages, MessageType, Utils as MessagesUtils } from "components/messages/messages";
 import { TopPanel } from "components/panels/TopPanel";
@@ -9,7 +20,6 @@ import { Column } from "components/table/Column";
 import { TargetSystems } from "components/target-systems";
 
 import { LocalizedMoment, localizedMoment } from "utils/datetime";
-import Network from "utils/network";
 
 import { CoCoSystemData } from "./types";
 
@@ -22,6 +32,7 @@ type State = {
   messages: MessageType[];
   earliest: LocalizedMoment;
   actionChain?: ActionChain;
+  actionDescription?: string;
 };
 
 class CoCoSSMSchedule extends Component<Props, State> {
@@ -51,14 +62,15 @@ class CoCoSSMSchedule extends Component<Props, State> {
   };
 
   onSchedule = () => {
-    const request = {
-      serverIds: this.props.systemSupport.filter((system) => system.cocoSupport).map((system) => system.id),
-      actionType: "coco.attestation",
+    const serverIds = this.props.systemSupport.filter((system) => system.cocoSupport).map((system) => system.id);
+    const request: CoCoScheduleRequest = {
+      actionType: COCO_ATTESTATION_ACTION_TYPE,
       earliest: this.state.earliest,
       actionChain: this.state.actionChain ? this.state.actionChain.text : null,
+      actionDescription: this.state.actionDescription,
     };
 
-    Network.post(`/rhn/manager/api/systems/coco/scheduleAction`, request)
+    return scheduleSsmCoCoAttestation(serverIds, request)
       .then((data) => {
         // Notify the successful outcome
         const msg = MessagesUtils.info(
@@ -97,10 +109,12 @@ class CoCoSSMSchedule extends Component<Props, State> {
           <ActionSchedule
             earliest={this.state.earliest}
             actionChains={this.props.actionChains}
+            actionDescription={this.state.actionDescription ?? ""}
             onActionChainChanged={this.onActionChainChanged}
             onDateTimeChanged={this.onDateTimeChanged}
+            onActionDescriptionChanged={(desc) => this.setState({ actionDescription: desc })}
             systemIds={this.props.systemSupport.filter((system) => system.cocoSupport).map((system) => system.id)}
-            actionType="coco.attestation"
+            actionType={COCO_ATTESTATION_ACTION_TYPE}
           />
 
           <div className="row">

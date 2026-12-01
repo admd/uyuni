@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 package com.suse.manager.ssl;
 
@@ -14,7 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import com.redhat.rhn.common.util.FileUtils;
-import com.redhat.rhn.testing.RhnJmockBaseTestCase;
+import com.redhat.rhn.testing.MockObjectTestCase;
+import com.redhat.rhn.testing.SaltTestCaseExtension;
 
 import com.suse.manager.utils.ExecHelper;
 
@@ -24,6 +27,7 @@ import org.jmock.imposters.ByteBuddyClassImposteriser;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -33,7 +37,8 @@ import java.nio.file.Files;
 import java.util.List;
 import java.util.Set;
 
-public class SSLCertManagerTest extends RhnJmockBaseTestCase {
+@ExtendWith(SaltTestCaseExtension.class)
+public class SSLCertManagerTest extends MockObjectTestCase {
 
     private Runtime runtime;
     private Process process;
@@ -41,9 +46,8 @@ public class SSLCertManagerTest extends RhnJmockBaseTestCase {
     private SSLCertManager certManager;
 
     @BeforeEach
-    @Override
     public void setUp() throws Exception {
-        super.setUp();
+
 
         setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
         runtime = mock(Runtime.class);
@@ -53,9 +57,7 @@ public class SSLCertManagerTest extends RhnJmockBaseTestCase {
     }
 
     @AfterEach
-    @Override
     public void tearDown() throws Exception {
-        super.tearDown();
         org.apache.commons.io.FileUtils.deleteDirectory(tempDir);
     }
 

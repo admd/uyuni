@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -412,8 +414,10 @@ public class ServerAction extends BaseDomainHelper implements Serializable {
     public void fail(long resultCodeIn, String message, Date completionTimeIn) {
         this.setCompletionTime(completionTimeIn);
         this.setResultCode(resultCodeIn);
-        this.setStatusFailed();
+        // please do keep the result message set BEFORE setting the status,
+        // so that it is accessible in any derived implementation of ServerAction.onFailAction
         this.setResultMsg(message);
+        this.setStatusFailed();
     }
 
     /**

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -24,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.server.Server;
 import com.redhat.rhn.domain.server.ServerFactory;
 import com.redhat.rhn.domain.server.ServerFactoryTest;
@@ -34,6 +37,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -43,10 +47,8 @@ public class AttestationFactoryTest extends BaseTestCaseWithUser {
     private Server server;
     private AttestationFactory attestationFactory;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         server = ServerFactoryTest.createTestServer(user);
         attestationFactory = new AttestationFactory();
     }
@@ -108,6 +110,42 @@ public class AttestationFactoryTest extends BaseTestCaseWithUser {
     }
 
     @Test
+    public void testCreateAttestationConfigurationIBMZWithAdditionalData() {
+        Map<String, Object> additionalDataMap = Map.of(
+            "secure_execution_header", "DUMMY_BINARY_DATA",
+            "host_key_document", "DUMMY_CERTIFICATE_TEXT_DATA"
+        );
+
+        ServerCoCoAttestationConfig cnf = attestationFactory.createConfigForServer(server,
+                CoCoEnvironmentType.KVM_IBM_Z17, true, additionalDataMap, false);
+
+        TestUtils.flushSession();
+
+        assertEquals(server, cnf.getServer());
+        assertEquals(CoCoEnvironmentType.KVM_IBM_Z17, cnf.getEnvironmentType());
+        assertTrue(cnf.isEnabled(), "Config is not enabled");
+        assertNotNull(cnf.getInData());
+        assertEquals("DUMMY_BINARY_DATA", cnf.getInData().get("secure_execution_header"));
+        assertEquals("DUMMY_CERTIFICATE_TEXT_DATA", cnf.getInData().get("host_key_document"));
+        assertFalse(cnf.isAttestOnBoot());
+    }
+
+    @Test
+    public void testCreateAttestationConfigurationWithoutAdditionalDataSetsEmptyMap() {
+        ServerCoCoAttestationConfig cnf = attestationFactory.createConfigForServer(server,
+                CoCoEnvironmentType.KVM_AMD_EPYC_TURIN, true, false);
+
+        TestUtils.flushSession();
+
+        assertEquals(server, cnf.getServer());
+        assertEquals(CoCoEnvironmentType.KVM_AMD_EPYC_TURIN, cnf.getEnvironmentType());
+        assertTrue(cnf.isEnabled(), "Config is not enabled");
+        assertNotNull(cnf.getInData());
+        assertTrue(cnf.getInData().isEmpty());
+        assertFalse(cnf.isAttestOnBoot());
+    }
+
+    @Test
     public void testAttestationConfigurationLookup() {
         ServerCoCoAttestationConfig cnf = attestationFactory.createConfigForServer(server,
                 CoCoEnvironmentType.KVM_AMD_EPYC_MILAN, true, true);
@@ -143,11 +181,11 @@ public class AttestationFactoryTest extends BaseTestCaseWithUser {
         ServerCoCoAttestationReport report = attestationFactory.createReportForServer(server);
         TestUtils.flushSession();
         assertNotNull(report);
-        assertEquals(CoCoAttestationStatus.PENDING, report.getStatus());
+        assertEquals(CoCoReportStatus.PENDING, report.getStatus());
         assertEquals(cnf.getEnvironmentType(), report.getEnvironmentType());
         assertNull(report.getAction());
 
-        Action action = ActionFactoryTest.createAction(user, ActionFactory.TYPE_COCO_ATTESTATION);
+        Action action = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_COCO_ATTESTATION);
         report.setAction(action);
         action.addCocoAttestationReport(report);
 
@@ -158,7 +196,7 @@ public class AttestationFactoryTest extends BaseTestCaseWithUser {
         assertNotNull(a1);
         Set<ServerCoCoAttestationReport> reports = a1.getCocoAttestationReports();
         assertNotNull(reports);
-        assertNotEmpty(reports);
+        TestUtils.assertNotEmpty(reports);
         reports.forEach(r -> assertEquals(report, r));
     }
 
@@ -172,13 +210,13 @@ public class AttestationFactoryTest extends BaseTestCaseWithUser {
         TestUtils.flushAndClearSession();
         Optional<ServerCoCoAttestationReport> optReport = attestationFactory.lookupReportById(reportId);
         List<CoCoAttestationResult> results = optReport.orElseThrow().getResults();
-        assertNotEmpty(results);
+        TestUtils.assertNotEmpty(results);
         List<CoCoResultType> rTypeList = results.stream()
                 .map(CoCoAttestationResult::getResultType)
                 .collect(Collectors.toList());
-        assertContains(rTypeList, CoCoResultType.SEV_SNP);
-        assertContains(rTypeList, CoCoResultType.SECURE_BOOT);
-        assertNotContains(rTypeList, CoCoResultType.NONE);
+        TestUtils.assertContains(rTypeList, CoCoResultType.SEV_SNP);
+        TestUtils.assertContains(rTypeList, CoCoResultType.SECURE_BOOT);
+        TestUtils.assertNotContains(rTypeList, CoCoResultType.NONE);
 
         assertTrue(results.stream()
                 .filter(r -> r.getResultType().equals(CoCoResultType.SEV_SNP))

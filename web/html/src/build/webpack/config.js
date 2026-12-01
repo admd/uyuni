@@ -1,5 +1,10 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import ReactRefreshWebpackPlugin from "@pmmmwh/react-refresh-webpack-plugin";
-import autoprefixer from "autoprefixer";
 import CleanWebpackPlugin from "clean-webpack-plugin";
 import CopyWebpackPlugin from "copy-webpack-plugin";
 import MiniCssExtractPlugin from "mini-css-extract-plugin";
@@ -9,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import SpeedMeasurePlugin from "speed-measure-webpack-plugin";
 
 import devServer from "./dev-server.js";
+import { scssProcessingLoaders } from "./scss-loaders.js";
 
 const require = createRequire(import.meta.url);
 
@@ -19,7 +25,6 @@ const webHtmlSrc = path.resolve(web, "./html/src");
 const dist = path.resolve(webHtmlSrc, "./dist");
 
 import webpackAlias from "./alias.js";
-import GenerateStoriesPlugin from "./plugins/generate-stories-plugin.js";
 
 export default (env, opts) => {
   let pluginsInUse = [];
@@ -89,10 +94,6 @@ export default (env, opts) => {
     new MiniCssExtractPlugin({
       chunkFilename: `css/${moduleName}.css`,
       ignoreOrder: isProductionMode ? false : true,
-    }),
-    new GenerateStoriesPlugin({
-      inputDir: webHtmlSrc,
-      outputFile: path.resolve(webHtmlSrc, "./manager/storybook/stories.generated.ts"),
     }),
   ];
 
@@ -196,40 +197,7 @@ export default (env, opts) => {
           test: /\.(scss)$/,
           use: [
             MiniCssExtractPlugin.loader,
-            // {
-            //   // Adds CSS to the DOM by injecting a `<style>` tag
-            //   loader: "style-loader",
-            // },
-            {
-              // Interprets `@import` and `url()` like `import/require()` and will resolve them
-              loader: require.resolve("css-loader"),
-              options: {
-                modules: {
-                  auto: true,
-                  localIdentName: isProductionMode
-                    ? "[hash:base64:5]" // This is the default value for CSS modules
-                    : "[path][name]__[local]--[hash:base64:5]",
-                },
-              },
-            },
-            {
-              // Loader for webpack to process CSS with PostCSS
-              loader: require.resolve("postcss-loader"),
-              options: {
-                postcssOptions: {
-                  plugins: [autoprefixer],
-                },
-              },
-            },
-            {
-              // Loads a SASS/SCSS file and compiles it to CSS
-              loader: require.resolve("sass-loader"),
-              options: {
-                sassOptions: {
-                  loadPaths: [webHtmlSrc],
-                },
-              },
-            },
+            ...scssProcessingLoaders(isProductionMode ? { localIdentName: "[hash:base64:5]" } : undefined),
           ],
         },
       ],

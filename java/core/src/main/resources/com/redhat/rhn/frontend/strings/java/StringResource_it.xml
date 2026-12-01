@@ -310,26 +310,12 @@
         </context-group>
         <target>Indirizzi</target>
       </trans-unit>
-      <trans-unit id="address type B" xml:space="preserve">
-        <source>Billing Address</source>
-        <context-group name="ctx">
-          <context context-type="sourcefile">/rhn/users/Addresses</context>
-        </context-group>
-        <target>Indirizzo di fatturazione</target>
-      </trans-unit>
       <trans-unit id="address type M" xml:space="preserve">
         <source>Mailing Address</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/users/Addresses</context>
         </context-group>
         <target>Indirizzo postale</target>
-      </trans-unit>
-      <trans-unit id="address type S" xml:space="preserve">
-        <source>Shipping Address</source>
-        <context-group name="ctx">
-          <context context-type="sourcefile">/rhn/users/Addresses</context>
-        </context-group>
-        <target>Indirizzo di consegna </target>
       </trans-unit>
       <trans-unit id="address not filled in" xml:space="preserve">
         <source>Address not filled in</source>
@@ -2792,13 +2778,6 @@ appstream e riprova.
           <context context-type="sourcefile">/rhn/account/UserDetails</context>
         </context-group>
         <target>Amministratore chiave di attivazione</target>
-      </trans-unit>
-      <trans-unit id="Admin Access" xml:space="preserve">
-        <source>Admin Access</source>
-        <context-group name="ctx">
-          <context context-type="sourcefile">/rhn/account/UserDetails</context>
-        </context-group>
-        <target>Accesso amministrativo</target>
       </trans-unit>
       <trans-unit id="neverinparens" xml:space="preserve">
         <source>(never)</source>
@@ -7817,11 +7796,11 @@ Seguite l'url sotto riportato per visualizzare l'elenco completo di sistemi inat
           <context context-type="sourcefile">/rhn/systems/provisioning/preservation/PreservationListDelete.do</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="cobbler.powermanagement.poweron" xml:space="preserve">
+      <trans-unit id="cobbler.powermanagement.power_on" xml:space="preserve">
         <source>Power On</source>
         <target>Accendi</target>
       </trans-unit>
-      <trans-unit id="cobbler.powermanagement.poweroff" xml:space="preserve">
+      <trans-unit id="cobbler.powermanagement.power_off" xml:space="preserve">
         <source>Power Off</source>
         <target>Spegni</target>
       </trans-unit>
@@ -7844,11 +7823,11 @@ Seguite l'url sotto riportato per visualizzare l'elenco completo di sistemi inat
         <target>Impossibile eseguire la gestione dell'alimentazione su un sistema sul quale non è stata salvata la configurazione.</target>
       </trans-unit>
       <trans-unit id="cobbler.powermanagement.no_fence_agents" xml:space="preserve">
-        <source>This functionality is only available on @@PRODUCT_NAME@@ servers that have installed "fence agents," which are possibly availabe as "fence-agents", "fence-agents-all", or "fence-agents-ipmilan" packages depending on your operating system and desired power management infrastructure. Please install the fence agents. If fence agents are not available for your operating system then power management functionality is not supported.</source>
+        <source>This functionality is only available on @@PRODUCT_NAME@@ servers that have installed "fence agents," which are possibly available as "fence-agents", "fence-agents-all", or "fence-agents-ipmilan" packages depending on your operating system and desired power management infrastructure. Please install the fence agents. If fence agents are not available for your operating system then power management functionality is not supported.</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/systems/details/kickstart/PowerManagement.do</context>
         </context-group>
-        <target>La funzione è disponibile solo sui server @@PRODUCT_NAME@@ sui quali è stato installato un "fence agent," quest'ultimo disponibile con i pacchetti "fence-agents", "fence-agents-all" o "fence-agents-ipmilan" in base al sistema operativo e all'infrastruttura di gestione dell'alimentazione. Installare il fence agent. Se i suddetti agent non sono disponibili per il sistema operativo utilizzato, la funzione di gestione dell'alimentazione non sarà disponibile.</target>
+        <target state="needs-adaptation">La funzione è disponibile solo sui server @@PRODUCT_NAME@@ sui quali è stato installato un "fence agent," quest'ultimo disponibile con i pacchetti "fence-agents", "fence-agents-all" o "fence-agents-ipmilan" in base al sistema operativo e all'infrastruttura di gestione dell'alimentazione. Installare il fence agent. Se i suddetti agent non sono disponibili per il sistema operativo utilizzato, la funzione di gestione dell'alimentazione non sarà disponibile.</target>
       </trans-unit>
       <trans-unit id="cobbler.powermanagement.alom" xml:space="preserve">
         <source>Advanced Lights Out Manager</source>
@@ -8601,10 +8580,6 @@ Seguite l'url sotto riportato per visualizzare l'elenco completo di sistemi inat
       <trans-unit id="api.action.invalidactiontype" xml:space="preserve">
         <source>Invalid action type</source>
         <target>Tipo di azione non valida</target>
-      </trans-unit>
-      <trans-unit id="api.org.pamAuthNotConfigured" xml:space="preserve">
-        <source>The server is not configured to support PAM authentication. Refer to the reference guide for instructions on how to set up PAM.</source>
-        <target>Il server non è configurato per supportare l'autenticazione PAM. Consultare la guida di riferimento per le istruzioni su come impostare PAM.</target>
       </trans-unit>
       <trans-unit id="api.org.migrationtosameorg" xml:space="preserve">
         <source>User cannot migrate a system where the origination and destination organizations are the same.  Org Id: {0}, System Id: {1}.</source>
@@ -9405,8 +9380,8 @@ Seguite l'url sotto riportato per visualizzare l'elenco completo di sistemi inat
         <target>Nome del canale non valido, si prega di consultare il formato di seguito descritto</target>
       </trans-unit>
       <trans-unit id="edit.channel.invalidchannelname.supportedregex" xml:space="preserve">
-        <source>Channel name must be at least 6 characters long, begin with a letter and may contain only lowercase letters, hyphens ('-'), periods ('.'), underscores ('_'), numerals, spaces, parentheses and forward slashes ('/').</source>
-        <target>Il nome di un canale deve avere almeno 6 caratteri, iniziare con una lettera e può contenere solo lettere minuscole, trattini ('-'), punti ('.'), linee ('_'), numeri, spazi, parentesi e barre ('/').</target>
+        <source>Channel name must be at least 6 characters long, begin with a letter or digit and may contain only letters, digits, whitespace, apostrophes ('), hyphens ('-'), periods ('.'), underscores ('_'), parentheses and forward slashes ('/').</source>
+        <target state="needs-adaptation">Il nome di un canale deve avere almeno 6 caratteri, iniziare con una lettera e può contenere solo lettere minuscole, trattini ('-'), punti ('.'), linee ('_'), numeri, spazi, parentesi e barre ('/').</target>
       </trans-unit>
       <trans-unit id="edit.channel.invalidchannelname.redhat" xml:space="preserve">
         <source>@@VENDOR_NAME@@ channels require admin privileges</source>
@@ -9465,8 +9440,8 @@ Seguite l'url sotto riportato per visualizzare l'elenco completo di sistemi inat
         <target>Etichetta del canale non valida, si prega di consultare il formato di seguito riportato</target>
       </trans-unit>
       <trans-unit id="edit.channel.invalidchannellabel.supportedregex" xml:space="preserve">
-        <source>Channel label must be at least 6 characters long, begin with a letter or digit and may contain only lowercase letters, hyphens ('-'), periods ('.'), underscores ('_'), and numerals.</source>
-        <target>L'etichetta di un canale deve avere almeno 6 caratteri, iniziare con una lettera o cifra e può contenere solo lettere minuscole, trattini ('-'), punti ('.'), linee ('_'), e numeri.</target>
+        <source>Channel label must be at least 6 characters long, begin with a lowercase letter or digit and may contain only lowercase letters, hyphens ('-'), periods ('.'), underscores ('_'), and numerals.</source>
+        <target state="needs-adaptation">L'etichetta di un canale deve avere almeno 6 caratteri, iniziare con una lettera o cifra e può contenere solo lettere minuscole, trattini ('-'), punti ('.'), linee ('_'), e numeri.</target>
       </trans-unit>
       <trans-unit id="edit.channel.invalidchannellabel.redhat" xml:space="preserve">
         <source>@@VENDOR_NAME@@ channels require admin privileges</source>
@@ -10609,8 +10584,8 @@ In alternativa, potrai scaricare le &lt;strong&gt;ISO incrementali del contenuto
         <target state="translated">Il calendario con id '{0}' non esiste</target>
       </trans-unit>
       <trans-unit id="maintenance.action.reschedule.error.cancel" xml:space="preserve">
-        <source>An error occured trying to cancel affected actions for schedule '{0}'</source>
-        <target state="translated">Si è verificato un errore nel tentativo di annullare le azioni interessate per la pianificazione '{0}'</target>
+        <source>An error occurred trying to cancel affected actions for schedule '{0}'</source>
+        <target state="needs-adaptation">Si è verificato un errore nel tentativo di annullare le azioni interessate per la pianificazione '{0}'</target>
       </trans-unit>
       <trans-unit id="maintenance.action.reschedule.error.fail" xml:space="preserve">
         <source>Operation could not be performed. There are scheduled actions on systems</source>
@@ -12119,6 +12094,168 @@ To amend this situation, please add SCC credentials &lt;a href="/rhn/admin/setup
   </trans-unit>
       <trans-unit id="distupgrade.sles16.migration.failed" xml:space="preserve">
         <source>SLES 16 migration failed or result not found.{0}</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="user.admin.access" xml:space="preserve">
+        <source>Admin Access</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/account/UserDetails</context>
+        </context-group>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="coco.environment.kvm_ibm_z16.description" xml:space="preserve">
+        <source>KVM on IBM z16 series</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="coco.environment.kvm_ibm_z16.label" xml:space="preserve">
+        <source>KVM on IBM z16 series</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="coco.environment.kvm_ibm_z17.description" xml:space="preserve">
+        <source>KVM on IBM z17 series</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="coco.environment.kvm_ibm_z17.label" xml:space="preserve">
+        <source>KVM on IBM z17 series</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="coco.resultType.ibm_pvattest.description" xml:space="preserve">
+        <source>IBM Secure Execution (IBM SEL)</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="coco.resultType.ibm_pvattest.label" xml:space="preserve">
+        <source>IBM SEL PVATTEST</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="coco.status.requested.description" xml:space="preserve">
+        <source>Requested</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="coco.status.queued.description" xml:space="preserve">
+        <source>Queued</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="coco.status.submitted.description" xml:space="preserve">
+        <source>Submitted</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="coco.attestation.ibm.missing_input_data" xml:space="preserve">
+        <source>The mandatory input data is missing</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="coco.attestation.ibm.secureExecutionHeader_missing" xml:space="preserve">
+        <source>The secure execution header is missing.</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="coco.attestation.ibm.secureExecutionHeader_wrong_format" xml:space="preserve">
+        <source>The secure execution header is not a valid Base64 string.</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="coco.attestation.ibm.secureExecutionHeader_empty" xml:space="preserve">
+        <source>The secure execution header is empty.</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="coco.attestation.ibm.secureExecutionHeader_too_short" xml:space="preserve">
+        <source>The secure execution header is too short.</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="coco.attestation.ibm.secureExecutionHeader_invalid_header" xml:space="preserve">
+        <source>The secure execution header does not start with the expected byte sequence.</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="coco.attestation.ibm.secureExecutionHeader_size_mismatch" xml:space="preserve">
+        <source>The secure execution header size does not match the expected value.</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="coco.attestation.ibm.hostKeyDocument_wrong_format" xml:space="preserve">
+        <source>The host key document is not a valid string.</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="coco.attestation.ibm.hostKeyDocument_not_valid_yet" xml:space="preserve">
+        <source>The host key document is not valid yet.</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="coco.attestation.ibm.hostKeyDocument_expired" xml:space="preserve">
+        <source>The host key document has expired.</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="coco.attestation.ibm.hostKeyDocument_failed" xml:space="preserve">
+        <source>The host key document is not a valid PEM certificate.</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="contentmanagement.invalid_issue_date" xml:space="preserve">
+        <source>Invalid date format. It must follow ISO 8601 offset format (e.g. 2026-06-04T22:00:00Z).</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="edit_address.jsp.country.select" xml:space="preserve">
+        <source>-- Select Country --</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/users/EditAddress</context>
+        </context-group>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="system.entitle.added.peripheral_server" xml:space="preserve">
+        <source>&lt;strong&gt;Peripheral server&lt;/strong&gt; type has been applied.</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/systems/details/Overview.do</context>
+        </context-group>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="snapshots.refresh_list" xml:space="preserve">
+        <source>Refresh Snapshots</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/schedule/ActionDetails.do</context>
+        </context-group>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="internal_state.formulas" xml:space="preserve">
+        <source>Apply formulas assigned to the target system</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="Server Settings" xml:space="preserve">
+        <source>Server Settings</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">Navigation Menu</context>
+        </context-group>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="server_settings.error.unknown_key" xml:space="preserve">
+        <source>Unknown server setting {0}.</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/manager/admin/config/server-settings</context>
+          <context context-type="paramnotes">Unknown server setting KEY_NAME.</context>
+        </context-group>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="server_settings.error.hidden_key" xml:space="preserve">
+        <source>The server setting {0} can't be changed on this page.</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/manager/admin/config/server-settings</context>
+          <context context-type="paramnotes">The server setting KEY_NAME can't be changed on this page.</context>
+        </context-group>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="server_settings.error.integer" xml:space="preserve">
+        <source>The value of {0} must be an integer.</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/manager/admin/config/server-settings</context>
+          <context context-type="paramnotes">The value of KEY_NAME must be an integer.</context>
+        </context-group>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="server_settings.error.boolean" xml:space="preserve">
+        <source>The value of {0} must be true or false.</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/manager/admin/config/server-settings</context>
+          <context context-type="paramnotes">The value of KEY_NAME must be true or false.</context>
+        </context-group>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="kickstart.tree.invalidinstalltype" xml:space="preserve">
+        <source>The installer type is not valid: {0}</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/kickstart/TreeCreate.do</context>
+        </context-group>
       <target state="new"/>
   </trans-unit>
       </body>

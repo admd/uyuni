@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -16,6 +18,7 @@ package com.suse.scc.client;
 
 import com.redhat.rhn.manager.content.ProductTreeEntry;
 
+import com.suse.manager.model.hub.ChannelInfoDetailsJson;
 import com.suse.manager.reactor.utils.OptionalTypeAdapterFactory;
 import com.suse.scc.model.SCCOrderJson;
 import com.suse.scc.model.SCCOrganizationSystemsUpdateResponse;
@@ -97,6 +100,16 @@ public class SCCFileClient implements SCCClient {
         catch (SCCClientException ex) {
             return getList("product_tree.json",
                     ProductTreeEntry.class);
+        }
+    }
+
+    @Override
+    public List<ChannelInfoDetailsJson> listHubChannels() throws SCCClientException {
+        try {
+            return getList("suma/hub_channels", ChannelInfoDetailsJson.class);
+        }
+        catch (SCCClientException ex) {
+            return getList("hub_channels", ChannelInfoDetailsJson.class);
         }
     }
 

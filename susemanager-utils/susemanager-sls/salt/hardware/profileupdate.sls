@@ -1,18 +1,6 @@
-{%- if grains['cpuarch'] in ['i386', 'i486', 'i586', 'i686', 'x86_64', 'aarch64'] %}
-mgr_install_dmidecode:
-  pkg.installed:
-{%- if grains['os_family'] == 'Suse' and grains['osrelease'] in ['11.3', '11.4'] %}
-    - name: pmtools
-{%- else %}
-    - name: dmidecode
-{%- endif %}
-    - require:
-{%- if grains.get('__suse_reserved_saltutil_states_support', False) %}
-      - saltutil: sync_states
-{%- else %}
-      - module: sync_states
-{%- endif %}
-{%- endif %}
+# SPDX-FileCopyrightText: 2026 SUSE LLC
+#
+# SPDX-License-Identifier: Apache-2.0
 
 grains:
   module.run:
@@ -35,12 +23,6 @@ cpuinfo:
 udev:
   module.run:
     - name: udev.exportdb
-    - require:
-{%- if grains.get('__suse_reserved_saltutil_states_support', False) %}
-      - saltutil: sync_states
-{%- else %}
-      - module: sync_states
-{%- endif %}
 network-interfaces:
   module.run:
     - name: network.interfaces
@@ -208,3 +190,6 @@ proxy_info:
 include:
   - util.syncstates
   - util.syncmodules
+{%- if not grains.get('transactional', False) %}
+  - hardware.profileupdate_prereq
+{%- endif %}

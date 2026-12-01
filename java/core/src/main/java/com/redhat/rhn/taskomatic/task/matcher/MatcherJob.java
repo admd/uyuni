@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -18,7 +20,10 @@ package com.redhat.rhn.taskomatic.task.matcher;
 import com.redhat.rhn.common.conf.Config;
 import com.redhat.rhn.common.hibernate.HibernateFactory;
 import com.redhat.rhn.domain.action.ActionFactory;
+import com.redhat.rhn.domain.action.ActionType;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.server.ServerAction;
+import com.redhat.rhn.domain.action.server.ServerActionFactory;
 import com.redhat.rhn.taskomatic.task.RhnJavaJob;
 import com.redhat.rhn.taskomatic.task.gatherer.GathererJob;
 
@@ -58,8 +63,10 @@ public class MatcherJob extends RhnJavaJob {
         // Wait on running actions scheduled by the gatherer jobs
         Instant i = Instant.now().plus(60, ChronoUnit.SECONDS);
         do {
-            List<ServerAction> pending = ActionFactory.listPendingServerActionsByTypes(
-                    List.of(ActionFactory.TYPE_VIRT_PROFILE_REFRESH));
+            List<ActionType> types = List.of(
+                    ActionFactory.lookupActionTypeByEnum(ActionTypeEnum.TYPE_VIRT_PROFILE_REFRESH));
+
+            List<ServerAction> pending = ServerActionFactory.listPendingServerActionsByTypes(types);
             if (pending.isEmpty()) {
                 break;
             }
@@ -78,8 +85,8 @@ public class MatcherJob extends RhnJavaJob {
             String sep = Config.get().getString(CSV_SEPARATOR, ",");
             new MatcherRunner().run(sep);
         }
-        catch (Throwable t) {
-            log.error(t.getMessage(), t);
+        catch (Exception e) {
+            log.error(e.getMessage(), e);
             HibernateFactory.rollbackTransaction();
         }
         finally {

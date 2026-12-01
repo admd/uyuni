@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -50,10 +52,8 @@ public class PtfPackagesCacheManagerTest extends BaseTestCaseWithUser {
 
     private Package newerPackage;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
 
         server = ServerFactoryTest.createTestServer(user);
 
@@ -73,7 +73,7 @@ public class PtfPackagesCacheManagerTest extends BaseTestCaseWithUser {
     @Test
     public void ensurePtfPackagesNotAreInsertedByPackageInNeededCache() {
         // channel has original and ptf packages
-        subscribedChannel.getPackages().addAll(List.of(originalPackage, ptfPackage, newerPackage));
+        subscribedChannel.addPackages(List.of(originalPackage, ptfPackage, newerPackage));
 
         // original is installed on the server
         PackageTestUtils.installPackageOnServer(originalPackage, server);
@@ -105,7 +105,7 @@ public class PtfPackagesCacheManagerTest extends BaseTestCaseWithUser {
     @Test
     public void ensurePtfPackagesNotAreInsertedByErrataInNeededCache() throws Exception {
         // channel has original and ptf packages
-        subscribedChannel.getPackages().addAll(List.of(originalPackage, ptfPackage, newerPackage));
+        subscribedChannel.addPackages(List.of(originalPackage, ptfPackage, newerPackage));
 
         Errata errataPtf = ErrataFactoryTest.createTestErrata(user.getOrg().getId());
         errataPtf.addPackage(ptfPackage);
@@ -141,7 +141,7 @@ public class PtfPackagesCacheManagerTest extends BaseTestCaseWithUser {
     @Test
     public void ensureHigherVersionCalculationIsCorrectWithPtfPackages() {
         // channel has original and ptf packages
-        subscribedChannel.getPackages().addAll(List.of(originalPackage, ptfPackage, newerPackage));
+        subscribedChannel.addPackages(List.of(originalPackage, ptfPackage, newerPackage));
 
         // original is installed on the server
         PackageTestUtils.installPackageOnServer(originalPackage, server);

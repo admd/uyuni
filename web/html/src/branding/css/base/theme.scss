@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 /**
  * This file is the old core theme file, over time we can hopefully clean this up and separate the logic accordingly
  */
@@ -289,7 +295,7 @@ nav.navbar-pf {
   }
   /* Search header box */
   form#search-form {
-    .form-group {
+    .row {
       width: 200px;
       padding: 10px;
       display: flex;
@@ -765,7 +771,7 @@ i[class~="fa-right"] {
 
     .spacewalk-list-reflinks {
       display: flex;
-      justify-content: space-between
+      justify-content: space-between;
     }
   }
 }
@@ -943,55 +949,6 @@ i.spacewalk-help-link {
   top: 15px;
 }
 
-// TODO: Clean this up and separate for Uyuni and Suma
-
-.alert-info,
-.alert-success,
-.alert-warning,
-.alert-danger {
-  position: relative;
-}
-
-.alert-info:before {
-  content: "\e63e";
-  color: #306899;
-}
-
-.alert-info:after {
-  content: "";
-  color: transparent;
-}
-
-.alert-success:before {
-  content: "\e63d";
-  color: #57a81c;
-}
-
-.alert-success:after {
-  content: "";
-  color: transparent;
-}
-
-.alert-warning:before {
-  content: "\e63f";
-  color: #eb7720;
-}
-
-.alert-warning:after {
-  content: "";
-  color: transparent;
-}
-
-.alert-danger:before {
-  content: "\e640";
-  color: #c90813;
-}
-
-.alert-danger:after {
-  content: "";
-  color: transparent;
-}
-
 .list-group-item-text.formula-description {
   padding-left: 42px;
   padding-top: 10px;
@@ -1064,7 +1021,7 @@ a time:hover {
   padding-right: 1em;
   margin-top: 0px;
 
-  .form-group {
+  .row {
     margin-bottom: 0;
   }
   .spacewalk-list-pagination {
@@ -1087,16 +1044,16 @@ a time:hover {
   color: $gray;
 }
 .errata-moderate {
-  color: $yellow;
+  color: $text-warning-color;
 }
 .errata-important {
-  color: $orange;
+  color: $text-warning-color;
 }
 .errata-critical {
-  color: $red;
+  color: $text-danger-color;
 }
 .errata-retracted {
-  color: $red;
+  color: $text-danger-color;
 }
 
 /**
@@ -1132,7 +1089,7 @@ i.fa.pointer {
 * use these classes to fix progress bar
 * to let the text overlaps the progress bar behind
 */
-.progress-bar-wrapper {
+.progressbar-wrapper {
   position: relative;
   text-align: center;
   margin-bottom: 0;
@@ -1174,13 +1131,13 @@ i.fa.pointer {
 
 .recommended-tag-base {
   @extend .tag-base;
-  background-color: $yellow;
+  background-color: $text-warning-color;
 }
 
 .mandatory-tag-base {
   @extend .tag-base;
-  background-color: $red;
-  color: white;
+  background-color: $text-danger-color;
+  color: $white;
 }
 
 .line-separator {
@@ -1191,7 +1148,7 @@ i.fa.pointer {
   display: inline-block;
 }
 
-input:disabled+label,
+input:disabled + label,
 label:has(input:disabled) {
   cursor: not-allowed;
   color: $gray;
@@ -1240,23 +1197,13 @@ select.small-select {
   padding: 0;
 }
 
-.link-tag {
-  display: inline-block;
-  padding: 2px 4px;
-  border: 1px solid #ccc;
-  margin: 0 3px;
-  border-radius: 1px;
-  background-color: #eee;
-  color: inherit;
-}
-
 // Represents bootstrap 4.0+ spacing / alignment
 .pl-4 {
-  padding-left: 1.5rem;
+  padding-left: 1.5rem !important;
 }
 
 .pl-0 {
-  padding-left: 0;
+  padding-left: 0 !important;
 }
 
 .align-middle {
@@ -1297,7 +1244,7 @@ tr.changed > td {
 
 .proxy-brand {
   font-size: 1.6em;
-  color: $eos-bc-gray-900;
+  color: $body-color;
   > i {
     font-size: 0.4em;
   }

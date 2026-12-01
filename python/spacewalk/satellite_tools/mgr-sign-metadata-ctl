@@ -1,9 +1,15 @@
 #!/bin/bash
 
+# SPDX-FileCopyrightText: Red Hat, Inc.
+# SPDX-FileCopyrightText: 2026 SUSE LLC
+#
+# SPDX-License-Identifier: GPL-2.0-only
+
 set -e
 
 function usage {
-    echo "Usage: mgr-sign-metadata-ctl [enable <keyid> | disable | check-config | check-channels]"
+    echo "Usage: mgr-sign-metadata-ctl [generate-key | enable <keyid> | disable | check-config | check-channels]"
+    echo "  generate-key     Generates GPG key and enables GPG signing of repository metadata with that key."
     echo "  enable KEYID     Enable GPG signing of repository metadata using the provided KEYID."
     echo "                   Requires a valid key with the given KEYID to exist in the default keyring."
     echo "  disable          Disable GPG signing of repository metadata."
@@ -31,9 +37,9 @@ function regenerate_metadata {
     echo
     read_spacecmd_user_pass
     echo "Refreshing pillar data..."
-    spacecmd -q -u $SPACECMD_USER -p $SPACECMD_PASS "system_refreshpillar"
+    spacecmd -q -u "$SPACECMD_USER" -p "$SPACECMD_PASS" "system_refreshpillar"
     echo "Scheduling repo metadata regeneration..."
-    spacecmd -q -u $SPACECMD_USER -p $SPACECMD_PASS "softwarechannel_regenerateyumcache -f *"
+    spacecmd -q -u "$SPACECMD_USER" -p "$SPACECMD_PASS" "softwarechannel_regenerateyumcache -f *"
     RETVAL=$?
     if [ $RETVAL -ne 0 ]; then
         echo "\nERROR queuing repo metadata regeneration. Try executing manually: spacecmd softwarechannel_regenerateyumcache \"*\""
@@ -57,19 +63,73 @@ function changed_repo_signing {
 }
 
 function is_signing_enabled {
-    grep --quiet "^sign_metadata.*=.*1\s*$" $RHN_CONF
+    grep --quiet "^sign_metadata.*=.*1\s*$" "$RHN_CONF"
 }
 
 function read_spacecmd_user_pass {
     if [[ -z "$SPACECMD_USER" || -z "$SPACECMD_PASS" ]];then
         echo -n "Server User: ";
-        read SPACECMD_USER
+        read -r SPACECMD_USER
         echo -n "Server Password: ";
-        read -s SPACECMD_PASS
+        read -r -s SPACECMD_PASS
     fi
     echo
 }
 
+function save_to_config_file {
+  CONFIG_FILE=$1
+  KEY_TO_SAVE=$2
+  VALUE_TO_SAVE=$3
+  COMMENT_ABOVE=$4
+
+  if [ ! -r $CONFIG_FILE ]; then
+      echo "No config file found: ${CONFIG_FILE}" >&2
+      exit 1
+  fi
+
+  # make sure key is in configuration file
+  if grep --quiet "^${KEY_TO_SAVE}.*=.*$" $CONFIG_FILE; then
+      # edit configuration file to save key value
+      sed -i "s|${KEY_TO_SAVE}=\".*\"\s*$|${KEY_TO_SAVE}=\"${VALUE_TO_SAVE}\"|g" "$CONFIG_FILE"
+      echo "DONE. Saved ${KEY_TO_SAVE} in ${CONFIG_FILE}."
+  else
+      # add line to configuration file
+      echo "" >> "$CONFIG_FILE"
+      echo "${COMMENT_ABOVE}" >> "$CONFIG_FILE"
+      echo "${KEY_TO_SAVE}=\"${VALUE_TO_SAVE}\"" >> "$CONFIG_FILE"
+      echo "DONE. Saved new ${KEY_TO_SAVE} in ${CONFIG_FILE}."
+  fi
+}
+
+function generate_gpg_key {
+    # Create a secure temporary file, ensure it's deleted at exit
+    GPG_GEN_KEY_TMP_OUTPUT=$(mktemp)
+    trap 'rm -f "$GPG_GEN_KEY_TMP_OUTPUT"' EXIT
+
+    # copy of the standard output goes to the temp file
+    gpg --full-generate-key 2>&1 | tee "$GPG_GEN_KEY_TMP_OUTPUT"
+
+    GPG_GEN_KEY_EXIT_CODE=${PIPESTATUS[0]}
+    GPG_GEN_KEY_OUTPUT=$(<"$GPG_GEN_KEY_TMP_OUTPUT")
+
+    if [[ "$GPG_GEN_KEY_EXIT_CODE" -ne 0 ]]; then
+        exit "$GPG_GEN_KEY_EXIT_CODE"
+    fi
+
+    # Match a standalone 40-character uppercase hex string
+    if [[ "$GPG_GEN_KEY_OUTPUT" =~ ([0-9A-F]{40}) ]]; then
+        GPG_GEN_KEY_FINGERPRINT="${BASH_REMATCH[1]}"
+        # Last 8 characters (Short Key ID)
+        ENABLE_KEYID="${GPG_GEN_KEY_FINGERPRINT: -8}"
+        echo "Generated Short Key ID: $ENABLE_KEYID"
+    else
+        echo "Error: Could not find a GPG Key ID in the output." >&2
+        exit 1
+    fi
+
+    #save key short id in signing.conf
+    save_to_config_file "$SIGNING_CONF" "$GPG_SIGNING_CONF_KEY_ID_ENTRY" "$ENABLE_KEYID"
+}
 
 ACTION="check-config"
 ENABLE_KEYID=""
@@ -83,7 +143,7 @@ if [ -n "$1" ]; then
         else
            ENABLE_KEYID="$2"
         fi
-    elif [[ "$1" = "disable" || "$1" = "check-config" || "$1" = "check-channels" || "$1" = "regen-metadata" ]]; then
+    elif [[ "$1" = "generate-key" || "$1" = "disable" || "$1" = "check-config" || "$1" = "check-channels" || "$1" = "regen-metadata" ]]; then
         ACTION="$1"
     elif [[ "$1" = "help" || "$1" = "-h" ]]; then
         usage
@@ -100,15 +160,20 @@ GPG_SALT_EXPORT_FILE="$GPG_SALT_EXPORT_DIR/mgr-keyring.gpg"
 GPG_ARMOR_SALT_EXPORT_FILE="$GPG_SALT_EXPORT_DIR/mgr-gpg-pub.key"
 GPG_PUB_EXPORT_FILE="$(spacewalk-cfg-get documentroot)/pub/mgr-gpg-pub.key"
 SIGNING_CONF="/etc/rhn/signing.conf"
+GPG_SIGNING_CONF_KEY_ID_ENTRY="KEYID"
 
-if [[ ! -f $SIGNING_CONF ]]; then
+if [[ ! -f "$SIGNING_CONF" ]]; then
     echo "Error. File ${SIGNING_CONF} is missing."
     exit 1
 fi
 
 source $SIGNING_CONF
+if [[ $ACTION = "generate-key" ]]; then
+    generate_gpg_key
+fi
 
-if [[  $ACTION = "enable" ]]; then
+# generate-key also enables
+if [[ $ACTION = "generate-key" || $ACTION = "enable" ]]; then
     # check if the KEYID exists in the keyring
     check_key_in_keyring "$ENABLE_KEYID"
 
@@ -126,53 +191,53 @@ if [[  $ACTION = "enable" ]]; then
     # make sure sign_metadata=1 in rhn.conf
     if grep --quiet "^sign_metadata.*=.*0\s*$" $RHN_CONF; then
         # edit rhn.conf to enable signing
-        sed -i 's/sign_metadata.*=.*$/sign_metadata = 1/g' $RHN_CONF
+        sed -i 's/sign_metadata.*=.*$/sign_metadata = 1/g' "$RHN_CONF"
         echo "DONE. Enabled metadata signing in ${RHN_CONF}."
 
     elif grep --quiet "^sign_metadata.*=.*1" $RHN_CONF; then
         echo "OK. Metadata signing is enabled in ${RHN_CONF}."
     else
         # add line to rhn.conf
-        echo "sign_metadata = 1" >> $RHN_CONF
+        echo "sign_metadata = 1" >> "$RHN_CONF"
         echo "DONE. Enabled metadata signing in ${RHN_CONF}."
     fi
 
     # check if key was exported to the salt dir
     EXPORT_SALT_KEY=true
-    if [ -f $GPG_SALT_EXPORT_FILE -a -f $GPG_ARMOR_SALT_EXPORT_FILE ]; then
-        if gpg --no-default-keyring --keyring $GPG_SALT_EXPORT_FILE --list-keys | grep --quiet "$ENABLE_KEYID"; then
+    if [ -f "$GPG_SALT_EXPORT_FILE" -a -f "$GPG_ARMOR_SALT_EXPORT_FILE" ]; then
+        if gpg --no-default-keyring --keyring "$GPG_SALT_EXPORT_FILE" --list-keys | grep --quiet "$ENABLE_KEYID"; then
             echo "OK. Key ${ENABLE_KEYID} was exported to ${GPG_SALT_EXPORT_FILE}."
-            if cat $GPG_ARMOR_SALT_EXPORT_FILE | gpg -q --with-colons --import-options show-only --import | grep --quiet $KEYID; then
+            if cat "$GPG_ARMOR_SALT_EXPORT_FILE" | gpg -q --with-colons --import-options show-only --import | grep --quiet "$KEYID"; then
                 echo "OK. Key ${ENABLE_KEYID} was exported to ${GPG_ARMOR_SALT_EXPORT_FILE}."
                 EXPORT_SALT_KEY=false
             fi
         fi
     fi
     if [ "$EXPORT_SALT_KEY" = true ]; then
-        rm -f $GPG_SALT_EXPORT_FILE
-        rm -f $GPG_ARMOR_SALT_EXPORT_FILE
-        mkdir -p $GPG_SALT_EXPORT_DIR
-        chown salt:salt $GPG_SALT_EXPORT_DIR
-        chmod 775 $GPG_SALT_EXPORT_DIR
-        gpg --export $ENABLE_KEYID > $GPG_SALT_EXPORT_FILE
+        rm -f "$GPG_SALT_EXPORT_FILE"
+        rm -f "$GPG_ARMOR_SALT_EXPORT_FILE"
+        mkdir -p "$GPG_SALT_EXPORT_DIR"
+        chown salt:salt "$GPG_SALT_EXPORT_DIR"
+        chmod 775 "$GPG_SALT_EXPORT_DIR"
+        gpg --export "$ENABLE_KEYID" > "$GPG_SALT_EXPORT_FILE"
         echo "DONE. Exported key ${ENABLE_KEYID} to ${GPG_SALT_EXPORT_FILE}."
-        chmod 644 $GPG_SALT_EXPORT_FILE
-        gpg --batch --export --armor --output $GPG_ARMOR_SALT_EXPORT_FILE $ENABLE_KEYID
+        chmod 644 "$GPG_SALT_EXPORT_FILE"
+        gpg --batch --export --armor --output "$GPG_ARMOR_SALT_EXPORT_FILE" "$ENABLE_KEYID"
         chmod 644 ${GPG_ARMOR_SALT_EXPORT_FILE}
         echo "DONE. Exported key ${ENABLE_KEYID} to ${GPG_ARMOR_SALT_EXPORT_FILE}."
     fi
 
     # check if key was exported to the http pub dir
     EXPORT_WWW_PUB_KEY=true
-    if [ -f $GPG_PUB_EXPORT_FILE ]; then
-        if cat $GPG_PUB_EXPORT_FILE | gpg -q --with-colons --import-options show-only --import | grep --quiet $ENABLE_KEYID; then
+    if [ -f "$GPG_PUB_EXPORT_FILE" ]; then
+        if cat "$GPG_PUB_EXPORT_FILE" | gpg -q --with-colons --import-options show-only --import | grep --quiet "$ENABLE_KEYID"; then
             echo "OK. Key ${ENABLE_KEYID} was exported to ${GPG_PUB_EXPORT_FILE}."
             EXPORT_WWW_PUB_KEY=false
         fi
     fi
     if [ "$EXPORT_WWW_PUB_KEY" = true ]; then
         rm -f $GPG_PUB_EXPORT_FILE
-        gpg --batch --export --armor --output $GPG_PUB_EXPORT_FILE $ENABLE_KEYID
+        gpg --batch --export --armor --output "$GPG_PUB_EXPORT_FILE" "$ENABLE_KEYID"
         chmod 644 $GPG_PUB_EXPORT_FILE
         echo "DONE. Exported key ${ENABLE_KEYID} to ${GPG_PUB_EXPORT_FILE}."
     fi
@@ -197,7 +262,7 @@ elif [[  $ACTION = "check-config" ]]; then
 
         # check pub key export file
         if [ -f $GPG_SALT_EXPORT_FILE ]; then
-            if gpg --no-default-keyring --keyring $GPG_SALT_EXPORT_FILE --list-keys | grep --quiet $KEYID; then
+            if gpg --no-default-keyring --keyring "$GPG_SALT_EXPORT_FILE" --list-keys | grep --quiet "$KEYID"; then
                 echo "OK. Key ${KEYID} was exported to ${GPG_SALT_EXPORT_FILE}."
             else
                 echo "ERROR. Public key file ${GPG_SALT_EXPORT_FILE} exists but it doesn't contain key ${KEYID}."
@@ -206,8 +271,8 @@ elif [[  $ACTION = "check-config" ]]; then
             echo "ERROR. Public key file $GPG_SALT_EXPORT_FILE is missing."
         fi
 
-        if [ -f $GPG_ARMOR_SALT_EXPORT_FILE ]; then
-            if cat $GPG_ARMOR_SALT_EXPORT_FILE | gpg -q --with-colons --import-options show-only --import | grep --quiet $KEYID; then
+        if [ -f "$GPG_ARMOR_SALT_EXPORT_FILE" ]; then
+            if cat $GPG_ARMOR_SALT_EXPORT_FILE | gpg -q --with-colons --import-options show-only --import | grep --quiet "$KEYID"; then
                 echo "OK. Key ${KEYID} was exported to ${GPG_ARMOR_SALT_EXPORT_FILE}."
             else
                 echo "ERROR. Public key file ${GPG_ARMOR_SALT_EXPORT_FILE} exists but it doesn't contain key ${KEYID}."
@@ -216,8 +281,8 @@ elif [[  $ACTION = "check-config" ]]; then
             echo "ERROR. Public key file $GPG_ARMOR_SALT_EXPORT_FILE is missing."
         fi
 
-        if [ -f $GPG_PUB_EXPORT_FILE ]; then
-            if cat $GPG_PUB_EXPORT_FILE | gpg -q --with-colons --import-options show-only --import | grep --quiet $KEYID; then
+        if [ -f "$GPG_PUB_EXPORT_FILE" ]; then
+            if cat "$GPG_PUB_EXPORT_FILE" | gpg -q --with-colons --import-options show-only --import | grep --quiet "$KEYID"; then
                 echo "OK. Key ${KEYID} was exported to ${GPG_PUB_EXPORT_FILE}."
             else
                 echo "ERROR. Public key file ${GPG_PUB_EXPORT_FILE} exists but it doesn't contain key ${KEYID}."
@@ -237,14 +302,14 @@ elif [[  $ACTION = "check-config" ]]; then
         fi
 
         # check salt key export file
-        if [ -f $GPG_SALT_EXPORT_FILE ]; then
+        if [ -f "$GPG_SALT_EXPORT_FILE" ]; then
             echo "WARNING. Key export file ${GPG_SALT_EXPORT_FILE} is present."
         else
             echo "OK. Key file ${GPG_SALT_EXPORT_FILE} is not present."
         fi
 
         # check http pub key export file
-        if [ -f $GPG_PUB_EXPORT_FILE ]; then
+        if [ -f "$GPG_PUB_EXPORT_FILE" ]; then
             echo "WARNING. Key export file ${GPG_PUB_EXPORT_FILE} is present."
         else
             echo "OK. Key file ${GPG_PUB_EXPORT_FILE} is not present."
@@ -254,14 +319,14 @@ elif [[  $ACTION = "check-config" ]]; then
 elif [[  $ACTION = "disable" ]]; then
     if grep --quiet "^sign_metadata.*=.*$" $RHN_CONF; then
         # edit rhn.conf to disable signing
-        sed -i 's/sign_metadata.*=.*$/sign_metadata = 0/g' $RHN_CONF
+        sed -i 's/sign_metadata.*=.*$/sign_metadata = 0/g' "$RHN_CONF"
     else
         # add line to rhn.conf
-        echo "sign_metadata = 0" >> $RHN_CONF
+        echo "sign_metadata = 0" >> "$RHN_CONF"
     fi
     echo "DONE. Disabled metadata signing in ${RHN_CONF}."
 
-    sed -i "s/KEYID=\".*\"\s*$/KEYID=\"\"/g" $SIGNING_CONF
+    sed -i "s/KEYID=\".*\"\s*$/KEYID=\"\"/g" "$SIGNING_CONF"
     echo "DONE. Unset KEYID in ${SIGNING_CONF}."
 
     if [ -f $GPG_SALT_EXPORT_FILE ]; then
@@ -295,7 +360,7 @@ elif [[ $ACTION = "check-channels" ]]; then
         if [ $RETVAL -ne 0 ]; then
             exit 1
         fi
-        REPODATA_DIR=/var/cache/rhn/repodata # TODO get mount point from cfg
+        REPODATA_DIR="$(spacewalk-cfg-get repomd_cache_mount_point)/rhn/repodata"
 
         for ch in $CHANNELS; do
            if [ ! -d "$REPODATA_DIR/$ch" ]; then
@@ -315,7 +380,17 @@ elif [[ $ACTION = "regen-metadata" ]]; then
     regenerate_metadata
 fi
 
-if [[ $ACTION = "enable" || $ACTION = "disable" ]]; then
+if [[ $ACTION = "generate-key" ]]; then
+    echo
+    echo "NOTE. Add the password you just provided"
+    echo "      to the /etc/rhn/signing.conf configuration file,"
+    echo "      by opening the file in your text editor and editing this line:"
+    echo "      GPGPASS=\"<your-password>\""
+    echo "      You may need to restart the container for the configuration changes to be detected"
+    echo "      using the command \"mgradm restart\""
+fi
+
+if [[ $ACTION = "generate-key" || $ACTION = "enable" || $ACTION = "disable" ]]; then
     echo
     echo "NOTE. For the changes to become effective run:"
     echo "   mgr-sign-metadata-ctl regen-metadata"

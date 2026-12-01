@@ -9,6 +9,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -30,10 +32,8 @@ import org.junit.jupiter.api.Test;
  */
 public class EnvironmentFilterTest extends BaseFilterTest {
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         this.request.setRequestURL("https://rhn.webdev.redhat.com/rhn/manager/login");
 
         context.checking(new Expectations() {{

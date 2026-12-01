@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -32,7 +34,6 @@ import com.redhat.rhn.frontend.dto.ErrataOverview;
 import com.redhat.rhn.testing.BaseTestCaseWithUser;
 import com.redhat.rhn.testing.TestUtils;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.StringWriter;
@@ -43,12 +44,6 @@ import java.text.SimpleDateFormat;
  * Tests for the {@link com.redhat.rhn.taskomatic.task.repomd.UpdateInfoWriter} generator.
  */
 public class UpdateInfoWriterTest extends BaseTestCaseWithUser {
-
-    @Override
-    @BeforeEach
-    public void setUp() throws Exception {
-        super.setUp();
-    }
 
     @Test
     public void testSUSEPatchNames() throws Exception {
@@ -73,12 +68,12 @@ public class UpdateInfoWriterTest extends BaseTestCaseWithUser {
         StringWriter buffer = new StringWriter();
         UpdateInfoWriter metadataWriter = new UpdateInfoWriter(buffer);
         metadataWriter.getUpdateInfo(baseChannel);
-        assertContains(buffer.toString(), "<id>SUSE-SLE-SERVER-2016-1234</id>");
+        TestUtils.assertContains(buffer.toString(), "<id>SUSE-SLE-SERVER-2016-1234</id>");
 
         buffer = new StringWriter();
         metadataWriter = new UpdateInfoWriter(buffer);
         metadataWriter.getUpdateInfo(clonedChannel);
-        assertContains(buffer.toString(), "<id>CL-SUSE-SLE-SERVER-2016-1234</id>");
+        TestUtils.assertContains(buffer.toString(), "<id>CL-SUSE-SLE-SERVER-2016-1234</id>");
     }
 
     @Test
@@ -106,16 +101,38 @@ public class UpdateInfoWriterTest extends BaseTestCaseWithUser {
 
         final String xml = buffer.toString();
 
-        assertContains(xml, "<id>SUSE-SLE-SERVER-2016-1234</id>");
-        assertContains(xml, "<title>" + errata.getSynopsis() + "</title>");
-        assertContains(xml, "<severity>" + errata.getSeverity().getLocalizedLabel() + "</severity>");
-        assertContains(xml, "<issued date=\"" + df.format(errata.getIssueDate()) + "\"/>");
-        assertContains(xml, "<updated date=\"" + df.format(errata.getUpdateDate()) + "\"/>");
-        assertContains(xml, "<rights>" + errata.getRights() + "</rights>");
-        assertContains(xml, "<description>" + errata.getDescription() + "</description>");
+        TestUtils.assertContains(xml, "<id>SUSE-SLE-SERVER-2016-1234</id>");
+        TestUtils.assertContains(xml, "<title>" + errata.getSynopsis() + "</title>");
+        TestUtils.assertContains(xml, "<severity>" + errata.getSeverity().getLocalizedLabel() + "</severity>");
+        TestUtils.assertContains(xml, "<issued date=\"" + df.format(errata.getIssueDate()) + "\"/>");
+        TestUtils.assertContains(xml, "<updated date=\"" + df.format(errata.getUpdateDate()) + "\"/>");
+        TestUtils.assertContains(xml, "<rights>" + errata.getRights() + "</rights>");
+        TestUtils.assertContains(xml, "<description>" + errata.getDescription() + "</description>");
 
         ErrataOverview o = new ErrataOverview();
         o.setIssueDate("2021-11-22");
     }
-}
 
+    @Test
+    public void testNullErrataFromGeneratesEmptyAttribute() throws Exception {
+
+        final ChannelFamily channelFamily = createTestChannelFamily();
+        final SUSEProduct product = createTestSUSEProduct(channelFamily);
+
+        final Channel channel = createTestVendorBaseChannel(channelFamily, createTestChannelProduct());
+        channel.setUpdateTag("SLE-SERVER");
+        createTestSUSEProductChannel(channel, product, true);
+
+        Errata errata = createTestErrata(user.getId());
+        errata.setErrataFrom(null);
+        channel.addErrata(errata);
+
+        StringWriter buffer = new StringWriter();
+        UpdateInfoWriter metadataWriter = new UpdateInfoWriter(buffer);
+        metadataWriter.getUpdateInfo(channel);
+
+        final String xml = buffer.toString();
+        TestUtils.assertContains(xml, "<update");
+        TestUtils.assertContains(xml, "from=\"\"");
+    }
+}

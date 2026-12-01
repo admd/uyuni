@@ -1,4 +1,10 @@
-import { Fragment, useEffect, useState } from "react";
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
+import { useEffect, useState } from "react";
 
 import { isOrgAdmin } from "core/auth/auth.utils";
 import useRoles from "core/auth/use-roles";
@@ -74,7 +80,7 @@ const Promote = (props: Props) => {
           isLoading ? (
             <Loading text={t("Promoting project..")} />
           ) : (
-            <Fragment>
+            <>
               <dl className="row">
                 <dt className="col-4">{t("Version")}:</dt>
                 <dd className="col-8">
@@ -91,7 +97,7 @@ const Promote = (props: Props) => {
                 <dt className="col-4">{t("Target environment")}:</dt>
                 <dd className="col-8">{props.environmentTarget.name}</dd>
               </dl>
-            </Fragment>
+            </>
           )
         }
         title={t("Promote version {version} into {environmentName}", {

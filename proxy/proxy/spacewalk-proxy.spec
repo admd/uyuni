@@ -1,7 +1,11 @@
+# SPDX-FileCopyrightText: 2026 SUSE LLC and contributors
+#
+# SPDX-License-Identifier: MIT
+
 #
 # spec file for package spacewalk-proxy
 #
-# Copyright (c) 2025 SUSE LLC
+# Copyright (c) 2026 SUSE LLC
 # Copyright (c) 2008-2018 Red Hat, Inc.
 #
 # All modifications and additions to the file contributed by third parties
@@ -16,19 +20,7 @@
 # Please submit bugfixes or comments via https://bugs.opensuse.org/
 #
 
-%{!?python3_sitelib: %global python3_sitelib %(%{__python3} -c "from distutils.sysconfig import get_python_lib; print(get_python_lib())")}
-
-Name:           spacewalk-proxy
-Version:        5.2.3
-Release:        0
-Summary:        Spacewalk Proxy Server
-License:        GPL-2.0-only
-URL:            https://github.com/uyuni-project/uyuni
-#!CreateArchive: %{name}
-Source0:        https://github.com/spacewalkproject/spacewalk/archive/%{name}-%{version}.tar.gz
-BuildRequires:  python3
-BuildRequires:  make
-BuildRequires:  spacewalk-backend >= 1.7.24
+%{!?python3_sitelib: %global python3_sitelib %(python3 -c "from distutils.sysconfig import get_python_lib; print(get_python_lib())")}
 
 %define rhnroot %{_usr}/share/rhn
 %define destdir %{rhnroot}/proxy
@@ -37,6 +29,19 @@ BuildRequires:  spacewalk-backend >= 1.7.24
 %define httpdconf %{_sysconfdir}/apache2/conf.d
 %define apache_user wwwrun
 %define apache_group www
+
+Name:           spacewalk-proxy
+Version:        5.3.3
+Release:        0
+Summary:        Spacewalk Proxy Server
+License:        GPL-2.0-only
+URL:            https://github.com/uyuni-project/uyuni
+#!CreateArchive: %{name}
+Source0:        https://github.com/spacewalkproject/spacewalk/archive/%{name}-%{version}.tar.gz
+BuildRequires:  ca-certificates
+BuildRequires:  make
+BuildRequires:  python3
+BuildRequires:  spacewalk-backend >= 1.7.24
 BuildArch:      noarch
 
 %description
@@ -78,14 +83,14 @@ between an Spacewalk Proxy Server and parent Spacewalk server.
 
 %package common
 Summary:        Modules shared by Spacewalk Proxy components
-Requires(pre):  uyuni-base-common
-BuildRequires:  uyuni-base-common
 BuildRequires:  apache2
-Requires:       apache2-mod_wsgi
+BuildRequires:  uyuni-base-common
 Requires:       %{name}-broker >= %{version}
+Requires:       apache2-mod_wsgi
 Requires:       curl
 Requires:       spacewalk-backend >= 1.7.24
 Requires(pre):  policycoreutils
+Requires(pre):  uyuni-base-common
 
 %description common
 The Spacewalk Proxy Server allows package caching
@@ -98,7 +103,9 @@ Spacewalk Proxy components.
 
 %package salt
 Summary:        A ZeroMQ Proxy for Salt Minions
-Requires(pre):  salt
+Requires:       python3-base
+Requires:       python3-PyYAML
+Requires:       python3-pyzmq
 
 %description salt
 A ZeroMQ Proxy for Salt Minions
@@ -107,12 +114,12 @@ A ZeroMQ Proxy for Salt Minions
 %setup -q
 
 %build
-make -f Makefile.proxy
+%make_build -f Makefile.proxy
 
 # Fixing shebang for Python 3
 for i in $(find . -type f);
 do
-    sed -i '1s=^#!/usr/bin/\(python\|env python\)[0-9.]*=#!/usr/bin/python3=' $i;
+    sed -i '1s=^#!%{_bindir}/\(python\|env python\)[0-9.]*=#!%{_bindir}/python3=' $i;
 done
 
 %install
@@ -139,8 +146,6 @@ mkdir -p %{buildroot}/%{_sysconfdir}/salt/
 install -m 0644 salt-broker/broker %{buildroot}/%{_sysconfdir}/salt/
 install -d -m 750 %{buildroot}/%{_sysconfdir}/salt/broker.d
 
-install -m 0755 mgr-proxy-ssh-push-init %{buildroot}/%{_sbindir}/mgr-proxy-ssh-push-init
-install -m 0755 mgr-proxy-ssh-force-cmd %{buildroot}/%{_sbindir}/mgr-proxy-ssh-force-cmd
 install -d -m 0755 %{buildroot}/%{_var}/lib/spacewalk
 
 %check
@@ -173,13 +178,12 @@ if [ -n "$1" ] ; then # anything but uninstall
 fi
 
 %files salt
-%defattr(-,root,root)
 %{_bindir}/salt-broker
+%dir %{_sysconfdir}/salt
 %config(noreplace) %{_sysconfdir}/salt/broker
 %dir %{_sysconfdir}/salt/broker.d
 
 %files broker
-%defattr(-,root,root)
 %dir %{destdir}
 %{destdir}/broker/__init__.py*
 %{destdir}/broker/rhnBroker.py*
@@ -194,7 +198,6 @@ fi
 %{destdir}/broker/__pycache__/*
 
 %files redirect
-%defattr(-,root,root)
 %dir %{destdir}
 %{destdir}/redirect/__init__.py*
 %{destdir}/redirect/rhnRedirect.py*
@@ -207,7 +210,6 @@ fi
 %{destdir}/redirect/__pycache__/*
 
 %files common
-%defattr(-,root,root)
 %dir %{destdir}
 %{destdir}/__init__.py*
 %{destdir}/apacheServer.py*
@@ -236,8 +238,6 @@ fi
 %attr(750,%{apache_user},root) %dir %{_var}/cache/rhn/proxy-auth
 %dir %{rhnroot}
 %dir %{rhnroot}/wsgi
-%{_sbindir}/mgr-proxy-ssh-push-init
-%{_sbindir}/mgr-proxy-ssh-force-cmd
 %attr(755,root,root) %dir %{_var}/lib/spacewalk
 %dir %{rhnroot}/wsgi/__pycache__/
 %{rhnroot}/wsgi/__pycache__/*

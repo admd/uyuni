@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -100,10 +102,8 @@ public class ScapAuditControllerTest extends BaseControllerTestCase {
     }
 
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         controller = new ScapAuditController();
         System.setProperty("javax.xml.transform.TransformerFactory",
           "com.sun.org.apache.xalan.internal.xsltc.trax.TransformerFactoryImpl");

@@ -1,3 +1,10 @@
+<%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
 <%@ taglib uri="jakarta.tags.core" prefix="c"%>
 <%@ taglib uri="jakarta.tags.functions" prefix="fn"%>
 <%@ taglib uri="http://rhn.redhat.com/rhn" prefix="rhn"%>
@@ -29,7 +36,7 @@
 
             <%@ include file="/WEB-INF/pages/common/fragments/kickstart/powermanagement-options.jspf"%>
 
-            <div class="form-group">
+            <div class="row">
                 <div class="col-md-offset-3 offset-md-3 col-md-6">
                     <button type="submit" name="dispatch" class="btn btn-primary"
                         value='<bean:message key="ssm.provisioning.powermanagement.configuration.update" />'>

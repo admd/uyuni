@@ -8,6 +8,8 @@
 # along with this software; if not, see
 # http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 #
+# SPDX-License-Identifier: GPL-2.0-only
+#
 # Red Hat trademarks are not licensed under GPLv2. No permission is
 # granted to use or replicate Red Hat trademarks that are incorporated
 # in this software or its documentation.
@@ -28,6 +30,7 @@ from spacewalk.common.rhnConfig import CFG
 from spacewalk.common.rhnLog import log_debug, log_error
 from spacewalk.satellite_tools.progress_bar import ProgressBar
 from spacewalk.server.rhnPackage import unlink_package_file
+from spacewalk.server.rhnLib import REPOMD_PATH_PREFIX
 from spacewalk.server import rhnSQL
 
 
@@ -78,6 +81,14 @@ class RemoteApi:
     def apply_channel_state(self, server_ids):
         self.auth_check()
         self.client.channel.software.applyChannelState(self.auth_token, server_ids)
+
+    def list_activation_keys(self):
+        self.auth_check()
+        return self.client.activationkey.listActivationKeys(self.auth_token)
+
+    def remove_activation_key(self, activation_key):
+        self.auth_check()
+        self.client.activationkey.delete(self.auth_token, activation_key)
 
 
 def __applyChannelState(server_ids, username, password):
@@ -278,6 +289,15 @@ def delete_outside_channels(org):
     _delete_files(rpms_paths + srpms_paths)
 
 
+def __remove_activation_keys_linked_to_base_channels(
+    base_channel_labels, username, password
+):
+    xmlrpc = RemoteApi("http://localhost/rpc/api", username, password)
+    for ak in xmlrpc.list_activation_keys():
+        if ak["base_channel_label"] in base_channel_labels:
+            xmlrpc.remove_activation_key(ak["key"])
+
+
 def delete_channels(
     channelLabels,
     force=0,
@@ -310,13 +330,11 @@ def delete_channels(
         _delete_files(rpms_paths + srpms_paths)
 
     # Get the channel ids
-    h = rhnSQL.prepare(
-        """
+    h = rhnSQL.prepare("""
         select id, parent_channel
         from rhnChannel
         where label = :label
-        order by parent_channel"""
-    )
+        order by parent_channel""")
     channel_ids = []
     for label in channelLabels:
         h.execute(label=label)
@@ -333,13 +351,11 @@ def delete_channels(
     if not channel_ids:
         return
 
-    clp = rhnSQL.prepare(
-        """
+    clp = rhnSQL.prepare("""
        select id
        from susecontentenvironmenttarget
        where channel_id = :cid
-       """
-    )
+       """)
 
     for cid in channel_ids:
         clp.execute(cid=cid)
@@ -415,7 +431,7 @@ def __rmtree_error(op, name, exc):
 
 
 def __deleteRepoData(labels):
-    directory = "/var/cache/" + CFG.repomd_path_prefix
+    directory = os.path.join(CFG.REPOMD_CACHE_MOUNT_POINT, REPOMD_PATH_PREFIX)
     for label in labels:
         if os.path.isdir(directory + "/" + label):
             # pylint: disable-next=deprecated-argument
@@ -532,13 +548,11 @@ def _delete_srpms(srcPackageIds):
     if not srcPackageIds:
         return
     # nuke the rhnPackageSource entry
-    h = rhnSQL.prepare(
-        """
+    h = rhnSQL.prepare("""
         delete
         from rhnPackageSource
         where id = :id
-    """
-    )
+    """)
     h.executemany(id=srcPackageIds)
 
 

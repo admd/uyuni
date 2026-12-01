@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -16,9 +18,10 @@ package com.redhat.rhn.frontend.taglibs;
 
 import static org.apache.commons.lang3.StringUtils.EMPTY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 import com.redhat.rhn.testing.RhnMockJspWriter;
 import com.redhat.rhn.testing.TagTestHelper;
 import com.redhat.rhn.testing.TagTestUtils;
@@ -29,7 +32,7 @@ import java.util.Date;
 
 import jakarta.servlet.jsp.JspException;
 
-public class FormatDateTagTest extends RhnBaseTestCase {
+public class FormatDateTagTest extends BaseTestCase {
 
     /**
      * Test tag output
@@ -49,7 +52,7 @@ public class FormatDateTagTest extends RhnBaseTestCase {
         try {
             ht.doStartTag();
             ht.doEndTag();
-            assertContains(out.toString(), "<time");
+            assertTrue(out.toString().contains("<time"));
             ht.release();
         }
         catch (JspException e) {

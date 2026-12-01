@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -17,8 +19,8 @@ package com.redhat.rhn.frontend.action.schedule;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import com.redhat.rhn.domain.action.Action;
-import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.server.ServerAction;
 import com.redhat.rhn.domain.rhnset.RhnSet;
 import com.redhat.rhn.domain.server.Server;
@@ -37,10 +39,8 @@ import org.junit.jupiter.api.Test;
  */
 public class CompletedActionsSetupActionTest extends RhnPostMockStrutsTestCase {
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         setRequestPathInfo("/schedule/CompletedActions");
     }
 
@@ -52,7 +52,7 @@ public class CompletedActionsSetupActionTest extends RhnPostMockStrutsTestCase {
 
 
         actionPerform();
-        verifyForwardPath("/WEB-INF/pages/schedule/completedactions.jsp");
+        testForwardPath("/WEB-INF/pages/schedule/completedactions.jsp");
         Object test = request.getAttribute("dataset");
         assertNotNull(test);
 
@@ -65,10 +65,10 @@ public class CompletedActionsSetupActionTest extends RhnPostMockStrutsTestCase {
 
         Server server = ServerFactoryTest.createTestServer(user);
 
-        Action act = ActionFactoryTest.createAction(user, ActionFactory.TYPE_ERRATA);
+        Action act = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_ERRATA);
         ServerAction sAction = ActionFactoryTest.createServerAction(server, act);
         sAction.setStatusCompleted();
-        sAction = TestUtils.saveAndFlush(sAction);
+        TestUtils.saveAndFlush(sAction); //reassign variable if still needed
 
 
         RhnSet set = RhnSetDecl.ACTIONS_COMPLETED.get(user);
@@ -79,7 +79,7 @@ public class CompletedActionsSetupActionTest extends RhnPostMockStrutsTestCase {
         request.addParameter("dispatch", "Archive Errata");
         actionPerform();
         verifyActionMessage("message.actionArchived");
-        verifyForwardPath("/schedule/CompletedActions.do");
+        testForwardPath("/schedule/CompletedActions.do");
 
 
     }

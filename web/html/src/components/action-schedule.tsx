@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { Component } from "react";
 
 import { DateTimePicker } from "components/datetime";
@@ -25,8 +31,10 @@ export type ActionChain = {
 type ActionScheduleProps = {
   earliest: moment.Moment;
   actionChains?: ActionChain[];
+  actionDescription: string;
   onDateTimeChanged: (value: moment.Moment) => void;
   onActionChainChanged?: (actionChain: ActionChain | null) => void;
+  onActionDescriptionChanged: (actionDescription: string) => void;
   systemIds?: (string | number)[];
   actionType?: string;
 };
@@ -47,6 +55,7 @@ type ActionScheduleState = {
 
 class ActionSchedule extends Component<ActionScheduleProps, ActionScheduleState> {
   newActionChainOpt = { id: Number(0), text: t("new action chain") };
+  private isUnmounted = false;
 
   constructor(props: ActionScheduleProps) {
     super(props);
@@ -81,6 +90,10 @@ class ActionSchedule extends Component<ActionScheduleProps, ActionScheduleState>
       };
       Network.post("/rhn/manager/api/maintenance/upcoming-windows", postData)
         .then((data) => {
+          if (this.isUnmounted) {
+            return;
+          }
+
           const multiMaintWindows = data.data.maintenanceWindowsMultiSchedules;
           const maintenanceWindows = data.data.maintenanceWindows;
 
@@ -114,7 +127,15 @@ class ActionSchedule extends Component<ActionScheduleProps, ActionScheduleState>
     }
   };
 
+  componentWillUnmount() {
+    this.isUnmounted = true;
+  }
+
   handleResponseError = (jqXHR) => {
+    if (this.isUnmounted) {
+      return;
+    }
+
     Loggerhead.error(Network.responseErrorMessage(jqXHR));
     this.setState({ loading: false });
   };
@@ -233,7 +254,7 @@ class ActionSchedule extends Component<ActionScheduleProps, ActionScheduleState>
     const renderRadioBtn = this.state.actionChains && this.state.actionChain;
 
     return (
-      <div className="form-group">
+      <div className="row">
         <div className="col-sm-3 control-label">
           {renderRadioBtn && (
             <input
@@ -264,7 +285,7 @@ class ActionSchedule extends Component<ActionScheduleProps, ActionScheduleState>
 
   renderActionChainPicker = () => {
     return (
-      <div className="form-group">
+      <div className="row">
         <div className="col-sm-3 control-label">
           <input
             type="radio"
@@ -292,6 +313,32 @@ class ActionSchedule extends Component<ActionScheduleProps, ActionScheduleState>
     );
   };
 
+  onActionDescriptionChanged = (e: React.ChangeEvent<HTMLInputElement>) => {
+    this.props.onActionDescriptionChanged(e.target.value);
+  };
+
+  renderActionDescription = () => {
+    return (
+      <div className="row">
+        <div className="col-sm-3 control-label">
+          <label htmlFor="schedule-action-description">{t("Comment / Reason:")}</label>
+        </div>
+        <div className="col-sm-6">
+          <input
+            type="text"
+            className="form-control"
+            name="schedule_action_description"
+            id="schedule-action-description"
+            placeholder={t("e.g. Ticket #12345")}
+            maxLength={1000}
+            value={this.props.actionDescription}
+            onChange={this.onActionDescriptionChanged}
+          />
+        </div>
+      </div>
+    );
+  };
+
   render() {
     if (this.state.loading) {
       return <Loading text={t("Loading the scheduler...")} />;
@@ -311,6 +358,7 @@ class ActionSchedule extends Component<ActionScheduleProps, ActionScheduleState>
         <div className="form-horizontal">
           {pickers}
           {this.state.actionChains && this.state.actionChain && this.renderActionChainPicker()}
+          {this.renderActionDescription()}
         </div>
       </div>
     );

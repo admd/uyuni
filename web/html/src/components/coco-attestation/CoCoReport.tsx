@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { Component } from "react";
 
 import { ActionLink, SystemLink } from "../links";
@@ -27,7 +33,7 @@ class CoCoReport extends Component<Props, State> {
     this.setState({ activeTabHash: hash });
   };
 
-  buildHash = (label) => `/details/${this.props.report.id}/${label}`;
+  buildHash = (label) => `#/details/${this.props.report.id}/${label}`;
 
   render = () => {
     const report: AttestationReport = this.props.report;

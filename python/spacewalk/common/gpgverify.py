@@ -1,3 +1,8 @@
+# SPDX-FileCopyrightText: Red Hat, Inc.
+# SPDX-FileCopyrightText: 2026 SUSE LLC
+#
+# SPDX-License-Identifier: GPL-2.0-only
+
 """Verify the GPG signature of a file.
 
 The GPG signature can exist as part of the signed document (`--sign` or `--clear-sign`),
@@ -188,7 +193,9 @@ def verify_file(
 
     if detached_signature_file:
         # check for file object
-        if hasattr(detached_signature_file, "name"):
+        if hasattr(detached_signature_file, "name") and not isinstance(
+            detached_signature_file, (os.PathLike, str)
+        ):
             detached_signature_fname = typing.cast(str, detached_signature_file.name)
         else:
             detached_signature_fname = detached_signature_file

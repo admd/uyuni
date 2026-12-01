@@ -9,6 +9,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -37,13 +39,14 @@ import com.redhat.rhn.common.validator.ValidatorError;
 import com.redhat.rhn.common.validator.ValidatorResult;
 import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionFactory;
-import com.redhat.rhn.domain.action.ActionType;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.CoCoAttestationAction;
 import com.redhat.rhn.domain.action.script.ScriptAction;
 import com.redhat.rhn.domain.action.script.ScriptActionDetails;
 import com.redhat.rhn.domain.action.script.ScriptResult;
 import com.redhat.rhn.domain.action.script.ScriptRunAction;
 import com.redhat.rhn.domain.action.server.ServerAction;
+import com.redhat.rhn.domain.action.server.ServerActionFactory;
 import com.redhat.rhn.domain.action.supportdata.UploadGeoType;
 import com.redhat.rhn.domain.channel.Channel;
 import com.redhat.rhn.domain.channel.ChannelArch;
@@ -100,6 +103,7 @@ import com.redhat.rhn.domain.token.ActivationKey;
 import com.redhat.rhn.domain.token.ActivationKeyFactory;
 import com.redhat.rhn.domain.user.User;
 import com.redhat.rhn.frontend.action.kickstart.KickstartHelper;
+import com.redhat.rhn.frontend.context.Context;
 import com.redhat.rhn.frontend.dto.ActivationKeyDto;
 import com.redhat.rhn.frontend.dto.ErrataOverview;
 import com.redhat.rhn.frontend.dto.EssentialChannelDto;
@@ -114,6 +118,7 @@ import com.redhat.rhn.frontend.dto.SystemEventDto;
 import com.redhat.rhn.frontend.dto.SystemOverview;
 import com.redhat.rhn.frontend.dto.VirtualSystemOverview;
 import com.redhat.rhn.frontend.events.SsmDeleteServersEvent;
+import com.redhat.rhn.frontend.listview.PageControl;
 import com.redhat.rhn.frontend.xmlrpc.BaseHandler;
 import com.redhat.rhn.frontend.xmlrpc.DuplicateProfileNameException;
 import com.redhat.rhn.frontend.xmlrpc.EntityNotExistsFaultException;
@@ -193,17 +198,20 @@ import com.suse.manager.api.ApiIgnore;
 import com.suse.manager.api.ApiType;
 import com.suse.manager.api.ReadOnly;
 import com.suse.manager.attestation.AttestationDisabledException;
+import com.suse.manager.attestation.AttestationInputDataValidatorFactory;
 import com.suse.manager.attestation.AttestationManager;
 import com.suse.manager.model.attestation.CoCoAttestationResult;
 import com.suse.manager.model.attestation.CoCoEnvironmentType;
 import com.suse.manager.model.attestation.ServerCoCoAttestationConfig;
 import com.suse.manager.model.attestation.ServerCoCoAttestationReport;
 import com.suse.manager.model.products.migration.MigrationDataFactory;
+import com.suse.manager.webui.controllers.SystemsController;
 import com.suse.manager.webui.services.pillar.MinionPillarManager;
 import com.suse.manager.webui.utils.gson.BootstrapParameters;
 import com.suse.manager.xmlrpc.NoSuchHistoryEventException;
 import com.suse.manager.xmlrpc.dto.SystemEventDetailsDto;
 
+import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
@@ -657,6 +665,87 @@ public class SystemHandler extends BaseHandler {
     }
 
     /**
+     * Schedule an action to change the channels of a client with an action description.
+     *
+     * @param loggedInUser The current user
+     * @param sid ID of the server
+     * @param baseChannelLabel The label of the base channel to subscribe to
+     * @param childLabels The list of child channel labels to subscribe to
+     * @param earliestOccurrence Earliest occurrence of the channel change
+     * @param actionDescription Comment / action description
+     * @return an action id
+     *
+     * @apidoc.doc Schedule an action to change the channels of the given system with an action description.
+     * Works for both traditional and Salt systems.
+     * This method accepts labels for the base and child channels.
+     * If the user provides an empty string for the channelLabel, the current base channel and
+     * all child channels will be removed from the system.
+     *
+     * @apidoc.param #session_key()
+     * @apidoc.param #param("int", "sid")
+     * @apidoc.param #param("string", "baseChannelLabel")
+     * @apidoc.param #array_single("string", "childLabels")
+     * @apidoc.param  #param_desc($date, "earliestOccurrence", "the time/date to schedule the action")
+     * @apidoc.param #param_desc("string", "actionDescription", "Comment / action description")
+     * @apidoc.returntype #param_desc("int", "id", "ID of the action scheduled, otherwise exception thrown
+     * on error")
+     */
+    public long scheduleChangeChannels(User loggedInUser, Integer sid, String baseChannelLabel,
+                                       List<String> childLabels, Date earliestOccurrence, String actionDescription) {
+        Context.getCurrentContext().setActionDescription(actionDescription);
+        try {
+            return scheduleChangeChannels(loggedInUser, sid, baseChannelLabel, childLabels, earliestOccurrence);
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
+        }
+    }
+
+    /**
+     * Schedule an action to change the channels of a list of clients with an action description.
+     *
+     * @param loggedInUser The current user
+     * @param sids list of IDs of the servers
+     * @param baseChannelLabel The label of the base channel to subscribe to
+     * @param childLabels The list of child channel labels to subscribe to
+     * @param earliestOccurrence Earliest occurrence of the channel change
+     * @param actionDescription Comment / action description
+     * @return list of action ids
+     *
+     * @apidoc.doc Schedule an action to change the channels of the given systems with an action description.
+     * Works for both traditional and Salt systems.
+     * This method accepts labels for the base and child channels.
+     * If the user provides an empty string for the baseChannelLabel and an empty list for the childLabels,
+     * the current base channel and all child channels will be removed from the system.
+     * If the user provides only a different baseChannelLabel and an empty list for childLabels,
+     * the new base channel is assigned to the system and we search for compatible child channels for the assigned one.
+     * If the base channel stay empty, all the child channels from the list should be compatible with the currently
+     * assigned base channel. The currently assigned child channels are exchanged with the channels provided in
+     * the childLabels list.
+     * When both baseChannelLabel and childLabels are provided, the compatibility is checked, and the system
+     * gets these new set of channels assigned.
+     *
+     * @apidoc.param #session_key()
+     * @apidoc.param #array_single("int", "sids")
+     * @apidoc.param #param("string", "baseChannelLabel")
+     * @apidoc.param #array_single("string", "childLabels")
+     * @apidoc.param  #param_desc($date, "earliestOccurrence", "the time/date to schedule the action")
+     * @apidoc.param #param_desc("string", "actionDescription", "Comment / action description")
+     * @apidoc.returntype #array_single("long", "actionIds")
+     */
+    public List<Long> scheduleChangeChannels(User loggedInUser, List<Integer> sids, String baseChannelLabel,
+                                             List<String> childLabels, Date earliestOccurrence,
+                                             String actionDescription) {
+        Context.getCurrentContext().setActionDescription(actionDescription);
+        try {
+            return scheduleChangeChannels(loggedInUser, sids, baseChannelLabel, childLabels, earliestOccurrence);
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
+        }
+    }
+
+    /**
      * Gets a list of base channels subscribable by the logged in user for the server with
      * the given id.
      * @param loggedInUser The current user
@@ -938,7 +1027,7 @@ public class SystemHandler extends BaseHandler {
                 SystemManager.subscribableChannels(server.getId(),
                 loggedInUser.getId(), baseChannel.getId());
 
-        //TODO: This should go away once we teach marquee how to deal with nulls in a list.
+        //OLDTODO: This should go away once we teach marquee how to deal with nulls in a list.
         //      Luckily, this list shouldn't be too long.
         for (Map<String, Object> row : dr) {
             Map<String, Object> channel = new HashMap<>();
@@ -2422,7 +2511,7 @@ public class SystemHandler extends BaseHandler {
         // Get the logged in user and server
         Server server = lookupServer(loggedInUser, sid);
 
-        List<ServerAction> sActions = ActionFactory.listServerActionsForServer(server, actionType, earliestDate);
+        List<ServerAction> sActions = ServerActionFactory.listServerActionsForServer(server, actionType, earliestDate);
 
         // In order to support bug 501224, this method is being updated to populate
         // the result vs having the serializer do so.  The reason is that in order to
@@ -3611,7 +3700,7 @@ public class SystemHandler extends BaseHandler {
         if (eventDetail.getHistoryType() != null) {
             // This is an action related entry this we can extract additional information
             final Action action = ActionManager.lookupAction(loggedInUser, eventDetail.getId());
-            final ServerAction serverAction = ActionFactory.getServerActionForServerAndAction(server, action);
+            final ServerAction serverAction = ServerActionFactory.getServerActionForServerAndAction(server, action);
 
             eventDetail.setEarliestAction(action.getEarliestAction());
             eventDetail.setResultMsg(serverAction.getResultMsg());
@@ -4022,8 +4111,67 @@ public class SystemHandler extends BaseHandler {
                                          Date earliestOccurrence, Boolean allowModules, Boolean onlyRelevant) {
         return scheduleApplyErrata(loggedInUser, sid, errataIds, earliestOccurrence, allowModules,
                 onlyRelevant, false);
+    }
 
-}
+    /**
+     * Schedules an action to apply errata updates to multiple systems at a specified time with an action description.
+     *
+     * @param loggedInUser The current user
+     * @param sids List of server IDs to apply the errata to (as Integers)
+     * @param errataIds List of errata IDs to apply (as Integers)
+     * @param earliestOccurrence Earliest occurrence of the errata update
+     * @param actionDescription Comment / action description
+     * @return list of action ids
+     *
+     * @apidoc.doc Schedules an action to apply errata updates to multiple systems at a
+     * given date/time with an action description.
+     * @apidoc.param #session_key()
+     * @apidoc.param #array_single("int", "sids")
+     * @apidoc.param #array_single("int", "errataIds")
+     * @apidoc.param #param("$date", "earliestOccurrence")
+     * @apidoc.param #param_desc("string", "actionDescription", "Comment / action description")
+     * @apidoc.returntype #array_single("int", "actionId")
+     */
+    public List<Long> scheduleApplyErrata(User loggedInUser, List<Integer> sids,
+            List<Integer> errataIds, Date earliestOccurrence, String actionDescription) {
+        Context.getCurrentContext().setActionDescription(actionDescription);
+        try {
+            return scheduleApplyErrata(loggedInUser, sids, errataIds, earliestOccurrence);
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
+        }
+    }
+
+    /**
+     * Schedules an action to apply errata updates to a system at a specified time with an action description.
+     *
+     * @param loggedInUser The current user
+     * @param sid ID of the server
+     * @param errataIds List of errata IDs to apply (as Integers)
+     * @param earliestOccurrence Earliest occurrence of the errata update
+     * @param actionDescription Comment / action description
+     * @return list of action ids
+     *
+     * @apidoc.doc Schedules an action to apply errata updates to a system at a
+     * given date/time with an action description.
+     * @apidoc.param #session_key()
+     * @apidoc.param #param("int", "sid")
+     * @apidoc.param #array_single("int", "errataIds")
+     * @apidoc.param #param("$date", "earliestOccurrence")
+     * @apidoc.param #param_desc("string", "actionDescription", "Comment / action description")
+     * @apidoc.returntype #array_single("int", "actionId")
+     */
+    public List<Long> scheduleApplyErrata(User loggedInUser, Integer sid,
+            List<Integer> errataIds, Date earliestOccurrence, String actionDescription) {
+        Context.getCurrentContext().setActionDescription(actionDescription);
+        try {
+            return scheduleApplyErrata(loggedInUser, sid, errataIds, earliestOccurrence);
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
+        }
+    }
     /**
      * Compares the packages installed on two systems.
      *
@@ -4177,7 +4325,8 @@ public class SystemHandler extends BaseHandler {
      * @return package action id
      */
     private Long[] schedulePackagesAction(User loggedInUser, List<Integer> sids,
-            List<Map<String, Long>> packageMaps, Date earliestOccurrence, ActionType acT, Boolean allowModules) {
+            List<Map<String, Long>> packageMaps, Date earliestOccurrence, ActionTypeEnum actionTypeEnum,
+                                          Boolean allowModules) {
 
         List<Long> actionIds = new ArrayList<>();
 
@@ -4206,7 +4355,7 @@ public class SystemHandler extends BaseHandler {
             return PackageFactory.lookupByNevraIds(org, nameId, evrId, archId).stream();
         }).toList();
 
-        if (ActionFactory.TYPE_PACKAGES_UPDATE.equals(acT)) {
+        if (ActionTypeEnum.TYPE_PACKAGES_UPDATE == actionTypeEnum) {
             List<Tuple2<Long, Long>> pidsidpairs = ErrataFactory.retractedPackages(
                     packages.stream().map(Package::getId).collect(toList()),
                     sids.stream().map(Integer::longValue).collect(toList())
@@ -4223,7 +4372,7 @@ public class SystemHandler extends BaseHandler {
         }
 
         // PTF master packages cannot be removed
-        if (ActionFactory.TYPE_PACKAGES_REMOVE.equals(acT)) {
+        if (ActionTypeEnum.TYPE_PACKAGES_REMOVE == actionTypeEnum) {
             List<Long> ptfMasterPackages = packages.stream()
                                                    .filter(Package::isMasterPtfPackage)
                                                    .map(Package::getId)
@@ -4250,7 +4399,7 @@ public class SystemHandler extends BaseHandler {
             Action action = null;
             try {
 
-                action = ActionManager.schedulePackageAction(loggedInUser, packageMaps, acT,
+                action = ActionManager.schedulePackageAction(loggedInUser, packageMaps, actionTypeEnum,
                         earliestOccurrence, server);
             }
             catch (MissingEntitlementException e) {
@@ -4274,8 +4423,7 @@ public class SystemHandler extends BaseHandler {
      * @param earliestOccurrence Earliest occurrence of the package install
      * @return package action id
      */
-    private Long schedulePackagesUpdateAction(User loggedInUser, List<Integer> sids,
-            Date earliestOccurrence, ActionType acT) {
+    private Long schedulePackagesUpdateAction(User loggedInUser, List<Integer> sids, Date earliestOccurrence) {
         HashSet<Long> lsids = new HashSet<>();
         for (Integer sid : sids) {
             Server server;
@@ -4296,7 +4444,7 @@ public class SystemHandler extends BaseHandler {
         }
 
         try {
-            return ActionManager.schedulePackageAction(loggedInUser, null, acT,
+            return ActionManager.schedulePackageAction(loggedInUser, null, ActionTypeEnum.TYPE_PACKAGES_UPDATE,
                     earliestOccurrence, lsids).getId();
         }
         catch (MissingEntitlementException e) {
@@ -4456,7 +4604,7 @@ public class SystemHandler extends BaseHandler {
         if (retracted.isEmpty()) {
             return schedulePackagesAction(loggedInUser, sids,
                     packageIdsToMaps(loggedInUser, packageIds), earliestOccurrence,
-                    ActionFactory.TYPE_PACKAGES_UPDATE, allowModules);
+                    ActionTypeEnum.TYPE_PACKAGES_UPDATE, allowModules);
         }
         else {
             throw new RetractedPackageFault(retractedPids);
@@ -4481,9 +4629,7 @@ public class SystemHandler extends BaseHandler {
     public Long schedulePackageUpdate(User loggedInUser, List<Integer> sids,
                                         Date earliestOccurrence) {
 
-        return schedulePackagesUpdateAction(loggedInUser, sids,
-                earliestOccurrence,
-                ActionFactory.TYPE_PACKAGES_UPDATE);
+        return schedulePackagesUpdateAction(loggedInUser, sids, earliestOccurrence);
     }
 
     /**
@@ -4533,6 +4679,91 @@ public class SystemHandler extends BaseHandler {
                                        List<Integer> packageIds, Date earliestOccurrence, Boolean allowModules) {
         return schedulePackageInstall(loggedInUser, Collections.singletonList(sid),
                 packageIds, earliestOccurrence, allowModules)[0];
+    }
+
+    /**
+     * Schedule package installation for several systems with an action description.
+     *
+     * @param loggedInUser The current user
+     * @param sids IDs of the servers
+     * @param packageIds List of package IDs to install (as Integers)
+     * @param earliestOccurrence Earliest occurrence of the package install
+     * @param actionDescription Comment / action description
+     * @return package action id
+     *
+     * @apidoc.doc Schedule package installation for several systems with an action description.
+     * @apidoc.param #session_key()
+     * @apidoc.param #array_single("int", "sids")
+     * @apidoc.param #array_single("int", "packageIds")
+     * @apidoc.param #param("$date", "earliestOccurrence")
+     * @apidoc.param #param_desc("string", "actionDescription", "Comment / action description")
+     * @apidoc.returntype #array_single("int", "actionId")
+     */
+    public Long[] schedulePackageInstall(User loggedInUser, List<Integer> sids,
+            List<Integer> packageIds, Date earliestOccurrence, String actionDescription) {
+        Context.getCurrentContext().setActionDescription(actionDescription);
+        try {
+            return schedulePackageInstall(loggedInUser, sids, packageIds, earliestOccurrence);
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
+        }
+    }
+
+    /**
+     * Schedule package installation for a system with an action description.
+     *
+     * @param loggedInUser The current user
+     * @param sid ID of the server
+     * @param packageIds List of package IDs to install (as Integers)
+     * @param earliestOccurrence Earliest occurrence of the package install
+     * @param actionDescription Comment / action description
+     * @return package action id
+     *
+     * @apidoc.doc Schedule package installation for a system with an action description.
+     * @apidoc.param #session_key()
+     * @apidoc.param #param("int", "sid")
+     * @apidoc.param #array_single("int", "packageIds")
+     * @apidoc.param #param("$date", "earliestOccurrence")
+     * @apidoc.param #param_desc("string", "actionDescription", "Comment / action description")
+     * @apidoc.returntype #param_desc("int", "actionId", "The action id of the scheduled action")
+     */
+    public Long schedulePackageInstall(User loggedInUser, final Integer sid,
+            List<Integer> packageIds, Date earliestOccurrence, String actionDescription) {
+        Context.getCurrentContext().setActionDescription(actionDescription);
+        try {
+            return schedulePackageInstall(loggedInUser, sid, packageIds, earliestOccurrence);
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
+        }
+    }
+
+    /**
+     * Schedule full package update for several systems with an action description.
+     *
+     * @param loggedInUser The current user
+     * @param sids IDs of the servers
+     * @param earliestOccurrence Earliest occurrence of the package install
+     * @param actionDescription Comment / action description
+     * @return package action id
+     *
+     * @apidoc.doc Schedule full package update for several systems with an action description.
+     * @apidoc.param #session_key()
+     * @apidoc.param #array_single("int", "sids")
+     * @apidoc.param #param("$date", "earliestOccurrence")
+     * @apidoc.param #param_desc("string", "actionDescription", "Comment / action description")
+     * @apidoc.returntype #param("int", "actionId")
+     */
+    public Long schedulePackageUpdate(User loggedInUser, List<Integer> sids,
+                                        Date earliestOccurrence, String actionDescription) {
+        Context.getCurrentContext().setActionDescription(actionDescription);
+        try {
+            return schedulePackageUpdate(loggedInUser, sids, earliestOccurrence);
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
+        }
     }
 
     /**
@@ -4601,7 +4832,7 @@ public class SystemHandler extends BaseHandler {
 
         return schedulePackagesAction(loggedInUser, sids,
                 packageNevrasToMaps(loggedInUser, packageNevraList, false), earliestOccurrence,
-                ActionFactory.TYPE_PACKAGES_UPDATE, allowModules);
+                ActionTypeEnum.TYPE_PACKAGES_UPDATE, allowModules);
     }
 
     /**
@@ -4693,7 +4924,7 @@ public class SystemHandler extends BaseHandler {
 
         return schedulePackagesAction(loggedInUser, sids,
                 packageIdsToMaps(loggedInUser, packageIds), earliestOccurrence,
-                ActionFactory.TYPE_PACKAGES_REMOVE, false);
+                ActionTypeEnum.TYPE_PACKAGES_REMOVE, false);
     }
 
     /**
@@ -4721,7 +4952,7 @@ public class SystemHandler extends BaseHandler {
 
         return schedulePackagesAction(loggedInUser, sids,
                 packageIdsToMaps(loggedInUser, packageIds), earliestOccurrence,
-                ActionFactory.TYPE_PACKAGES_REMOVE, allowModules);
+                ActionTypeEnum.TYPE_PACKAGES_REMOVE, allowModules);
     }
 
     /**
@@ -4748,7 +4979,7 @@ public class SystemHandler extends BaseHandler {
 
         return schedulePackagesAction(loggedInUser, sids,
                 packageIdsToMaps(loggedInUser, packageIds), earliestOccurrence,
-                ActionFactory.TYPE_PACKAGES_REMOVE, false)[0].intValue();
+                ActionTypeEnum.TYPE_PACKAGES_REMOVE, false)[0].intValue();
     }
 
     /**
@@ -4779,7 +5010,65 @@ public class SystemHandler extends BaseHandler {
 
         return schedulePackagesAction(loggedInUser, sids,
                 packageIdsToMaps(loggedInUser, packageIds), earliestOccurrence,
-                ActionFactory.TYPE_PACKAGES_REMOVE, allowModules)[0].intValue();
+                ActionTypeEnum.TYPE_PACKAGES_REMOVE, allowModules)[0].intValue();
+    }
+
+    /**
+     * Schedule package removal for several systems with an action description.
+     *
+     * @param loggedInUser The current user
+     * @param sids IDs of the servers
+     * @param packageIds List of package IDs to remove (as Integers)
+     * @param earliestOccurrence Earliest occurrence of the package removal
+     * @param actionDescription Comment / action description
+     * @return package action id
+     *
+     * @apidoc.doc Schedule package removal for several systems with an action description.
+     * @apidoc.param #session_key()
+     * @apidoc.param #array_single("int", "sids")
+     * @apidoc.param #array_single("int", "packageIds")
+     * @apidoc.param #param("$date", "earliestOccurrence")
+     * @apidoc.param #param_desc("string", "actionDescription", "Comment / action description")
+     * @apidoc.returntype #array_single("int", "actionId")
+     */
+    public Long[] schedulePackageRemove(User loggedInUser, List<Integer> sids,
+            List<Integer> packageIds, Date earliestOccurrence, String actionDescription) {
+        Context.getCurrentContext().setActionDescription(actionDescription);
+        try {
+            return schedulePackageRemove(loggedInUser, sids, packageIds, earliestOccurrence);
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
+        }
+    }
+
+    /**
+     * Schedule package removal for a system with an action description.
+     *
+     * @param loggedInUser The current user
+     * @param sid ID of the server
+     * @param packageIds List of package IDs to remove (as Integers)
+     * @param earliestOccurrence Earliest occurrence of the package removal
+     * @param actionDescription Comment / action description
+     * @return 1 if successful, exception thrown otherwise
+     *
+     * @apidoc.doc Schedule package removal for a system with an action description.
+     * @apidoc.param #session_key()
+     * @apidoc.param #param("int", "sid")
+     * @apidoc.param #array_single("int", "packageIds")
+     * @apidoc.param #param("$date", "earliestOccurrence")
+     * @apidoc.param #param_desc("string", "actionDescription", "Comment / action description")
+     * @apidoc.returntype #param_desc("int", "actionId", "The action id of the scheduled action")
+     */
+    public int schedulePackageRemove(User loggedInUser, Integer sid,
+            List<Integer> packageIds, Date earliestOccurrence, String actionDescription) {
+        Context.getCurrentContext().setActionDescription(actionDescription);
+        try {
+            return schedulePackageRemove(loggedInUser, sid, packageIds, earliestOccurrence);
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
+        }
     }
 
     /**
@@ -4812,7 +5101,7 @@ public class SystemHandler extends BaseHandler {
 
         return schedulePackagesAction(loggedInUser, sids,
                 packageNevrasToMaps(loggedInUser, packageNevraList, true), earliestOccurrence,
-                ActionFactory.TYPE_PACKAGES_REMOVE, false);
+                ActionTypeEnum.TYPE_PACKAGES_REMOVE, false);
     }
 
     /**
@@ -4849,7 +5138,7 @@ public class SystemHandler extends BaseHandler {
 
         return schedulePackagesAction(loggedInUser, sids,
                 packageNevrasToMaps(loggedInUser, packageNevraList, true), earliestOccurrence,
-                ActionFactory.TYPE_PACKAGES_REMOVE, allowModules);
+                ActionTypeEnum.TYPE_PACKAGES_REMOVE, allowModules);
     }
 
     /**
@@ -4885,7 +5174,7 @@ public class SystemHandler extends BaseHandler {
 
         return schedulePackagesAction(loggedInUser, sids,
                 packageNevrasToMaps(loggedInUser, packageNevraList, true), earliestOccurrence,
-                ActionFactory.TYPE_PACKAGES_REMOVE, false)[0].intValue();
+                ActionTypeEnum.TYPE_PACKAGES_REMOVE, false)[0].intValue();
     }
 
     /**
@@ -4925,7 +5214,7 @@ public class SystemHandler extends BaseHandler {
 
         return schedulePackagesAction(loggedInUser, sids,
                 packageNevrasToMaps(loggedInUser, packageNevraList, true), earliestOccurrence,
-                ActionFactory.TYPE_PACKAGES_REMOVE, allowModules)[0].intValue();
+                ActionTypeEnum.TYPE_PACKAGES_REMOVE, allowModules)[0].intValue();
     }
 
     /**
@@ -5139,6 +5428,61 @@ public class SystemHandler extends BaseHandler {
     }
 
     /**
+     * Schedule a hardware refresh for a system with an action description.
+     *
+     * @param loggedInUser The current user
+     * @param sid ID of the server
+     * @param earliestOccurrence Earliest occurrence of the hardware refresh
+     * @param actionDescription Comment / action description
+     * @return action id
+     *
+     * @apidoc.doc Schedule a hardware refresh for a system with an action description.
+     * @apidoc.param #session_key()
+     * @apidoc.param #param("int", "sid")
+     * @apidoc.param #param("$date",  "earliestOccurrence")
+     * @apidoc.param #param_desc("string", "actionDescription", "Comment / action description")
+     * @apidoc.returntype #param_desc("int", "actionId", "The action id of the scheduled action")
+     */
+    public Long scheduleHardwareRefresh(User loggedInUser, Integer sid,
+            Date earliestOccurrence, String actionDescription) {
+        Context.getCurrentContext().setActionDescription(actionDescription);
+        try {
+            return scheduleHardwareRefresh(loggedInUser, sid, earliestOccurrence);
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
+        }
+    }
+
+    /**
+     * Schedule a package list refresh for a system with an action description.
+     *
+     * @param loggedInUser The current user
+     * @param sid ID of the server
+     * @param earliestOccurrence Earliest occurrence of the refresh
+     * @param actionDescription Comment / action description
+     * @return action id
+     *
+     * @apidoc.doc Schedule a package list refresh for a system with an action description.
+     * @apidoc.param #session_key()
+     * @apidoc.param #param("int", "sid")
+     * @apidoc.param #param("$date",  "earliestOccurrence")
+     * @apidoc.param #param_desc("string", "actionDescription", "Comment / action description")
+     * @apidoc.returntype #param_desc("int", "id", "ID of the action scheduled, otherwise exception thrown
+     * on error")
+     */
+    public int schedulePackageRefresh(User loggedInUser, Integer sid,
+            Date earliestOccurrence, String actionDescription) {
+        Context.getCurrentContext().setActionDescription(actionDescription);
+        try {
+            return schedulePackageRefresh(loggedInUser, sid, earliestOccurrence);
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
+        }
+    }
+
+    /**
      * Schedule a script to run.
      *
      * @param loggedInUser           The current user
@@ -5168,13 +5512,54 @@ public class SystemHandler extends BaseHandler {
     public Integer scheduleScriptRun(User loggedInUser, String label, List<Integer>
             sids, String username, String groupname, Integer timeout, String script,
                                      Date earliestOccurrence) {
+        return scheduleScriptRunInternal(loggedInUser, label, sids, username, groupname, timeout, script,
+                earliestOccurrence, false);
+    }
+
+    /**
+     * Schedule a script to run.
+     *
+     * @param loggedInUser           The current user
+     * @param label                  Text description
+     * @param sids                   IDs of the servers to run the script on.
+     * @param username               User to run script as.
+     * @param groupname              Group to run script as.
+     * @param timeout                Seconds to allow the script to run before timing out.
+     * @param script                 Contents of the script to run.
+     * @param earliestOccurrence     Earliest the script can run.
+     * @return ID of the new script action.
+     * @apidoc.doc Schedule a script to run using transactional-update on transactional systems.
+     * @apidoc.param #session_key()
+     * @apidoc.param #param("string", "label")
+     * @apidoc.param #array_single_desc("int", "sids", "System IDs of the servers to run the script on.")
+     * @apidoc.param #param_desc("string", "username", "User to run script as.")
+     * @apidoc.param #param_desc("string", "groupname", "Group to run script as.")
+     * @apidoc.param #param_desc("int", "timeout", "Seconds to allow the script to run
+     *before timing out.")
+     * @apidoc.param #param_desc("string", "script", "Contents of the script to run.
+     * Must start with a shebang (e.g. #!/bin/bash)")
+     * @apidoc.param #param_desc("$date", "earliestOccurrence",
+     * "Earliest the script can run.")
+     * @apidoc.returntype #param_desc("int", "id", "ID of the script run action created. Can be used to fetch
+     * results with system.getScriptResults")
+     */
+    public Integer scheduleScriptRunWithTransactionalUpdate(User loggedInUser, String label, List<Integer>
+            sids, String username, String groupname, Integer timeout, String script,
+                                     Date earliestOccurrence) {
+        return scheduleScriptRunInternal(loggedInUser, label, sids, username, groupname, timeout, script,
+                earliestOccurrence, true);
+    }
+
+    private Integer scheduleScriptRunInternal(User loggedInUser, String label, List<Integer>
+            sids, String username, String groupname, Integer timeout, String script,
+                                     Date earliestOccurrence, boolean useTransactionalUpdate) {
 
         if (Config.get().getBoolean(ConfigDefaults.WEB_DISABLE_REMOTE_COMMANDS_FROM_UI)) {
             throw new PermissionCheckFailureException("Running remote scripts has been disabled");
         }
 
         ScriptActionDetails scriptDetails = ActionFactory.createScriptActionDetails(username, groupname,
-                timeout.longValue(), script);
+                timeout.longValue(), script, useTransactionalUpdate);
         ScriptAction action = null;
 
         List<Long> servers = new ArrayList<>();
@@ -5206,6 +5591,49 @@ public class SystemHandler extends BaseHandler {
         }
 
         return action.getId().intValue();
+    }
+
+    /**
+     * Schedule a script to run on several systems with a comment / action description.
+     *
+     * @param loggedInUser           The current user
+     * @param label                  The label
+     * @param sids                   IDs of the servers to run the script on.
+     * @param username               User to run script as.
+     * @param groupname              Group to run script as.
+     * @param timeout                Seconds to allow the script to run before timing out.
+     * @param script                 Contents of the script to run.
+     * @param earliestOccurrence     Earliest the script can run.
+     * @param actionDescription      Comment / action description.
+     * @return ID of the new script action.
+     *
+     * @apidoc.doc Schedule a script to run on several systems with a comment / action description.
+     * @apidoc.param #session_key()
+     * @apidoc.param #param("string", "label")
+     * @apidoc.param #array_single_desc("int", "sids", "System IDs of the servers to run the script on.")
+     * @apidoc.param #param_desc("string", "username", "User to run script as.")
+     * @apidoc.param #param_desc("string", "groupname", "Group to run script as.")
+     * @apidoc.param #param_desc("int", "timeout", "Seconds to allow the script to run
+     *before timing out.")
+     * @apidoc.param #param_desc("string", "script", "Contents of the script to run.
+     * Must start with a shebang (e.g. #!/bin/bash)")
+     * @apidoc.param #param_desc("$date", "earliestOccurrence",
+     * "Earliest the script can run.")
+     * @apidoc.param #param_desc("string", "actionDescription", "Comment / action description")
+     * @apidoc.returntype #param_desc("int", "id", "ID of the script run action created. Can be used to fetch
+     * results with system.getScriptResults")
+     */
+    public Integer scheduleScriptRun(User loggedInUser, String label, List<Integer>
+            sids, String username, String groupname, Integer timeout, String script,
+                                     Date earliestOccurrence, String actionDescription) {
+        Context.getCurrentContext().setActionDescription(actionDescription);
+        try {
+            return scheduleScriptRun(loggedInUser, label, sids, username, groupname,
+                    timeout, script, earliestOccurrence);
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
+        }
     }
 
     /**
@@ -5359,6 +5787,36 @@ public class SystemHandler extends BaseHandler {
     }
 
     /**
+     * Schedule Confidential Compute Attestation Action with an action description.
+     *
+     * @param loggedInUser the current user
+     * @param sid ID of the server
+     * @param earliestOccurrence Earliest the script can run
+     * @param actionDescription Comment / action description
+     * @return ID of the action
+     *
+     * @apidoc.doc Schedule Confidential Compute Attestation Action with an action description.
+     * @apidoc.param #session_key()
+     * @apidoc.param #param_desc("int", "sid",
+     * "ID of the server to run the script on.")
+     * @apidoc.param #param_desc("$date", "earliestOccurrence",
+     * "Earliest the script can run.")
+     * @apidoc.param #param_desc("string", "actionDescription", "Comment / action description")
+     * @apidoc.returntype #param_desc("int", "id", "ID of the script run action created. Can be used to fetch
+     * results with system.getScriptResults")
+     */
+    public Integer scheduleCoCoAttestation(User loggedInUser, Integer sid, Date earliestOccurrence,
+                                           String actionDescription) {
+        Context.getCurrentContext().setActionDescription(actionDescription);
+        try {
+            return scheduleCoCoAttestation(loggedInUser, sid, earliestOccurrence);
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
+        }
+    }
+
+    /**
      * Return the Confidential Compute Attestation configuration for the given system id
      * @param loggedInUser the user
      * @param sid the system id
@@ -5402,12 +5860,53 @@ public class SystemHandler extends BaseHandler {
      *     #item("KVM_AMD_EPYC_BERGAMO")
      *     #item("KVM_AMD_EPYC_SIENA")
      *     #item("KVM_AMD_EPYC_TURIN")
+     *     #item("KVM_IBM_Z16")
+     *     #item("KVM_IBM_Z17")
      *   #options_end()
      * @apidoc.param #param_desc("boolean", "attestOnBoot", "set if the attestation should be performed on system boot")
      * @apidoc.returntype #return_int_success()
      */
     public Integer setCoCoAttestationConfig(User loggedInUser, Integer sid, Boolean enabled, String environmentType,
                                             Boolean attestOnBoot) {
+        return setCoCoAttestationConfig(loggedInUser, sid, enabled, environmentType, null, attestOnBoot);
+    }
+
+    /**
+     * Configure Confidential Compute Attestation for the given system
+     * @param loggedInUser the user
+     * @param sid the ID of the system
+     * @param enabled set the enabled state for Confidential Compute Attestation
+     * @param environmentType set the environment type of the system
+     * @param inputData the optional input data for the attestation
+     * @param attestOnBoot set if the attestation should be performed on system boot
+     * @return Returns 1 if successful, exception otherwise.
+     *
+     * @apidoc.doc Configure Confidential Compute Attestation for the given system
+     * @apidoc.param #session_key()
+     * @apidoc.param #param_desc("int", "sid", "ID of the server to get the config for.")
+     * @apidoc.param #param_desc("boolean", "enabled", "set the enabled state for Confidential Compute Attestation")
+     * @apidoc.param #param_desc("string", "environmentType", "set the environment type of the system:")
+     *   #options()
+     *     #item("KVM_AMD_EPYC_MILAN")
+     *     #item("KVM_AMD_EPYC_GENOA")
+     *     #item("KVM_AMD_EPYC_BERGAMO")
+     *     #item("KVM_AMD_EPYC_SIENA")
+     *     #item("KVM_AMD_EPYC_TURIN")
+     *     #item("KVM_IBM_Z16")
+     *     #item("KVM_IBM_Z17")
+     *   #options_end()
+     * @apidoc.param
+     *   #struct_begin("inputData")
+     *     #prop_desc("string", "secure_execution_header", "The Secure Execution Header file, encoded with Base64 (for
+     *          IBM_Z attestation only)")
+     *     #prop_desc("string", "host_key_document", "The Host Key Document certificate in PEM format (for IBM_Z
+     *          attestation only)")
+     *   #struct_end()
+     * @apidoc.param #param_desc("boolean", "attestOnBoot", "set if the attestation should be performed on system boot")
+     * @apidoc.returntype #return_int_success()
+     */
+    public Integer setCoCoAttestationConfig(User loggedInUser, Integer sid, Boolean enabled, String environmentType,
+                                            Map<String, Object> inputData, Boolean attestOnBoot) {
         MinionServer minionServer = SystemManager.lookupByIdAndUser(sid.longValue(), loggedInUser).asMinionServer()
                 .orElseThrow(NoSuchSystemException::new);
 
@@ -5415,18 +5914,29 @@ public class SystemHandler extends BaseHandler {
             throw new UnsupportedOperationException("System does not support Confidential Computing attestation");
         }
 
+        CoCoEnvironmentType environment = CoCoEnvironmentType.valueOf(environmentType);
+
+        // Validate the input data, if needed
+        var validator = AttestationInputDataValidatorFactory.forEnvironment(environment);
+        List<String> errors = validator.validate(inputData);
+        if (CollectionUtils.isNotEmpty(errors)) {
+            throw new InvalidParameterException(String.join("\n", errors));
+        }
+
         minionServer.getOptCocoAttestationConfig()
                 .ifPresentOrElse(
                         c -> {
                             c.setEnabled(enabled);
-                            c.setEnvironmentType(CoCoEnvironmentType.valueOf(environmentType));
+                            c.setEnvironmentType(environment);
+                            c.setInData(Objects.requireNonNullElseGet(inputData, HashMap::new));
                             c.setAttestOnBoot(attestOnBoot);
                         },
                         () -> attestationManager.createConfig(
                             loggedInUser,
                             minionServer,
-                            CoCoEnvironmentType.valueOf(environmentType),
+                            environment,
                             enabled,
+                            inputData,
                             attestOnBoot
                         )
                 );
@@ -5551,6 +6061,33 @@ public class SystemHandler extends BaseHandler {
         }
         catch (com.redhat.rhn.taskomatic.TaskomaticApiException e) {
             throw new TaskomaticApiException(e.getMessage());
+        }
+    }
+
+    /**
+     * Schedule a reboot for a system with a comment / action description.
+     *
+     * @param loggedInUser The current user
+     * @param sid ID of the server
+     * @param earliestOccurrence Earliest occurrence of the reboot.
+     * @param actionDescription Comment / action description.
+     * @return action id, exception thrown otherwise
+     *
+     * @apidoc.doc Schedule a reboot for a system with a comment / action description.
+     * @apidoc.param #session_key()
+     * @apidoc.param #param("int", "sid")
+     * @apidoc.param #param("$date", "earliestOccurrence")
+     * @apidoc.param #param_desc("string", "actionDescription", "Comment / action description")
+     * @apidoc.returntype #param_desc("int", "actionId", "The action id of the scheduled action")
+     */
+    public Long scheduleReboot(User loggedInUser, Integer sid,
+            Date earliestOccurrence, String actionDescription) {
+        Context.getCurrentContext().setActionDescription(actionDescription);
+        try {
+            return scheduleReboot(loggedInUser, sid, earliestOccurrence);
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
         }
     }
 
@@ -6514,6 +7051,75 @@ public class SystemHandler extends BaseHandler {
     }
 
     /**
+     * Gets a list of all systems visible to user with a filter applied.
+     * @param loggedInUser The current user
+     * @param filterKey the column to filter on
+     * @param filterValue the filter value
+     * @param page the number of the page to get
+     * @param pageSize the number of items per page
+     * @param sortKey the column to use for sorting, no key set means the data won't be sorted
+     * @param sortDescending indicates the sort order
+     * @return Returns an array of maps representing all systems visible to user
+     *
+     * @throws FaultException A FaultException is thrown if a valid user can not be found
+     * from the passed in session key
+     *
+     * @apidoc.doc Returns a list of all filtered servers visible to the user.
+     * The field value can start with an operator like > < >= <= !=.
+     * The field key can be one of:
+     *      server_name
+     *      creator_name
+     *      outdated_packages
+     *      extra_pkg_count
+     *      config_files_with_differences
+     *      group_count
+     *      requires_reboot
+     *      total_errata_count
+     *      channel_labels
+     *      entitlement_level
+     *      system_kind (one of proxy, mgr_server, virtual_host, virtual_guest, physical)
+     *      created_days
+     *
+     * @apidoc.param #session_key()
+     * @apidoc.param #param_desc("string", "filterKey", "what field to filter on")
+     * @apidoc.param #param_desc("string", "filterValue", "the value to look for")
+     * @apidoc.param #param_desc("int", "page", "the number of the page to return")
+     * @apidoc.param #param_desc("int", "pageSize", "the number of items per page to return")
+     * @apidoc.param #param_desc("string", "sortKey", "the column to use for sorting if not empty")
+     * @apidoc.param #param_desc("boolean", "sortDescending", "indicates the sort order")
+     * @apidoc.returntype
+     *      #struct_begin("system details page")
+     *        #prop_desc("int", "total", "Total count of systems for all pages")
+     *        #prop_array_begin_desc("data", "the requested page of systems")
+     *          $SystemOverviewSerializer
+     *        #prop_array_end()
+     *      #struct_end()
+     */
+    @ReadOnly
+    public Map<String, Object> listSystemsFiltered(
+            User loggedInUser, String filterKey, String filterValue, int page, int pageSize,
+            String sortKey, boolean sortDescending
+    ) throws FaultException {
+        PageControl pc = new PageControl();
+        pc.setPageSize(pageSize);
+        pc.setFilter(true);
+        pc.setStart(page * pageSize + 1);
+        pc.setFilterColumn(filterKey);
+        pc.setFilterData(filterValue);
+        if (sortKey != null && !sortKey.isEmpty()) {
+            pc.setSortColumn(sortKey);
+        }
+        pc.setSortDescending(sortDescending);
+        DataResult<SystemOverview> dr = SystemManager.systemListNew(
+                loggedInUser, SystemsController.getFilterParser(pc), pc);
+        dr.elaborate();
+        Map<String, Object> result = new HashMap<>();
+        result.put("total", dr.getTotalSize());
+        result.put("data", dr.toArray());
+        return result;
+    }
+
+    /**
      * Gets a list of virtual hosts for the current user
      * @param loggedInUser The current user
      * @return list of SystemOverview objects
@@ -6819,7 +7425,7 @@ public class SystemHandler extends BaseHandler {
 
         // Set network device information to the server
         for (Map<String, String> map : netDevices) {
-            // FIXME: why do we need this?
+            // OLDTODO: why do we need this?
             CobblerNetworkInterface device = cmd.new CobblerNetworkInterface();
             device.setName(map.get("name"));
             device.setIpaddr(map.get("ip"));
@@ -7395,6 +8001,33 @@ public class SystemHandler extends BaseHandler {
         }
 
         return action.getId().intValue();
+    }
+
+    /**
+     * Schedule update of client certificate at given date and time with an action description.
+     *
+     * @param loggedInUser The current user
+     * @param sid Server Id
+     * @param earliestOccurrence The date of earliest occurrence
+     * @param actionDescription Comment / action description
+     * @return ID of the action
+     *
+     * @apidoc.doc Schedule update of client certificate at given date and time with an action description.
+     * @apidoc.param #session_key()
+     * @apidoc.param #param("int", "sid")
+     * @apidoc.param #param("$date", "earliestOccurrence")
+     * @apidoc.param #param_desc("string", "actionDescription", "Comment / action description")
+     * @apidoc.returntype #param_desc("int", "actionId", "The action id of the scheduled action")
+     */
+    public int scheduleCertificateUpdate(User loggedInUser, Integer sid, Date earliestOccurrence,
+                                          String actionDescription) {
+        Context.getCurrentContext().setActionDescription(actionDescription);
+        try {
+            return scheduleCertificateUpdate(loggedInUser, sid, earliestOccurrence);
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
+        }
     }
 
     /**
@@ -8150,6 +8783,45 @@ public class SystemHandler extends BaseHandler {
                 "No target found for Product migration");
     }
 
+    /**
+     * Schedule a Product migration for a system with an action description.
+     *
+     * @param loggedInUser the currently logged in user
+     * @param sid ID of the server
+     * @param baseChannelLabel label of the target base channel
+     * @param optionalChildChannels labels of optional child channels to subscribe
+     * @param dryRun set to true to perform a dry run
+     * @param earliestOccurrence earliest occurrence of the migration
+     * @param actionDescription Comment / action description
+     * @return action id
+     *
+     * @apidoc.doc Schedule a Product migration for a system with an action description. This call is the
+     * recommended and supported way of migrating a system to the next Service Pack. It will
+     * automatically find all mandatory product channels below a given target base channel
+     * and subscribe the system accordingly. Any additional optional channels can be
+     * subscribed by providing their labels.
+     * @apidoc.param #session_key()
+     * @apidoc.param #param("int", "sid")
+     * @apidoc.param #param("string", "baseChannelLabel")
+     * @apidoc.param #array_single("string", "optionalChildChannels")
+     * @apidoc.param #param("boolean", "dryRun")
+     * @apidoc.param #param("$date", "earliestOccurrence")
+     * @apidoc.param #param_desc("string", "actionDescription", "Comment / action description")
+     * @apidoc.returntype #param_desc("int", "actionId", "The action id of the scheduled action")
+     */
+    public Long scheduleProductMigration(User loggedInUser, Integer sid, String baseChannelLabel,
+                                         List<String> optionalChildChannels, Boolean dryRun, Date earliestOccurrence,
+                                         String actionDescription) {
+        Context.getCurrentContext().setActionDescription(actionDescription);
+        try {
+            return scheduleProductMigration(loggedInUser, sid, baseChannelLabel, optionalChildChannels, dryRun,
+                    earliestOccurrence);
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
+        }
+    }
+
     private SUSEProductSet getTargetProducts(String targetIdent, List<SUSEProductSet> targets) {
         SUSEProductSet targetProducts = null;
         if (StringUtils.isBlank(targetIdent)) {
@@ -8299,6 +8971,41 @@ public class SystemHandler extends BaseHandler {
         }
         catch (com.redhat.rhn.taskomatic.TaskomaticApiException e) {
             throw new TaskomaticApiException(e.getMessage());
+        }
+    }
+
+    /**
+     * Schedule a dist upgrade for a system with an action description.
+     *
+     * @param loggedInUser The current user
+     * @param sid ID of the server
+     * @param channels Channel labels
+     * @param dryRun Set to true to perform a dry run
+     * @param earliestOccurrence Earliest occurrence of the dist upgrade
+     * @param actionDescription Comment / action description
+     * @return action id
+     *
+     * @apidoc.doc Schedule a dist upgrade for a system with an action description. This call takes a list of channel
+     * labels that the system will be subscribed to before performing the dist upgrade.
+     * Note: You can seriously damage your system with this call, use it only if you really
+     * know what you are doing! Make sure that the list of channel labels is complete and in
+     * any case do a dry run before scheduling an actual dist upgrade.
+     * @apidoc.param #session_key()
+     * @apidoc.param #param("int", "sid")
+     * @apidoc.param #array_single("string", "channels")
+     * @apidoc.param #param("boolean", "dryRun")
+     * @apidoc.param #param("$date",  "earliestOccurrence")
+     * @apidoc.param #param_desc("string", "actionDescription", "Comment / action description")
+     * @apidoc.returntype #param("int", "actionId", "The action id of the scheduled action")
+     */
+    public Long scheduleDistUpgrade(User loggedInUser, Integer sid, List<String> channels,
+                                     boolean dryRun, Date earliestOccurrence, String actionDescription) {
+        Context.getCurrentContext().setActionDescription(actionDescription);
+        try {
+            return scheduleDistUpgrade(loggedInUser, sid, channels, dryRun, earliestOccurrence);
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
         }
     }
     /**
@@ -8790,6 +9497,153 @@ public class SystemHandler extends BaseHandler {
      */
     public Long scheduleApplyStates(User loggedInUser, List<Integer> sids, List<String> stateNames,
             Date earliestOccurrence, Boolean test) {
+        return scheduleApplyStatesInternal(loggedInUser, sids, stateNames, earliestOccurrence, test, false);
+    }
+
+    /**
+     * Schedule highstate application for a given system with an action description.
+     *
+     * @param loggedInUser The current user
+     * @param sid The system id of the target system
+     * @param earliestOccurrence Earliest occurrence
+     * @param test Run states in test-only mode
+     * @param actionDescription Comment / action description
+     * @return action id
+     *
+     * @apidoc.doc Schedule highstate application for a given system with an action description.
+     * @apidoc.param #session_key()
+     * @apidoc.param #param("int", "sid")
+     * @apidoc.param #param("$date", "earliestOccurrence")
+     * @apidoc.param #param_desc("boolean", "test", "Run states in test-only mode")
+     * @apidoc.param #param_desc("string", "actionDescription", "Comment / action description")
+     * @apidoc.returntype #param("int", "actionId", "The action id of the scheduled action")
+     */
+    public Long scheduleApplyHighstate(User loggedInUser, Integer sid, Date earliestOccurrence, Boolean test,
+                                       String actionDescription) {
+        Context.getCurrentContext().setActionDescription(actionDescription);
+        try {
+            return scheduleApplyHighstate(loggedInUser, sid, earliestOccurrence, test);
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
+        }
+    }
+
+    /**
+     * Schedule highstate application for a list of systems with an action description.
+     *
+     * @param loggedInUser The current user
+     * @param sids The list of system id of the target systems
+     * @param earliestOccurrence Earliest occurrence
+     * @param test Run states in test-only mode
+     * @param actionDescription Comment / action description
+     * @return action id
+     *
+     * @apidoc.doc Schedule highstate application for a list of systems with an action description.
+     * @apidoc.param #session_key()
+     * @apidoc.param #array_single("int", "sids")
+     * @apidoc.param #param("$date", "earliestOccurrence")
+     * @apidoc.param #param_desc("boolean", "test", "Run states in test-only mode")
+     * @apidoc.param #param_desc("string", "actionDescription", "Comment / action description")
+     * @apidoc.returntype #param("int", "actionId", "The action id of the scheduled action")
+     */
+    public Long scheduleApplyHighstate(User loggedInUser, List<Integer> sids, Date earliestOccurrence, Boolean test,
+                                       String actionDescription) {
+        Context.getCurrentContext().setActionDescription(actionDescription);
+        try {
+            return scheduleApplyHighstate(loggedInUser, sids, earliestOccurrence, test);
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
+        }
+    }
+
+    /**
+     * Schedule state application for a given system with an action description.
+     *
+     * @param loggedInUser The current user
+     * @param sid The system id of the target system
+     * @param stateNames A list of state names to be applied
+     * @param earliestOccurrence Earliest occurrence
+     * @param test Run states in test-only mode
+     * @param actionDescription Comment / action description
+     * @return action id
+     *
+     * @apidoc.doc Schedule state application for a given system with an action description.
+     * @apidoc.param #session_key()
+     * @apidoc.param #param("int", "sid")
+     * @apidoc.param #array_single("string", "stateNames")
+     * @apidoc.param #param("$date", "earliestOccurrence")
+     * @apidoc.param #param_desc("boolean", "test", "Run states in test-only mode")
+     * @apidoc.param #param_desc("string", "actionDescription", "Comment / action description")
+     * @apidoc.returntype #param("int", "actionId", "The action id of the scheduled action")
+     */
+    public Long scheduleApplyStates(User loggedInUser, Integer sid, List<String> stateNames,
+            Date earliestOccurrence, Boolean test, String actionDescription) {
+        Context.getCurrentContext().setActionDescription(actionDescription);
+        try {
+            return scheduleApplyStates(loggedInUser, sid, stateNames, earliestOccurrence, test);
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
+        }
+    }
+
+    /**
+     * Schedule state application for a list of systems with an action description.
+     *
+     * @param loggedInUser The current user
+     * @param sids The list of system id of the target systems
+     * @param stateNames A list of state names to be applied
+     * @param earliestOccurrence Earliest occurrence
+     * @param test Run states in test-only mode
+     * @param actionDescription Comment / action description
+     * @return action id
+     *
+     * @apidoc.doc Schedule state application for a list of systems with an action description.
+     * @apidoc.param #session_key()
+     * @apidoc.param #array_single("int", "sids")
+     * @apidoc.param #array_single("string", "stateNames")
+     * @apidoc.param #param("$date", "earliestOccurrence")
+     * @apidoc.param #param_desc("boolean", "test", "Run states in test-only mode")
+     * @apidoc.param #param_desc("string", "actionDescription", "Comment / action description")
+     * @apidoc.returntype #param("int", "actionId", "The action id of the scheduled action")
+     */
+    public Long scheduleApplyStates(User loggedInUser, List<Integer> sids, List<String> stateNames,
+            Date earliestOccurrence, Boolean test, String actionDescription) {
+        Context.getCurrentContext().setActionDescription(actionDescription);
+        try {
+            return scheduleApplyStates(loggedInUser, sids, stateNames, earliestOccurrence, test);
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
+        }
+    }
+
+    /**
+     * Schedule state application for a list of systems.
+     *
+     * @param loggedInUser The current user
+     * @param sids The list of system id of the target systems
+     * @param stateNames A list of state names to be applied
+     * @param earliestOccurrence Earliest occurrence
+     * @param test Run states in test-only mode
+     * @return action id or exception thrown otherwise
+     * @apidoc.doc Schedule state application using transactional-update on transactional systems.
+     * @apidoc.param #session_key()
+     * @apidoc.param #array_single("int", "sids")
+     * @apidoc.param #array_single("string", "stateNames")
+     * @apidoc.param #param("$date", "earliestOccurrence")
+     * @apidoc.param #param_desc("boolean", "test", "Run states in test-only mode")
+     * @apidoc.returntype #param("int", "actionId", "The action id of the scheduled action")
+     */
+    public Long scheduleApplyStatesWithTransactionalUpdate(User loggedInUser, List<Integer> sids,
+            List<String> stateNames, Date earliestOccurrence, Boolean test) {
+        return scheduleApplyStatesInternal(loggedInUser, sids, stateNames, earliestOccurrence, test, true);
+    }
+
+    private Long scheduleApplyStatesInternal(User loggedInUser, List<Integer> sids, List<String> stateNames,
+            Date earliestOccurrence, Boolean test, boolean useTransactionalUpdate) {
         List<Long> sysids = sids.stream().map(Integer::longValue).collect(toList());
         try {
             List<Long> visible = MinionServerFactory.lookupVisibleToUser(loggedInUser)
@@ -8798,9 +9652,9 @@ public class SystemHandler extends BaseHandler {
                 sysids.removeAll(visible);
                 throw new UnsupportedOperationException("Some System not managed with Salt: " + sysids);
             }
-
-            Action a = ActionManager.scheduleApplyStates(loggedInUser, sysids, stateNames, earliestOccurrence,
-                    Optional.of(test));
+            Action a = ActionManager.scheduleApplyStates(loggedInUser, sysids, stateNames,
+                    Optional.empty(), earliestOccurrence, Optional.of(test), false, false,
+                    useTransactionalUpdate);
             a = ActionFactory.save(a);
             taskomaticApi.scheduleActionExecution(a);
             return a.getId();
@@ -8934,7 +9788,7 @@ public class SystemHandler extends BaseHandler {
     @ReadOnly
     public Map<String, Object> getPillar(User loggedInUser, Integer systemId, String category) {
         Optional<MinionServer> opt = MinionServerFactory.lookupById(systemId.longValue());
-        if (!opt.isPresent()) {
+        if (!opt.map(s -> SystemManager.isAvailableToUser(loggedInUser, s.getId())).orElse(false)) {
             throw new NoSuchSystemException();
         }
         return opt.get().getPillarByCategory(category)
@@ -8959,7 +9813,7 @@ public class SystemHandler extends BaseHandler {
     @ReadOnly
     public Map<String, Object> getPillar(User loggedInUser, String minionId, String category) {
         Optional<MinionServer> opt = MinionServerFactory.findByMinionId(minionId);
-        if (!opt.isPresent()) {
+        if (!opt.map(s -> SystemManager.isAvailableToUser(loggedInUser, s.getId())).orElse(false)) {
             throw new NoSuchSystemException();
         }
         return opt.get().getPillarByCategory(category)
@@ -8983,6 +9837,9 @@ public class SystemHandler extends BaseHandler {
      * @apidoc.returntype #return_int_success()
      */
     public int setPillar(User loggedInUser, Integer systemId, String category, Map<String, Object> pillarData) {
+        if (!SystemManager.isAvailableToUser(loggedInUser, systemId.longValue())) {
+            throw new NoSuchSystemException();
+        }
         Optional<MinionServer> opt = MinionServerFactory.lookupById(systemId.longValue());
         if (!opt.isPresent()) {
             throw new NoSuchSystemException();
@@ -9015,7 +9872,7 @@ public class SystemHandler extends BaseHandler {
      */
     public int setPillar(User loggedInUser, String minionId, String category, Map<String, Object> pillarData) {
         Optional<MinionServer> opt = MinionServerFactory.findByMinionId(minionId);
-        if (!opt.isPresent()) {
+        if (!opt.map(s -> SystemManager.isAvailableToUser(loggedInUser, s.getId())).orElse(false)) {
             throw new NoSuchSystemException();
         }
         MinionServer minion = opt.get();
@@ -9304,6 +10161,41 @@ public class SystemHandler extends BaseHandler {
     }
 
     /**
+     * Schedule upload of support data for a system with an action description.
+     *
+     * @param loggedInUser The current user
+     * @param sid ID of the server
+     * @param caseNumber The SCC case number
+     * @param parameter Additional parameters
+     * @param uploadGeo The location of upload server
+     * @param earliestOccurrence Earliest occurrence
+     * @param actionDescription Comment / action description
+     * @return ID of the action
+     *
+     * @apidoc.doc Schedule upload of support data for a system with an action description.
+     * @apidoc.param #session_key()
+     * @apidoc.param #param("int", "sid")
+     * @apidoc.param #param_desc("string", "caseNumber", "The SCC case number")
+     * @apidoc.param #param_desc("string", "parameter",
+     * "Additional parameter for the tool which collect the data from the system. Can be empty")
+     * @apidoc.param #param_desc("string", "uploadGeo", "The location of the upload server [EU, US]")
+     * @apidoc.param #param("$date",  "earliestOccurrence")
+     * @apidoc.param #param_desc("string", "actionDescription", "Comment / action description")
+     * @apidoc.returntype #param_desc("int", "id", "ID of the action scheduled, otherwise exception thrown
+     * on error")
+     */
+    public Integer scheduleSupportDataUpload(User loggedInUser, Integer sid, String caseNumber, String parameter,
+                                              String uploadGeo, Date earliestOccurrence, String actionDescription) {
+        Context.getCurrentContext().setActionDescription(actionDescription);
+        try {
+            return scheduleSupportDataUpload(loggedInUser, sid, caseNumber, parameter, uploadGeo, earliestOccurrence);
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
+        }
+    }
+
+    /**
      * Only needed for unit tests.
      * @return the {@link TaskomaticApi} instance used by this class
      * @apidoc.ignore
@@ -9319,6 +10211,91 @@ public class SystemHandler extends BaseHandler {
 
     private static List<String> maybeActivationKeys(String activationKey) {
         return StringUtils.isEmpty(activationKey) ? Collections.emptyList() : List.of(activationKey);
+    }
+
+    /**
+     * Get Btrfs snapshot information for a transactional system.
+     *
+     * @param loggedInUser the authenticated user
+     * @param sid          the system ID
+     * @return map with snapshot information
+     * @throws UnsupportedOperationException if the system is not a Salt minion or not a transactional system
+     *
+     * @apidoc.doc Get Btrfs snapshot information for a transactional system.
+     * @apidoc.param #session_key()
+     * @apidoc.param #param("int", "sid")
+     * @apidoc.returntype
+     *   #struct_begin("snapshot info")
+     *     #prop_desc("int", "activeSnapshot", "Currently active snapshot number")
+     *     #prop_desc("int", "defaultSnapshot", "Default next-boot snapshot number")
+     *     #prop_desc("date", "updated", "When snapshot information was last updated")
+     *     #prop_array_begin_desc("snapshots", "All known snapshots")
+     *       #struct_begin("snapshot")
+     *         #prop_desc("int", "number", "Snapshot number")
+     *         #prop_desc("boolean", "active", "True if this is the currently active snapshot")
+     *         #prop_desc("boolean", "default", "True if this is the default next-boot snapshot")
+     *         #prop_desc("string", "type", "Snapshot type")
+     *         #prop_desc("int", "preNumber", "Pre snapshot number")
+     *         #prop_desc("string", "date", "Creation date")
+     *         #prop_desc("string", "user", "User that created the snapshot")
+     *         #prop_desc("int", "usedSpace", "Used space in bytes")
+     *         #prop_desc("string", "cleanup", "Cleanup algorithm")
+     *         #prop_desc("string", "description", "Snapshot description")
+     *         #prop_desc("string", "userdata", "Snapshot userdata")
+     *       #struct_end()
+     *     #prop_array_end()
+     *   #struct_end()
+     */
+    @ReadOnly
+    public Map<String, Object> getSnapshotInfo(User loggedInUser, Integer sid) {
+        MinionServer minion = SystemManager.lookupByIdAndUser(sid.longValue(), loggedInUser)
+                .asMinionServer()
+                .orElseThrow(() -> new UnsupportedOperationException(
+                        "System " + sid + " is not a Salt minion"));
+        if (!minion.isTransactionalUpdate()) {
+            throw new UnsupportedOperationException(
+                    "System " + sid + " is not a transactional system");
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("activeSnapshot", minion.getActiveSnapshot());
+        result.put("defaultSnapshot", minion.getDefaultSnapshot());
+        result.put("updated", minion.getSnapshotUpdated());
+        result.put("snapshots", minion.getSnapshotDetails() != null ?
+                minion.getSnapshotDetails() : List.of());
+        return result;
+    }
+
+    /**
+     * Schedule a Btrfs snapshot refresh action for a transactional system.
+     *
+     * @param loggedInUser the authenticated user
+     * @param sid          the system ID
+     * @return scheduled action ID
+     * @throws UnsupportedOperationException if the system is not a Salt minion or not a transactional system
+     *
+     * @apidoc.doc Schedule a Btrfs snapshot refresh action for a transactional system.
+     * @apidoc.param #session_key()
+     * @apidoc.param #param("int", "sid")
+     * @apidoc.returntype #param_desc("int", "id", "ID of the action scheduled")
+     */
+    public Integer scheduleSnapshotRefresh(User loggedInUser, Integer sid) {
+        MinionServer minion = SystemManager.lookupByIdAndUser(sid.longValue(), loggedInUser)
+                .asMinionServer()
+                .orElseThrow(() -> new UnsupportedOperationException(
+                        "System " + sid + " is not a Salt minion"));
+        if (!minion.isTransactionalUpdate()) {
+            throw new UnsupportedOperationException(
+                    "System " + sid + " is not a transactional system");
+        }
+
+        try {
+            Action action = ActionManager.scheduleSnapshotRefreshAction(loggedInUser, minion, new Date());
+            return action.getId().intValue();
+        }
+        catch (com.redhat.rhn.taskomatic.TaskomaticApiException e) {
+            throw new TaskomaticApiException(e.getMessage());
+        }
     }
 
 }

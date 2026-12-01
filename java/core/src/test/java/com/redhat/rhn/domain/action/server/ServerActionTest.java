@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -22,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.errata.ActionPackageDetails;
 import com.redhat.rhn.domain.action.errata.ErrataAction;
 import com.redhat.rhn.domain.action.salt.ApplyStatesAction;
@@ -29,10 +32,12 @@ import com.redhat.rhn.domain.server.Server;
 import com.redhat.rhn.domain.server.ServerFactory;
 import com.redhat.rhn.domain.server.ServerFactoryTest;
 import com.redhat.rhn.domain.user.User;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
+import com.redhat.rhn.testing.SaltTestCaseExtension;
 import com.redhat.rhn.testing.UserTestUtils;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.util.Date;
 import java.util.function.Consumer;
@@ -40,7 +45,8 @@ import java.util.function.Consumer;
 /**
  * ServerActionTest
  */
-public class ServerActionTest extends RhnBaseTestCase {
+@ExtendWith(SaltTestCaseExtension.class)
+public class ServerActionTest extends BaseTestCase {
 
     @Test
     public void testFail() {
@@ -91,7 +97,7 @@ public class ServerActionTest extends RhnBaseTestCase {
 
         Action parent = new ApplyStatesAction();
         parent.setId(243L);
-        parent.setActionType(ActionFactory.TYPE_APPLY_STATES);
+        parent.setActionType(ActionFactory.lookupActionTypeByEnum(ActionTypeEnum.TYPE_APPLY_STATES));
         sa.setParentActionWithCheck(parent);
         assertNotEquals(sa, sa2);
 
@@ -102,7 +108,7 @@ public class ServerActionTest extends RhnBaseTestCase {
     @Test
     public void testCreate() throws Exception {
         User user = UserTestUtils.createUser(this);
-        ErrataAction parent = (ErrataAction) ActionFactoryTest.createAction(user, ActionFactory.TYPE_ERRATA);
+        ErrataAction parent = (ErrataAction) ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_ERRATA);
         new ActionPackageDetails();
         ServerAction child = createServerAction(ServerFactoryTest
                 .createTestServer(user), parent);
@@ -123,9 +129,7 @@ public class ServerActionTest extends RhnBaseTestCase {
      */
     @Test
     public void testLookupServerAction() throws Exception {
-        Action newA = ActionFactoryTest.createAction(
-                UserTestUtils.createUser(this),
-                ActionFactory.TYPE_REBOOT);
+        Action newA = ActionFactoryTest.createAction(UserTestUtils.createUser(this), ActionTypeEnum.TYPE_REBOOT);
         Long id = newA.getId();
         Action a = ActionFactory.lookupById(id);
         assertNotNull(a);

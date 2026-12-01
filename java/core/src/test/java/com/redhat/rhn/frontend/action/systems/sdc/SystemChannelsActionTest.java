@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -44,10 +46,8 @@ public class SystemChannelsActionTest extends RhnMockStrutsTestCase {
     /**
      * {@inheritDoc}
      */
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         server = ServerTestUtils.createTestSystem(user);
         // Create some child channels so we can subscribe to them
         Channel child1 = ChannelTestUtils.createChildChannel(user, server.getBaseChannel());
@@ -55,7 +55,7 @@ public class SystemChannelsActionTest extends RhnMockStrutsTestCase {
         Channel child2 = ChannelTestUtils.createChildChannel(user, server.getBaseChannel());
         child2.setOrg(null);
 
-        child1 = TestUtils.saveAndFlush(child1);
+        TestUtils.saveAndFlush(child1); //reassign variable if still needed
         child2 = TestUtils.saveAndFlush(child2);
 
         server.addChannel(child2);
@@ -120,7 +120,7 @@ public class SystemChannelsActionTest extends RhnMockStrutsTestCase {
         actionPerform();
         server = TestUtils.reload(server);
         assertEquals(newBase.getId(), server.getBaseChannel().getId());
-        verifyActionMessages(new String[]{"sdc.channels.edit.base_channel_updated",
+        testActionHasMessages(new String[]{"sdc.channels.edit.base_channel_updated",
                 "sdc.channels.edit.deploy.warning"});
     }
 
@@ -131,7 +131,7 @@ public class SystemChannelsActionTest extends RhnMockStrutsTestCase {
         actionPerform();
         server = TestUtils.reload(server);
         assertNull(server.getBaseChannel());
-        verifyActionMessages(new String[]{"sdc.channels.edit.base_channel_updated",
+        testActionHasMessages(new String[]{"sdc.channels.edit.base_channel_updated",
                 "sdc.channels.edit.deploy.warning"});
     }
 
@@ -155,7 +155,7 @@ public class SystemChannelsActionTest extends RhnMockStrutsTestCase {
                 arraySearch(server.getChannels().toArray(), "getId", child2.getId()));
         assertFalse(TestUtils.
                 arraySearch(server.getChannels().toArray(), "getId", child3.getId()));
-        verifyActionMessages(new String[]{"sdc.channels.edit.child_channels_updated",
+        testActionHasMessages(new String[]{"sdc.channels.edit.child_channels_updated",
                 "sdc.channels.edit.deploy.warning"});
     }
 }

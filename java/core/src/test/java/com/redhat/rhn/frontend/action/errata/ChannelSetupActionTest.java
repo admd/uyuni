@@ -1,4 +1,5 @@
 /*
+ * Copyright (c) 2026 SUSE LLC
  * Copyright (c) 2009--2014 Red Hat, Inc.
  *
  * This software is licensed to you under the GNU General Public License,
@@ -7,6 +8,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
@@ -28,7 +31,7 @@ import com.redhat.rhn.domain.user.User;
 import com.redhat.rhn.frontend.struts.RequestContext;
 import com.redhat.rhn.manager.rhnset.RhnSetDecl;
 import com.redhat.rhn.testing.ActionHelper;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 import com.redhat.rhn.testing.UserTestUtils;
 
 import org.junit.jupiter.api.Test;
@@ -36,7 +39,7 @@ import org.junit.jupiter.api.Test;
 /**
  * ChannelSetupActionTest
  */
-public class ChannelSetupActionTest extends RhnBaseTestCase {
+public class ChannelSetupActionTest extends BaseTestCase {
 
     /**
      * A dummy test until the other two are fixed.
@@ -68,7 +71,7 @@ public class ChannelSetupActionTest extends RhnBaseTestCase {
         Errata e = ErrataFactoryTest.createTestErrata(org.getId());
         //make sure we have a channel for the errata
         Channel c1 = ChannelFactoryTest.createTestChannel(org);
-        e.addChannel(c1);
+        c1.addErrata(e);
         ErrataFactory.save(e);
         //setup the request object
         sah.getRequest().addParameter("eid", e.getId().toString());

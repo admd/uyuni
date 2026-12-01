@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 
 package com.suse.manager.webui.services;
@@ -17,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.redhat.rhn.domain.config.ConfigChannel;
 import com.redhat.rhn.testing.BaseTestCaseWithUser;
+import com.redhat.rhn.testing.TestUtils;
 
 import org.apache.commons.codec.CharEncoding;
 import org.apache.commons.io.FileUtils;
@@ -36,10 +39,8 @@ public class ConfigChannelSaltManagerFileSystemTest extends BaseTestCaseWithUser
     /** the instance used for testing **/
     private ConfigChannelSaltManager manager;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         this.manager = ConfigChannelSaltManager.getInstance();
     }
 
@@ -135,7 +136,7 @@ public class ConfigChannelSaltManagerFileSystemTest extends BaseTestCaseWithUser
         assertTrue(initSlsFile.isFile());
         String initSlsContents = FileUtils.readFileToString(initSlsFile);
         for (String contentChunk : contentChunks) {
-            assertContains(initSlsContents, contentChunk);
+            TestUtils.assertContains(initSlsContents, contentChunk);
         }
     }
 }

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -44,10 +46,8 @@ public class DownloadActionTest extends RhnMockStrutsTestCase {
     private KickstartData ksdata;
     private KickstartableTree tree;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         ksdata = KickstartDataTest.createKickstartWithChannel(user.getOrg());
         tree = ksdata.getTree();
         tree.setBasePath("/tmp");
@@ -85,7 +85,7 @@ public class DownloadActionTest extends RhnMockStrutsTestCase {
         p.setPath("redhat/1/c7d/some-package/2.13.1-6.fc9/" +
                 "x86_64/c7dd5e9b6975bc7f80f2f4657260af53/" +
                 fileName);
-        p = TestUtils.saveAndFlush(p);
+        TestUtils.saveAndFlush(p); //reassign variable if still needed
 
         addRequestParameter("url", "/ks/dist/" + tree.getLabel() + "/Server/" + fileName);
         request.setQueryString("url=/ks/dist/" + tree.getLabel() + "/Server/" + fileName);
@@ -130,7 +130,7 @@ public class DownloadActionTest extends RhnMockStrutsTestCase {
         p.setPath("redhat/1/c7d/some-package/2.13.1-6.fc9/" +
                 "x86_64/c7dd5e9b6975bc7f80f2f4657260af53/" +
                 fileName);
-        p = TestUtils.saveAndFlush(p);
+        TestUtils.saveAndFlush(p); //reassign variable if still needed
 
         FileUtils.touch(new File("/tmp/Server/" + fileName));
 
@@ -161,7 +161,7 @@ public class DownloadActionTest extends RhnMockStrutsTestCase {
         // /ks/dist/f9-x86_64-distro/images/boot.iso
         KickstartSession ksession =
             KickstartSessionTest.createKickstartSession(ksdata, user);
-        ksession = TestUtils.saveAndFlush(ksession);
+        TestUtils.saveAndFlush(ksession); //reassign variable if still needed
         addRequestParameter("url", "/ks/dist/" + tree.getLabel() + "/images/");
         request.setQueryString("url=/ks/dist/" + tree.getLabel() + "/images/");
         actionPerform();

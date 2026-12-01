@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -15,8 +17,8 @@
 package com.redhat.rhn.frontend.action.schedule;
 
 import com.redhat.rhn.domain.action.Action;
-import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.server.ServerActionTest;
 import com.redhat.rhn.domain.role.RoleFactory;
 import com.redhat.rhn.domain.server.Server;
@@ -24,14 +26,17 @@ import com.redhat.rhn.domain.server.ServerFactoryTest;
 import com.redhat.rhn.domain.user.User;
 import com.redhat.rhn.frontend.action.common.RhnSetActionTest;
 import com.redhat.rhn.testing.ActionHelper;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
+import com.redhat.rhn.testing.SaltTestCaseExtension;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 /**
  * InProgressSystemsActionTest
  */
-public class InProgressSystemsActionTest extends RhnBaseTestCase {
+@ExtendWith(SaltTestCaseExtension.class)
+public class InProgressSystemsActionTest extends BaseTestCase {
 
     @Test
     public void testSelectAll() throws Exception {
@@ -43,8 +48,7 @@ public class InProgressSystemsActionTest extends RhnBaseTestCase {
         User user = ah.getUser();
         user.addPermanentRole(RoleFactory.ORG_ADMIN);
 
-        Action a = ActionFactoryTest.createAction(user,
-                ActionFactory.TYPE_HARDWARE_REFRESH_LIST);
+        Action a = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_HARDWARE_REFRESH_LIST);
 
         for (int i = 0; i < 4;  i++) {
             Server server = ServerFactoryTest.createTestServer(user, true);

@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { useState } from "react";
 
 import { Button } from "components/buttons";
@@ -29,7 +35,7 @@ export default function AppStreams({ matcher }) {
   } else if (matcher === "equals") {
     return (
       <>
-        <div className="form-group">
+        <div className="row">
           <div className="col-md-offset-3 offset-md-3 col-md-6">
             <Button
               className="btn-tertiary"

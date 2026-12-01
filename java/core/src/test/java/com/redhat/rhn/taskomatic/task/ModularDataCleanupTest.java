@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -15,12 +17,12 @@
 
 package com.redhat.rhn.taskomatic.task;
 
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 
 import org.junit.jupiter.api.Test;
 import org.quartz.JobExecutionContext;
 
-public class ModularDataCleanupTest extends RhnBaseTestCase {
+public class ModularDataCleanupTest extends BaseTestCase {
 
     @Test
     public void generatedCoverageTestExecute() {

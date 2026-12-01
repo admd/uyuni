@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 
 package com.suse.coco.module;
@@ -18,14 +20,21 @@ import org.apache.ibatis.session.SqlSession;
 /**
  * A worker to process and verify attestation results.
  */
-@FunctionalInterface
 public interface AttestationWorker {
 
     /**
-     * Process the given attestation result.
+     * Process the attestation request of a given attestation result.
      * @param session the active mybatis database session
      * @param attestationResult the attestation result to process.
      * @return <code>true</code> if the processing succeeded, <code>false</code> otherwise.
      */
-    boolean process(SqlSession session, AttestationResult attestationResult);
+    boolean processRequest(SqlSession session, AttestationResult attestationResult);
+
+    /**
+     * Process the attestation verification of a given attestation result.
+     * @param session the active mybatis database session
+     * @param attestationResult the attestation result to process.
+     * @return <code>true</code> if the processing succeeded, <code>false</code> otherwise.
+     */
+    boolean processVerification(SqlSession session, AttestationResult attestationResult);
 }

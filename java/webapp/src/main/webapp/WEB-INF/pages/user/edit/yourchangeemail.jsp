@@ -1,3 +1,10 @@
+<%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
 <%@ taglib uri="http://struts.apache.org/tags-html" prefix="html" %>
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="http://rhn.redhat.com/rhn" prefix="rhn" %>
@@ -19,7 +26,7 @@
                 <html:form action="/account/ChangeEmailSubmit"
                            styleClass="form-horizontal">
                     <rhn:csrf />
-                    <div class="form-group">
+                    <div class="row">
                         <label class="col-sm-3 control-label">
                             <bean:message key="channel.edit.jsp.emailaddress" />:
                         </label>
@@ -29,7 +36,7 @@
                                        maxlength="${emailLength}" />
                         </div>
                     </div>
-                    <div class="form-group">
+                    <div class="row">
                         <div class="col-sm-offset-3 offset-sm-3 col-sm-6">
                             <button type="submit" class="btn btn-primary">
                                 ${button_label}

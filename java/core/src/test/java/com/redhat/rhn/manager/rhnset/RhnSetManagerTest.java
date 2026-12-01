@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -21,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import com.redhat.rhn.domain.rhnset.RhnSet;
 import com.redhat.rhn.domain.rhnset.RhnSetElement;
 import com.redhat.rhn.domain.rhnset.SetCleanup;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 import com.redhat.rhn.testing.UserTestUtils;
 
 import org.junit.jupiter.api.AfterEach;
@@ -31,7 +33,7 @@ import org.junit.jupiter.api.Test;
 /**
  * RhnManagerTest
  */
-public class RhnSetManagerTest extends RhnBaseTestCase {
+public class RhnSetManagerTest extends BaseTestCase {
 
     /** user id to be used when creating RhnSet tests */
     private Long userId = null;
@@ -40,19 +42,16 @@ public class RhnSetManagerTest extends RhnBaseTestCase {
     private static final String TEST_USER_NAME = "automated_test_user_jesusr";
     private static final String TEST_ORG_NAME = "automated_test_org_jesusr";
 
-    @Override
     @BeforeEach
     public void setUp() {
         userId = UserTestUtils.createUser(TEST_USER_NAME, TEST_ORG_NAME).getId();
         cleanup = new TestSetCleanup();
     }
 
-    @Override
     @AfterEach
     public void tearDown() throws Exception {
         userId = null;
         cleanup = null;
-        super.tearDown();
     }
     /**
      * Looks for an RhnSet for a non-existent user.

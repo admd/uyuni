@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -42,6 +44,7 @@ import org.quartz.impl.StdSchedulerFactory;
 import org.quartz.impl.matchers.GroupMatcher;
 import org.quartz.utils.Key;
 
+import java.io.IOException;
 import java.net.UnknownHostException;
 import java.util.Date;
 import java.util.List;
@@ -108,6 +111,10 @@ public class SchedulerKernel {
         catch (SchedulerException e) {
             log.error("Failed to initialize Quartz scheduler", e);
             throw new InstantiationException("this.scheduler failed");
+        }
+        catch (IOException ex) {
+            log.error("Failed to initialize the TaskoXmlRpcServer", ex);
+            throw new IllegalStateException("Failed to initialize the TaskoXmlRpcServer", ex);
         }
     }
 

@@ -8,6 +8,8 @@
 -- along with this software; if not, see
 -- http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 --
+-- SPDX-License-Identifier: GPL-2.0-only
+--
 CREATE TABLE rhnActionInventory
 (
     id                  NUMERIC NOT NULL
@@ -17,7 +19,7 @@ CREATE TABLE rhnActionInventory
                             CONSTRAINT rhn_action_inventory_aid_fk
                                 REFERENCES rhnAction (id)
                                 ON DELETE CASCADE,
-    inventory_path      VARCHAR(1024),
+    inventory_path      VARCHAR(1024) NOT NULL,
     created             TIMESTAMPTZ
                             DEFAULT (current_timestamp) NOT NULL,
     modified            TIMESTAMPTZ

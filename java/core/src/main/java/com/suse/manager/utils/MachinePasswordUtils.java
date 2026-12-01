@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -36,8 +38,8 @@ public class MachinePasswordUtils {
     * @param minionServer minion
     * @return machine password as hash bytes
     */
-   //TODO: move this to a more appropriate place and finalize how the password is generated
-   //TODO: evaluate if plain SHA-256 is appropriate for password hashing
+   //OLDTODO: move this to a more appropriate place and finalize how the password is generated
+   //OLDTODO: evaluate if plain SHA-256 is appropriate for password hashing
    public static byte[] machinePasswordBytes(MinionServer minionServer) {
       try {
          MessageDigest instance = MessageDigest.getInstance("SHA-256");

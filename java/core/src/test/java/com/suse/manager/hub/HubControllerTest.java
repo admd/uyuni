@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 
 package com.suse.manager.hub;
@@ -94,10 +96,8 @@ public class HubControllerTest extends JMockBaseTestCaseWithUser {
 
     private static final String TEST_ERROR_MESSAGE = "test error message";
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
         TaskomaticApi taskomaticMock = mock(TaskomaticApi.class);
         context().checking(new Expectations() {{
@@ -426,7 +426,7 @@ public class HubControllerTest extends JMockBaseTestCaseWithUser {
     public void checkApilistAllPeripheralChannels() throws Exception {
         String apiUnderTest = "/hub/listAllPeripheralChannels";
 
-        user.addToGroup(AccessGroupFactory.CHANNEL_ADMIN);
+        user.addToGroup(AccessGroupFactory.getChannelAdmin());
         Channel testBaseChannel = ChannelTestUtils.createBaseChannel(user);
         Channel testChildChannel = ChannelTestUtils.createChildChannel(user, testBaseChannel);
 

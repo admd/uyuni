@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -31,6 +33,15 @@ public class ClientCertificateDigester {
 
     private static void configureDigester(Digester digester) {
         digester.setValidating(false);
+        try {
+            digester.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            digester.setFeature("http://xml.org/sax/features/external-general-entities", false);
+            digester.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+            digester.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+        }
+        catch (Exception e) {
+            throw new RuntimeException("Failed to secure XML Digester against XXE", e);
+        }
 
         digester.addObjectCreate("params", ClientCertificate.class);
         digester.addObjectCreate("*/param/value/struct/member/", Member.class);

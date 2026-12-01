@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -62,7 +64,7 @@ public class ActivationAction extends RhnAction {
         // from old version of API. Remove them if multiple.
         if (keys.size() > 1) {
             for (ActivationKey key : keys) {
-                ActivationKeyFactory.removeKey(key);
+                ActivationKeyManager.getInstance().remove(key, user);
             }
             keys = new ArrayList<>();
         }
@@ -74,7 +76,7 @@ public class ActivationAction extends RhnAction {
 
         // if reactivation key is already used up, delete it
         if (key != null && key.isDisabled()) {
-            ActivationKeyFactory.removeKey(key);
+            ActivationKeyManager.getInstance().remove(key, user);
             key = null;
         }
 
@@ -88,7 +90,7 @@ public class ActivationAction extends RhnAction {
 
         if (ctx.isSubmitted()) {
             if (key != null) {
-                ActivationKeyFactory.removeKey(key);
+                ActivationKeyManager.getInstance().remove(key, user);
                 key = null;
             }
             if (ctx.hasParam("generate")) {

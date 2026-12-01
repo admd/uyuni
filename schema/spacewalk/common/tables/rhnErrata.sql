@@ -8,6 +8,8 @@
 -- along with this software; if not, see
 -- http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 --
+-- SPDX-License-Identifier: GPL-2.0-only
+--
 -- Red Hat trademarks are not licensed under GPLv2. No permission is
 -- granted to use or replicate Red Hat trademarks that are incorporated
 -- in this software or its documentation.
@@ -19,13 +21,13 @@ CREATE TABLE rhnErrata
     id                NUMERIC NOT NULL
                           CONSTRAINT rhn_errata_id_pk PRIMARY KEY
                           ,
-    advisory          VARCHAR(100) NOT NULL,
+    advisory          VARCHAR(150) NOT NULL,
     advisory_type     VARCHAR(32) NOT NULL
                           CONSTRAINT rhn_errata_adv_type_ck
                               CHECK (advisory_type in ('Bug Fix Advisory',
                                                        'Product Enhancement Advisory',
                                                        'Security Advisory')),
-    advisory_name     VARCHAR(100) NOT NULL,
+    advisory_name     VARCHAR(150) NOT NULL,
     advisory_rel      NUMERIC NOT NULL,
     advisory_status   VARCHAR(32) NOT NULL DEFAULT('final')
                           CONSTRAINT rhn_errata_adv_status_ck

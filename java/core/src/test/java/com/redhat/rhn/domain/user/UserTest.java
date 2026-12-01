@@ -9,6 +9,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -21,12 +23,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.redhat.rhn.common.conf.Config;
 import com.redhat.rhn.common.conf.ConfigDefaults;
 import com.redhat.rhn.common.util.Pbkdf2Sha256Crypt;
 import com.redhat.rhn.domain.role.Role;
 import com.redhat.rhn.domain.server.Server;
-import com.redhat.rhn.testing.RhnJmockBaseTestCase;
+import com.redhat.rhn.domain.user.legacy.UserImpl;
+import com.redhat.rhn.testing.MockObjectTestCase;
+import com.redhat.rhn.testing.SaltTestCaseExtension;
 import com.redhat.rhn.testing.ServerTestUtils;
 import com.redhat.rhn.testing.TestUtils;
 import com.redhat.rhn.testing.UserTestUtils;
@@ -40,6 +43,7 @@ import org.jmock.imposters.ByteBuddyClassImposteriser;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.io.ByteArrayOutputStream;
 import java.util.Date;
@@ -48,12 +52,11 @@ import java.util.Set;
 /** JUnit test case for the User
  *  class.
  */
-public class UserTest extends RhnJmockBaseTestCase {
+@ExtendWith(SaltTestCaseExtension.class)
+public class UserTest extends MockObjectTestCase {
 
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
-
         setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
         TestUtils.disableLocalizationLogging();
     }
@@ -61,11 +64,9 @@ public class UserTest extends RhnJmockBaseTestCase {
     /**
      * {@inheritDoc}
      */
-    @Override
     @AfterEach
     public void tearDown() throws Exception {
         TestUtils.enableLocalizationLogging();
-        super.tearDown();
     }
 
     /**
@@ -121,9 +122,17 @@ public class UserTest extends RhnJmockBaseTestCase {
     @Test
     public void testAddAddress() {
         User usr = UserTestUtils.createUser(this);
-        Address addr = UserTestUtils.createTestAddress(usr);
+        Address addr = UserTestUtils.createTestAddress();
+        usr.setAddress(addr);
         UserFactory.save(usr);
-        assertTrue(addr.getId() != 0);
+        TestUtils.flushAndEvict(usr);
+
+        UserImpl reloadedUser = UserFactory.lookupById(usr.getId());
+        Address reloaderUserAddress = reloadedUser.getAddress();
+        assertEquals(usr, reloadedUser);
+        assertEquals(addr, reloadedUser.getAddress());
+        assertEquals(addr.getAddress1(), reloaderUserAddress.getAddress1());
+        assertEquals(addr.getAddress2(), reloaderUserAddress.getAddress2());
     }
 
 
@@ -139,14 +148,8 @@ public class UserTest extends RhnJmockBaseTestCase {
         assertNotNull(usr.getOrg());
 
         usr.setPassword(foo);
-        boolean encrypt = Config.get().getBoolean(ConfigDefaults.WEB_ENCRYPTED_PASSWORDS);
-        if (encrypt) {
-            assertTrue(usr.getPassword().startsWith(Pbkdf2Sha256Crypt.PREFIX));
-            assertTrue(Pbkdf2Sha256Crypt.verify(foo, usr.getPassword()));
-        }
-        else {
-            assertEquals(foo, usr.getPassword());
-        }
+        assertTrue(usr.getPassword().startsWith(Pbkdf2Sha256Crypt.PREFIX));
+        assertTrue(Pbkdf2Sha256Crypt.verify(foo, usr.getPassword()));
 
         assertTrue(usr.authenticate(foo));
         assertFalse(usr.authenticate("notvalid"));
@@ -174,11 +177,12 @@ public class UserTest extends RhnJmockBaseTestCase {
         usr.setTitle(foo);
         assertEquals(foo, usr.getTitle());
 
-        usr.setPhone(foo);
-        assertEquals(foo, usr.getPhone());
+        Address address = usr.getAddress();
+        address.setPhone(foo);
+        assertEquals(foo, address.getPhone());
 
-        usr.setFax(foo);
-        assertEquals(foo, usr.getFax());
+        address.setFax(foo);
+        assertEquals(foo, address.getFax());
 
         usr.setEmail(foo);
         assertEquals(foo, usr.getEmail());
@@ -224,44 +228,37 @@ public class UserTest extends RhnJmockBaseTestCase {
 
     @Test
     public void testPamAuthentication() {
-        String authService = "login";
+        String authService = ConfigDefaults.PAM_AUTH_SERVICE;
         Runtime runtime = mock(Runtime.class);
         PamServiceFactory pamServiceFactory = mock(PamServiceFactory.class);
         Process process = mock(Process.class);
         ByteArrayOutputStream passwordOutputStream =  new ByteArrayOutputStream();
 
-        String oldValue = Config.get().setString("web.pam_auth_service", "login");
+        User usr = UserTestUtils.createUser(this);
 
-        try {
-            User usr = UserTestUtils.createUser(this);
+        context().checking(new Expectations() {{
+            try {
+                allowing(pamServiceFactory).getInstance(authService);
+                will(returnValue(new PamServiceWrapper(authService, runtime)));
 
-            context().checking(new Expectations() {{
-                try {
-                    allowing(pamServiceFactory).getInstance(authService);
-                    will(returnValue(new PamServiceWrapper(authService, runtime)));
+                allowing(runtime).exec(ArrayUtils.toArray("/sbin/unix2_chkpwd", authService, usr.getLogin()));
+                will(returnValue(process));
 
-                    allowing(runtime).exec(ArrayUtils.toArray("/sbin/unix2_chkpwd", authService, usr.getLogin()));
-                    will(returnValue(process));
+                allowing(process).getOutputStream();
+                will(returnValue(passwordOutputStream));
 
-                    allowing(process).getOutputStream();
-                    will(returnValue(passwordOutputStream));
+                allowing(process).waitFor();
+                will(returnValue(0));
+            }
+            catch (Exception ex) {
+                throw new IllegalStateException("Unable to setup mocks for unit test");
+            }
+        }});
 
-                    allowing(process).waitFor();
-                    will(returnValue(0));
-                }
-                catch (Exception ex) {
-                    throw new IllegalStateException("Unable to setup mocks for unit test");
-                }
-            }});
+        usr.setUsePamAuthentication(true);
+        usr.setPamServiceFactory(pamServiceFactory);
 
-            usr.setUsePamAuthentication(true);
-            usr.setPamServiceFactory(pamServiceFactory);
-
-            assertTrue(usr.authenticate("password"));
-        }
-        finally {
-            Config.get().setString("web.pam_auth_service", oldValue);
-        }
+        assertTrue(usr.authenticate("password"));
     }
 
     @Test

@@ -1,4 +1,36 @@
 -------------------------------------------------------------------
+Tue Nov 24 13:39:03 CET 2026 - antonio.garofalo@suse.com
+
+- version 5.3.4-0
+  * Introduce handling of license handling using reuse
+
+-------------------------------------------------------------------
+Thu Oct 15 13:19:39 CEST 2026 - marina.latini@suse.com
+
+- version 5.3.3-0
+  * Add bootstrap repository definition for SUSE Linux Enterprise
+    Server for NVIDIA (ARM64) 16.1
+
+-------------------------------------------------------------------
+Thu Oct 08 00:50:51 CEST 2026 - marina.latini@suse.com
+
+- version 5.3.2-0
+  * Add AlmaLinux 8 ppc64le bootstrap data
+
+-------------------------------------------------------------------
+Wed Aug 05 16:51:54 CEST 2026 - antonio.garofalo@suse.com
+
+- version 5.3.1-0
+  * Bump version to 5.3.0
+  * Add Ubuntu 26.04 LTS
+
+-------------------------------------------------------------------
+Wed Jun 17 14:16:18 CEST 2026 - michael.calmer@suse.com
+
+- version 5.2.9-0
+  * Add bootstrap repository definition for SLE and Leap 16.1
+
+-------------------------------------------------------------------
 Fri May 22 08:35:01 CEST 2026 - michael.calmer@suse.com
 
 - version 5.2.8-0

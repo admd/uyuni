@@ -1,4 +1,8 @@
-import { Fragment } from "react";
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
 
 import { IconTag } from "components/icontag";
 
@@ -16,10 +20,10 @@ const PaygStatus = (props: Props) => {
   }
 
   return (
-    <Fragment>
+    <>
       <IconTag type={icon} />
       {props.statusMessage}
-    </Fragment>
+    </>
   );
 };
 

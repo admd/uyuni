@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -22,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.redhat.rhn.common.conf.Config;
 import com.redhat.rhn.frontend.context.Context;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 import com.redhat.rhn.testing.TestUtils;
 
 import org.junit.jupiter.api.AfterEach;
@@ -40,14 +42,13 @@ import java.util.TimeZone;
  * Test for {@link LocalizationService}.
  */
 
-public class LocalizationServiceTest extends RhnBaseTestCase {
+public class LocalizationServiceTest extends BaseTestCase {
 
     private LocalizationService ls;
 
     /**
      * sets up the test
      */
-    @Override
     @BeforeEach
     public void setUp() {
         ls = LocalizationService.getInstance();
@@ -66,11 +67,9 @@ public class LocalizationServiceTest extends RhnBaseTestCase {
     /**
      * {@inheritDoc}
      */
-    @Override
     @AfterEach
     public void tearDown() throws Exception {
         TestUtils.enableLocalizationLogging();
-        super.tearDown();
     }
 
 
@@ -165,7 +164,6 @@ public class LocalizationServiceTest extends RhnBaseTestCase {
         assertFalse(isMessageValid(ls.getMessage("no message with this key")),
                       "Didn't fetch an invalid message (we want to, in this test)");
         // java.l10n_missingmessage_exceptions
-        boolean orig = Config.get().getBoolean("java.l10n_missingmessage_exceptions");
         Config.get().setBoolean("java.l10n_missingmessage_exceptions", "true");
 
         boolean caught = false;
@@ -176,9 +174,6 @@ public class LocalizationServiceTest extends RhnBaseTestCase {
             caught = true;
         }
         assertTrue(caught);
-        Config.get().setBoolean("java.l10n_missingmessage_exceptions",
-                Boolean.toString(orig));
-
     }
 
 

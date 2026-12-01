@@ -1,3 +1,10 @@
+<%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
 <%@ taglib uri="http://rhn.redhat.com/rhn" prefix="rhn" %>
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="http://struts.apache.org/tags-html" prefix="html" %>
@@ -11,7 +18,7 @@
 
         <html:form styleClass="form-horizontal" action="/systems/details/packages/profiles/Create">
             <rhn:csrf />
-            <div class="form-group">
+            <div class="row">
                 <label class="col-md-3 control-label">
                     <bean:message key="create.jsp.profilename" />:
                 </label>
@@ -19,7 +26,7 @@
                     <html:text property="name" maxlength="128" size="48" styleClass="form-control"/>
                 </div>
             </div>
-            <div class="form-group">
+            <div class="row">
                 <label class="col-md-3 control-label">
                     <bean:message key="create.jsp.profiledescription" />:
                 </label>
@@ -28,7 +35,7 @@
                 </div>
             </div>
           
-            <div class="form-group">
+            <div class="row">
                 <div class="col-md-offset-3 offset-md-3 col-md-6">
                     <html:hidden property="sid" value="${param.sid}" />
                     <html:hidden property="submitted" value="true" />

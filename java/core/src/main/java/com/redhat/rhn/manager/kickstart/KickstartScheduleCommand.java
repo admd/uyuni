@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -23,6 +25,7 @@ import com.redhat.rhn.common.localization.LocalizationService;
 import com.redhat.rhn.common.validator.ValidatorError;
 import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionFactory;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.kickstart.KickstartAction;
 import com.redhat.rhn.domain.channel.Channel;
 import com.redhat.rhn.domain.channel.ChannelArch;
@@ -532,7 +535,7 @@ public class KickstartScheduleCommand extends BaseSystemOperation {
         Action removal = null;
         if (!installed.isEmpty()) {
             removal = ActionManager.schedulePackageAction(user, installed,
-                    ActionFactory.TYPE_PACKAGES_REMOVE, scheduleDate, hostServer);
+                    ActionTypeEnum.TYPE_PACKAGES_REMOVE, scheduleDate, hostServer);
         }
 
         // Install packages on the host server.
@@ -540,7 +543,7 @@ public class KickstartScheduleCommand extends BaseSystemOperation {
         if (!this.packagesToInstall.isEmpty()) {
             log.debug("** Creating packageAction");
             packageAction = ActionManager.schedulePackageAction(this.user, this.packagesToInstall,
-                    ActionFactory.TYPE_PACKAGES_UPDATE, scheduleDate, hostServer);
+                    ActionTypeEnum.TYPE_PACKAGES_UPDATE, scheduleDate, hostServer);
 
             packageAction.setPrerequisite(removal);
             log.debug("** Created packageAction ? {}", packageAction.getId());
@@ -681,7 +684,7 @@ public class KickstartScheduleCommand extends BaseSystemOperation {
                 log.debug("** Removing old tokens");
                 for (ActivationKey oldkey : oldkeys) {
                     log.debug("removing key.");
-                    ActivationKeyFactory.removeKey(oldkey);
+                    ActivationKeyManager.getInstance().remove(oldkey, user);
                 }
             }
         }
@@ -693,7 +696,7 @@ public class KickstartScheduleCommand extends BaseSystemOperation {
                             "kickstart.session.newtokennote", getTargetServer().getName());
         }
         else {
-            // TODO: translate this
+            // OLDTODO: translate this
             note = "Automatically generated activation key.";
         }
 
@@ -701,11 +704,9 @@ public class KickstartScheduleCommand extends BaseSystemOperation {
 
         if (regType.equals(RegistrationType.REACTIVATION)) {
             // Create a new activation key for the target system.
-            boolean reactivation = RegistrationType.REACTIVATION
-                    .equals(regType);
             createKickstartActivationKey(this.user, this.ksdata,
-                    reactivation ? getTargetServer() : null,
-                            this.kickstartSession, 1L, note);
+                    getTargetServer(),
+                    this.kickstartSession, 1L, note);
         }
         this.createdProfile = processProfileType(this.profileType);
         log.debug("** profile created: {}", createdProfile);
@@ -721,7 +722,7 @@ public class KickstartScheduleCommand extends BaseSystemOperation {
         Boolean deployConfig = this.getKsdata().
                 getKickstartDefaults().getCfgManagementFlag();
 
-        // TODO: Proxy logic
+        // OLDTODO: Proxy logic
 
         // Setup the KickstartSession
         kickstartSession.setPackageFetchCount(0L);
@@ -928,7 +929,7 @@ public class KickstartScheduleCommand extends BaseSystemOperation {
         log.debug("PROFILE_TYPE={}", profileTypeIn);
 
         if (profileTypeIn == null ||
-                profileTypeIn.isEmpty() || // TODO: fix this hack
+                profileTypeIn.isEmpty() || // OLDTODO: fix this hack
                 profileTypeIn.equals(TARGET_PROFILE_TYPE_NONE)) {
             return null;
         }
@@ -981,7 +982,7 @@ public class KickstartScheduleCommand extends BaseSystemOperation {
         }
 
 
-        // TODO: Compute missing packages and forward user to the missing page
+        // OLDTODO: Compute missing packages and forward user to the missing page
 
         return retval;
     }

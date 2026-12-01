@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -230,7 +232,7 @@ public class SystemSearchHelper {
      * @param searchResults The list of results to process
      * @param viewMode the view mode
      * @return server map
-     * TODO:  Look into a quicker/more efficient implementation.  This appears to
+     * OLDTODO:  Look into a quicker/more efficient implementation.  This appears to
      * work....but I think it can be become quicker.
      */
     protected static Map<Long, Map<String, Object>> getResultMapFromPackagesIndex(User user,

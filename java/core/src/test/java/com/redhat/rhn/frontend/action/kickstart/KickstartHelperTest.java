@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -35,17 +37,20 @@ import com.redhat.rhn.domain.user.UserFactory;
 import com.redhat.rhn.frontend.servlets.RhnHttpServletRequest;
 import com.redhat.rhn.frontend.struts.RequestContext;
 import com.redhat.rhn.manager.rhnpackage.PackageManagerTest;
-import com.redhat.rhn.testing.BaseTestCaseWithUser;
 import com.redhat.rhn.testing.ChannelTestUtils;
+import com.redhat.rhn.testing.KickstartBaseTest;
 import com.redhat.rhn.testing.RhnMockHttpServletRequest;
+import com.redhat.rhn.testing.SaltTestCaseExtension;
 import com.redhat.rhn.testing.TestUtils;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.util.Map;
 
-public class KickstartHelperTest extends BaseTestCaseWithUser {
+@ExtendWith(SaltTestCaseExtension.class)
+public class KickstartHelperTest extends KickstartBaseTest {
 
     private KickstartHelper helper;
     private KickstartData ksdata;
@@ -55,10 +60,8 @@ public class KickstartHelperTest extends BaseTestCaseWithUser {
     /**
      * {@inheritDoc}
      */
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         user.addPermanentRole(RoleFactory.ORG_ADMIN);
         UserFactory.save(user);
         ksdata = KickstartDataTest.createKickstartWithOptions(user.getOrg());
@@ -123,8 +126,8 @@ public class KickstartHelperTest extends BaseTestCaseWithUser {
         Channel tools = ChannelTestUtils.createChildChannel(user, base);
         ksdata.getTree().setChannel(base);
         ksdata.getTree().setInstallType(KickstartFactory.
-                lookupKickstartInstallTypeByLabel(KickstartInstallType.RHEL_6));
-        assertTrue(ksdata.isRhel6());
+                lookupKickstartInstallTypeByLabel(KickstartInstallType.RHEL_7));
+        assertTrue(ksdata.isRhel7());
         assertFalse(helper.verifyKickstartChannel(ksdata, user));
 
         PackageManagerTest.addPackageToChannel("rhn-kickstart", tools);

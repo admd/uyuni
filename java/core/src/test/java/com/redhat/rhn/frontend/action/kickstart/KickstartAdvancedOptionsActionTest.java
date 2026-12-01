@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -33,10 +35,8 @@ public class KickstartAdvancedOptionsActionTest extends RhnPostMockStrutsTestCas
     protected KickstartData ksdata;
     protected KickstartData ksdataOptions;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         this.ksdata = KickstartDataTest.createKickstartWithChannel(user.getOrg());
         this.ksdataOptions = KickstartDataTest.createKickstartWithOptions(user.getOrg());
 
@@ -94,11 +94,42 @@ public class KickstartAdvancedOptionsActionTest extends RhnPostMockStrutsTestCas
         assertNotNull(request.getParameter("skipx"));
 
         String[] keys = {"kickstart.options.success"};
-        verifyActionMessages(keys);
+        testActionHasMessages(keys);
 
         // Verify we can submit twice
         actionPerform();
-        verifyActionMessages(keys);
+        testActionHasMessages(keys);
+    }
+
+    /**
+     * auth (authconfig) is deprecated in newer kickstart versions, so a profile
+     * must be savable without it.
+     */
+    @Test
+    public void testSubmitWithoutAuth() {
+        setRequestPathInfo("/kickstart/KickstartOptionsEdit");
+        addRequestParameter(KickstartAdvancedOptionsAction.SUBMITTED,
+                Boolean.TRUE.toString());
+
+        // every required field except auth
+        addRequestParameter("keyboard", "keyboard");
+        addRequestParameter("keyboard_txt", "US");
+        addRequestParameter("lang", "lang");
+        addRequestParameter("lang_txt", "en_US");
+        addRequestParameter("langsupport", "langsupport");
+        addRequestParameter("langsupport_txt", "--default en_US");
+        addRequestParameter("mouse", "mouse");
+        addRequestParameter("mouse_txt", "none");
+        addRequestParameter("bootloader", "bootloader");
+        addRequestParameter("bootloader_txt", "--location mbr");
+        addRequestParameter("timezone", "timezone");
+        addRequestParameter("timezone_txt", "America/New_York");
+        addRequestParameter("rootpw", "rootpw");
+        addRequestParameter("rootpw_txt", "$1$nCCVpGg");
+
+        actionPerform();
+        String[] keys = {"kickstart.options.success"};
+        testActionHasMessages(keys);
     }
 
     /*
@@ -139,7 +170,7 @@ public class KickstartAdvancedOptionsActionTest extends RhnPostMockStrutsTestCas
         assertNotNull(request.getAttribute(RequestContext.KICKSTART));
 
         String[] keys = {"kickstart.options.success"};
-        verifyActionMessages(keys);
+        testActionHasMessages(keys);
     }
 
 

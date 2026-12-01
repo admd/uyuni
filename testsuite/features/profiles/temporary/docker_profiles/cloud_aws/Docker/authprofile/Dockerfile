@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 SUSE LLC
+#
+# SPDX-License-Identifier: MIT
+
 # Container used to test Content Management feature
 #
 # VERSION               1.0.0
@@ -14,7 +18,6 @@ RUN echo "$repo" > /etc/zypp/repos.d/susemanager:dockerbuild.repo
 
 ADD nsswitch.conf /etc/nsswitch.conf
 ADD avahi-daemon.conf /root/avahi-daemon.conf
-ADD sles15sp7.repo /etc/zypp/repos.d/sles15sp7.repo
 
 ADD add_packages.sh /root/add_packages.sh
 RUN /root/add_packages.sh

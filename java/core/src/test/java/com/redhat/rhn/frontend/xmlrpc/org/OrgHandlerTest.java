@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -22,8 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
-import com.redhat.rhn.domain.channel.ChannelFamily;
-import com.redhat.rhn.domain.channel.ChannelFamilyFactoryTest;
 import com.redhat.rhn.domain.org.Org;
 import com.redhat.rhn.domain.org.OrgFactory;
 import com.redhat.rhn.domain.role.RoleFactory;
@@ -65,26 +65,20 @@ public class OrgHandlerTest extends BaseHandlerTestCase {
     private static final String EMAIL = "fakeadmin@example.com";
     private static final String PREFIX = "Mr.";
     private String[] orgName = {"Test Org 1", "Test Org 2"};
-    private ChannelFamily channelFamily = null;
 
-
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         admin.addPermanentRole(RoleFactory.SAT_ADMIN);
         for (int i = 0; i < orgName.length; i++) {
             orgName[i] = "Test Org " + TestUtils.randomString();
         }
         admin = TestUtils.saveAndFlush(admin);
-
-        channelFamily = ChannelFamilyFactoryTest.createTestChannelFamily(admin, true);
     }
 
     @Test
     public void testCreateFirst() {
         /*
-         * "dockerrun_pg" already creates a new Org during Init right now.
+         * "dockerrun/podmanrun" already creates a new Org during Init right now.
          * Therefore check first if Org with ID '1' exist without performing further tests then.
          * If there is no Org yet, perform actual test of createFirst method.
 

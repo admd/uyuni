@@ -1,5 +1,5 @@
 # Copyright (c) 2026 SUSE LLC
-# Licensed under the terms of the MIT license.
+# SPDX-License-Identifier: MIT
 
 # Beware: After altering the system e.g. package installation/removal, the system
 #         has to be rebooted to take effect due to the nature of SL Micro.
@@ -32,9 +32,17 @@ Feature: Bootstrap a SL Micro 6.2 Salt minion
     When I reboot the "slmicro62_minion" host through SSH, waiting until it comes back
     Then service "venv-salt-minion" is active on "slmicro62_minion"
 
+  Scenario: Reboot the SL Micro 6.2 minion again to activate the registration states
+    When I wait at most 600 seconds until "slmicro62_minion" is registered and its refreshes are completed
+    And I wait until I see "There is a pending transaction for this system, please reboot it to activate the changes." text, refreshing the page
+    And I wait until no Salt job is running on "slmicro62_minion"
+    And I reboot the "slmicro62_minion" host through SSH, waiting until it comes back
+
+  Scenario: Wait until the registration states are applied on the SL Micro 6.2 minion
+    When I wait until the registration states are applied on "slmicro62_minion"
+
   Scenario: Check the new bootstrapped SL Micro 6.2 minion in System Overview page
-    When I wait until onboarding is completed for "slmicro62_minion"
-    And I follow the left menu "Salt > Keys"
+    When I follow the left menu "Salt > Keys"
     Then I should see a "accepted" text
     And the Salt master can reach "slmicro62_minion"
 

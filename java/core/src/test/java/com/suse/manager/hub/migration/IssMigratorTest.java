@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 
 package com.suse.manager.hub.migration;
@@ -70,7 +72,6 @@ import com.suse.utils.Exceptions;
 import org.jmock.Expectations;
 import org.jmock.Mockery;
 import org.jmock.imposters.ByteBuddyClassImposteriser;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -95,8 +96,6 @@ public class IssMigratorTest extends JMockBaseTestCaseWithUser {
     public static final String BETA = "beta.unit-test.local";
     public static final String GAMMA = "gamma.unit-test.local";
 
-    private final String originalFqdn;
-
     private HubFactory hubFactory;
 
     private HubClientFactory hubClientFactory;
@@ -106,13 +105,12 @@ public class IssMigratorTest extends JMockBaseTestCaseWithUser {
     private IssMigrator migrator;
 
     public IssMigratorTest() {
-        originalFqdn = ConfigDefaults.get().getHostname();
+        // empty
     }
 
     @BeforeEach
-    @Override
     public void setUp() throws Exception {
-        super.setUp();
+
 
         Config.get().setString(ConfigDefaults.SERVER_HOSTNAME, LOCAL_SERVER_FQDN);
 
@@ -140,14 +138,6 @@ public class IssMigratorTest extends JMockBaseTestCaseWithUser {
                 sysMgr);
 
         migrator = new IssMigrator(hubManager, satAdmin);
-    }
-
-    @AfterEach
-    @Override
-    public void tearDown() throws Exception {
-        super.tearDown();
-
-        Config.get().setString(ConfigDefaults.SERVER_HOSTNAME, originalFqdn);
     }
 
     private static SlaveMigrationData createMigrationData(String slaveFqdn) {

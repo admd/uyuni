@@ -12,6 +12,8 @@
 # along with this software; if not, see
 # http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 #
+# SPDX-License-Identifier: GPL-2.0-only
+#
 # Red Hat trademarks are not licensed under GPLv2. No permission is
 # granted to use or replicate Red Hat trademarks that are incorporated
 # in this software or its documentation.
@@ -19,14 +21,12 @@
 #
 
 import os
-import base64
 import sys
 from rhn import rpclib
 
-from spacewalk.common import apache, rhnFlags
-from spacewalk.common.rhnLog import log_debug, log_error
+from spacewalk.common import apache
+from spacewalk.common.rhnLog import log_debug
 from spacewalk.common.rhnConfig import CFG
-from spacewalk.common.rhnException import rhnFault
 from spacewalk.server.importlib.importLib import InvalidArchError
 from spacewalk.server import rhnPackageUpload, rhnSQL, basePackageUpload
 
@@ -37,15 +37,13 @@ class PackagePush(basePackageUpload.BasePackageUpload):
         basePackageUpload.BasePackageUpload.__init__(self, req)
         self.required_fields.extend(
             [
-                "Auth",
+                "Auth-Session",
                 "Force",
             ]
         )
         self.null_org = None
         # Default packaging is rpm
         self.packaging = "rpm"
-        self.username = None
-        self.password = None
         self.force = None
         self.rel_package_path = None
         self.org_id = None
@@ -56,62 +54,26 @@ class PackagePush(basePackageUpload.BasePackageUpload):
         # Optional headers
         maps = [["Null-Org", "null_org"], ["Packaging", "packaging"]]
         for hn, sn in maps:
-            # pylint: disable-next=consider-using-f-string
-            header_name = "%s-%s" % (self.header_prefix, hn)
+            header_name = f"{self.header_prefix}-{hn}"
             if header_name in req.headers_in:
                 setattr(self, sn, req.headers_in[header_name])
 
         if ret != apache.OK:
             return ret
 
-        if CFG.SEND_MESSAGE_TO_ALL:
-            rhnSQL.closeDB()
-            log_debug(1, "send_message_to_all is set")
-
-            rhnFlags.set("apache-return-code", apache.HTTP_NOT_FOUND)
-            try:
-                # pylint: disable-next=unspecified-encoding
-                outage_message = open(CFG.MESSAGE_TO_ALL).read()
-            except IOError:
-                log_error("Missing outage message file")
-                outage_message = "Outage mode"
-            raise rhnFault(20001, outage_message, explain=0)
-
         # Init the database connection
         rhnSQL.initDB()
-        use_session = 0
-        if self.field_data.has_key("Auth-Session"):
-            session_token = self.field_data["Auth-Session"]
-            use_session = 1
-        else:
-            encoded_auth_token = self.field_data["Auth"]
-
-        if not use_session:
-            # pylint: disable-next=possibly-used-before-assignment
-            auth_token = self.get_auth_token(encoded_auth_token)
-
-            if len(auth_token) < 2:
-                log_debug(3, auth_token)
-                raise rhnFault(105, "Unable to autenticate")
-
-            self.username, self.password = auth_token[:2]
+        session_token = self.field_data["Auth-Session"]
 
         force = self.field_data["Force"]
         force = int(force)
-        log_debug(1, "Username", self.username, "Force", force)
+        log_debug(1, "Force", force)
 
-        if use_session:
-            self.org_id, self.force = rhnPackageUpload.authenticate_session(
-                # pylint: disable-next=possibly-used-before-assignment
-                session_token,
-                force=force,
-                null_org=self.null_org,
-            )
-        else:
-            # We don't push to any channels
-            self.org_id, self.force = rhnPackageUpload.authenticate(
-                self.username, self.password, force=force, null_org=self.null_org
-            )
+        self.org_id, self.force = rhnPackageUpload.authenticate_session(
+            session_token,
+            force=force,
+            null_org=self.null_org,
+        )
 
         return apache.OK
 
@@ -186,9 +148,3 @@ class PackagePush(basePackageUpload.BasePackageUpload):
         req.send_http_header()
         req.write(reply)
         return apache.OK
-
-    @staticmethod
-    def get_auth_token(value):
-        s = "".join([x.strip() for x in value.split(",")])
-        arr = list(map(base64.b64decode, s.split(":")))
-        return arr

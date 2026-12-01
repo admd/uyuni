@@ -1,3 +1,10 @@
+<%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="http://rhn.redhat.com/rhn" prefix="rhn" %>
 <%@ taglib uri="http://struts.apache.org/tags-bean" prefix="bean" %>
@@ -14,7 +21,7 @@
         <html:form method="post" action="/systems/details/SystemMigrate.do?sid=${system.id}">
           <rhn:csrf />
           <html:hidden property="submitted" value="true"/>
-          <div class="row-0 form-group">
+          <div class="row">
             <div class="col-md-2">
               <bean:message key="sdc.details.migrate.org"/>
             </div>

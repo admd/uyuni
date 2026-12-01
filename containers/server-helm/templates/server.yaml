@@ -1,3 +1,9 @@
+# SPDX-FileCopyrightText: 2026 SUSE LLC
+#
+# SPDX-License-Identifier: MIT
+
+{{- $server := .Values.server | default (dict) -}}
+{{- $mirror := $server.mirror | default (dict) }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -20,14 +26,14 @@ spec:
         app.kubernetes.io/component: server
         app.kubernetes.io/part-of: uyuni
     spec:
-{{- include "uyuni.nodePlacement" (dict "global" .Values.placement "local" .Values.server) | nindent 6 }}
+{{- include "uyuni.nodePlacement" (dict "global" .Values.placement "local" $server) | nindent 6 }}
       containers:
       - env:
         - name: container
           value: oci
         - name: TZ
           value: {{ .Values.timezone | default "Etc/UTC" }}
-{{- if and .Values.server.mirror (or .Values.server.mirror.claimName .Values.server.mirror.hostPath) }}
+{{- if and $mirror (or $mirror.claimName $mirror.hostPath) }}
         - name: MIRROR_PATH
           value: /mirror
 {{- end }}
@@ -76,7 +82,6 @@ spec:
         - name: MANAGER_DB_PORT
           value: "5432"
         - name: EXTERNALDB_PROVIDER
-        - name: ISS_PARENT
         - name: REPORT_DB_NAME
           value: reportdb
         - name: REPORT_DB_HOST
@@ -107,28 +112,28 @@ spec:
         - name: DEBUG_JAVA
           value: "true"
 {{- end }}
-{{- if .Values.server.sccSecret }}
+{{- if $server.sccSecret }}
         - name: SCC_USER
           valueFrom:
             secretKeyRef:
               key: username
-              name: {{ .Values.server.sccSecret }}
+              name: {{ $server.sccSecret }}
               optional: false
         - name: SCC_PASS
           valueFrom:
             secretKeyRef:
               key: password
-              name: {{ .Values.server.sccSecret }}
+              name: {{ $server.sccSecret }}
               optional: false
 {{- end }}
-{{- if .Values.server.systemdLogLevel }}
+{{- if $server.systemdLogLevel }}
         - name: SYSTEMD_LOG_TARGET
           value: console
         - name: SYSTEMD_LOG_LEVEL
-          value: {{ .Values.server.systemdLogLevel }}
+          value: {{ $server.systemdLogLevel }}
         tty: true
 {{- end }}
-        image: {{ include "uyuni.image" (dict "name" "server" "global" . "local" .Values.server) }}
+        image: {{ include "uyuni.image" (dict "name" "server" "global" . "local" $server) }}
         imagePullPolicy: {{ .Values.pullPolicy }}
         lifecycle:
           preStop:
@@ -144,14 +149,18 @@ spec:
             - SYS_ADMIN
           seLinuxOptions:
             level: "s0"
-  {{- if .Values.server.superPrivileged }}
+  {{- if $server.superPrivileged }}
             type: "spc_t"
+  {{- else if $server.selinuxType }}
+            type: {{ $server.selinuxType | quote }}
+  {{- end }}
+  {{- if $server.superPrivileged }}
           appArmorProfile:
             type: Unconfined
-  {{- else if .Values.server.apparmorProfile }}
+  {{- else if $server.apparmorProfile }}
           appArmorProfile:
             type: Localhost
-            localhostProfile: {{ .Values.server.apparmorProfile }}
+            localhostProfile: {{ $server.apparmorProfile }}
   {{- end }}
         ports:
         - containerPort: 80
@@ -220,7 +229,8 @@ spec:
         - mountPath: /srv/spacewalk
           name: srv-spacewalk
         - mountPath: /etc/pki/trust/anchors/
-          name: ca-certs
+          name: trust-anchors
+          readOnly: true
         - mountPath: /run/salt/master
           name: run-salt-master
         - mountPath: /etc/apache2
@@ -243,31 +253,18 @@ spec:
           name: etc-sssd
         - mountPath: /etc/rhn
           name: etc-rhn
-        - mountPath: /etc/pki/trust/anchors/LOCAL-RHN-ORG-TRUSTED-SSL-CERT
-          name: ca-cert
-          readOnly: true
-          subPath: ca.crt
-        - mountPath: /usr/share/susemanager/salt/certs/RHN-ORG-TRUSTED-SSL-CERT
-          name: ca-cert
-          readOnly: true
-          subPath: ca.crt
-        - mountPath: /srv/www/htdocs/pub/RHN-ORG-TRUSTED-SSL-CERT
-          name: ca-cert
-          readOnly: true
-          subPath: ca.crt
-        - mountPath: /etc/pki/trust/anchors/DB-RHN-ORG-TRUSTED-SSL-CERT
-          name: db-ca-cert
-          readOnly: true
-          subPath: ca.crt
         - mountPath: /etc/pki/
           name: tls
         - mountPath: /run
           name: run
         - mountPath: /sys/fs/cgroup
           name: sys-fs-cgroup
-{{- if and .Values.server.mirror (or .Values.server.mirror.claimName .Values.server.mirror.hostPath) }}
+{{- if and $mirror (or $mirror.claimName $mirror.hostPath) }}
         - name: mirror
           mountPath: /mirror
+{{- end }}
+{{- if $server.extraVolumeMounts }}
+{{ toYaml $server.extraVolumeMounts | nindent 8 }}
 {{- end }}
 {{- if .Values.registrySecret }}
       imagePullSecrets:
@@ -309,7 +306,7 @@ spec:
                 cp -a $vol/. /mnt$vol;
             fi
           done
-        image: {{ include "uyuni.image" (dict "name" "server" "global" . "local" .Values.server) }}
+        image: {{ include "uyuni.image" (dict "name" "server" "global" . "local" $server) }}
         imagePullPolicy: {{ .Values.pullPolicy }}
         name: init-volumes
         securityContext:
@@ -342,8 +339,6 @@ spec:
             name: srv-susemanager
           - mountPath: /mnt/srv/spacewalk
             name: srv-spacewalk
-          - mountPath: /mnt/etc/pki/trust/anchors/
-            name: ca-certs
           - mountPath: /mnt/run/salt/master
             name: run-salt-master
           - mountPath: /mnt/etc/apache2
@@ -426,7 +421,7 @@ spec:
                 key: username
                 name: reportdb-credentials
                 optional: false
-        image: {{ include "uyuni.image" (dict "name" "server" "global" . "local" .Values.server) }}
+        image: {{ include "uyuni.image" (dict "name" "server" "global" . "local" $server) }}
         imagePullPolicy: {{ .Values.pullPolicy }}
         name: db-waiter
       volumes:
@@ -469,9 +464,6 @@ spec:
       - name: srv-spacewalk
         persistentVolumeClaim:
           claimName: srv-spacewalk
-      - name: ca-certs
-        persistentVolumeClaim:
-          claimName: ca-certs
       - name: run-salt-master
         persistentVolumeClaim:
           claimName: run-salt-master
@@ -505,14 +497,23 @@ spec:
       - name: etc-rhn
         persistentVolumeClaim:
           claimName: etc-rhn
-      - configMap:
+      - name: trust-anchors
+        projected:
           defaultMode: 420
-          name: uyuni-ca
-        name: ca-cert
-      - configMap:
-          defaultMode: 420
-          name: db-ca
-        name: db-ca-cert
+          sources:
+            - configMap:
+                name: uyuni-ca
+                items:
+                  - key: ca.crt
+                    path: LOCAL-RHN-ORG-TRUSTED-SSL-CERT
+            - configMap:
+                name: db-ca
+                items:
+                  - key: ca.crt
+                    path: DB-RHN-ORG-TRUSTED-SSL-CERT
+            - configMap:
+                name: trust-anchors
+                optional: true
       - name: tls
         secret:
           defaultMode: 420
@@ -529,14 +530,17 @@ spec:
         name: run
       - name: sys-fs-cgroup
         emptyDir:
-{{- if .Values.server.mirror }}
-  {{- if .Values.server.mirror.claimName }}
+{{- if $mirror }}
+  {{- if $mirror.claimName }}
       - name: mirror
         persistentVolumeClaim:
-          claimName: {{ .Values.server.mirror.claimName }}
-  {{- else if .Values.server.mirror.hostPath }}
+          claimName: {{ $mirror.claimName }}
+  {{- else if $mirror.hostPath }}
       - name: mirror
         hostPath:
-          path: {{ .Values.server.mirror.hostPath }}
+          path: {{ $mirror.hostPath }}
   {{- end }}
+{{- end }}
+{{- if $server.extraVolumes }}
+{{ toYaml $server.extraVolumes | nindent 6 }}
 {{- end }}

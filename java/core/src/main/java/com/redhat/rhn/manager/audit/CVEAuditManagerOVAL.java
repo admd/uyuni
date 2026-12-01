@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -26,6 +28,7 @@ import com.redhat.rhn.domain.user.User;
 import com.suse.oval.OVALCachingFactory;
 import com.suse.oval.OVALCleaner;
 import com.suse.oval.OsFamily;
+import com.suse.oval.config.OVALConfig;
 import com.suse.oval.config.OVALConfigLoader;
 import com.suse.oval.ovaldownloader.OVALDownloadResult;
 import com.suse.oval.ovaldownloader.OVALDownloader;
@@ -41,11 +44,14 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 /**
@@ -90,16 +96,50 @@ public class CVEAuditManagerOVAL {
                 results.stream().collect(Collectors.groupingBy(CVEAuditManager.CVEPatchStatus::getSystemId));
 
         Set<Server> clients = user.getServers();
+        boolean ovalEnabled = ConfigDefaults.get().isOvalEnabledForCveAudit();
+        Set<String> ovalPlatformCpes = ovalEnabled ?
+                OVALCachingFactory.getOVALPlatformCpes() :
+                Collections.emptySet();
+        Set<Long> serversWithErrata = clients.isEmpty() ?
+                Collections.emptySet() :
+                OVALCachingFactory.getServersWithErrata(user.getId());
+        Map<String, Boolean> cpeAvailabilityCache = new HashMap<>();
+        OVALConfig config = null;
+        Set<Long> ovalServerIds = clients.stream()
+                .filter(clientServer -> {
+                    String cpe = clientServer.getCpe();
+                    return ovalEnabled && cpe != null &&
+                            cpeAvailabilityCache.computeIfAbsent(cpe,
+                                    value -> isCpeCoveredByOval(value, ovalPlatformCpes));
+                })
+                .map(Server::getId)
+                .collect(Collectors.toSet());
+        Map<Long, List<VulnerablePackage>> vulnerablePackagesByServer =
+                OVALCachingFactory.getVulnerablePackagesByProductAndCve(ovalServerIds, cveIdentifier);
+
         for (Server clientServer : clients) {
             CVEAuditSystemBuilder auditWithChannelsResult = null;
             CVEAuditSystemBuilder auditWithOVALResult = null;
 
-            if (ConfigDefaults.get().isOvalEnabledForCveAudit() && checkOVALAvailability(clientServer)) {
-                auditWithOVALResult =
-                        doAuditSystem(cveIdentifier, resultsBySystem.get(clientServer.getId()), clientServer);
+            Optional<OVALOsProduct> productOpt = new OsReleasePair(
+                    clientServer.getOs(), clientServer.getRelease()).toOVALOsProduct();
+            boolean isOvalSupported = false;
+            if (productOpt.isPresent()) {
+                OVALOsProduct product = productOpt.get();
+                if (config == null) {
+                    config = OVALConfigLoader.loadDefaultConfig();
+                }
+                isOvalSupported = config.lookupSourceInfo(
+                        product.getOsFamily(), product.getOsVersion()).isPresent();
             }
 
-            if (checkChannelsErrataAvailability(clientServer)) {
+            if (ovalServerIds.contains(clientServer.getId())) {
+                auditWithOVALResult = doAuditSystem(resultsBySystem.get(clientServer.getId()),
+                        clientServer, vulnerablePackagesByServer.getOrDefault(clientServer.getId(),
+                                Collections.emptyList()));
+            }
+
+            if (serversWithErrata.contains(clientServer.getId())) {
                 auditWithChannelsResult =
                         CVEAuditManager.doAuditSystem(clientServer.getId(), resultsBySystem.get(clientServer.getId()));
             }
@@ -118,7 +158,13 @@ public class CVEAuditManagerOVAL {
                 auditResult = auditWithOVALResult;
             }
             else if (auditWithChannelsResult != null) {
-                auditWithChannelsResult.setScanDataSources(ScanDataSource.CHANNELS);
+                if (isOvalSupported) {
+                    auditWithChannelsResult.setScanDataSources(ScanDataSource.CHANNELS);
+                }
+                else {
+                    auditWithChannelsResult.setScanDataSources(
+                            ScanDataSource.CHANNELS, ScanDataSource.OVAL_UNSUPPORTED);
+                }
                 auditResult = auditWithChannelsResult;
             }
             else {
@@ -126,6 +172,9 @@ public class CVEAuditManagerOVAL {
                 auditResult.setPatchStatus(PatchStatus.UNKNOWN);
                 auditResult.setSystemID(clientServer.getId());
                 auditResult.setSystemName(clientServer.getName());
+                if (!isOvalSupported) {
+                    auditResult.setScanDataSources(ScanDataSource.OVAL_UNSUPPORTED);
+                }
             }
 
             if (patchStatuses.contains(auditResult.getPatchStatus())) {
@@ -142,14 +191,9 @@ public class CVEAuditManagerOVAL {
         return result;
     }
 
-    /**
-     * Check if we have any OVAL vulnerability records for the given client OS in the database.
-     *
-     * @param clientServer the server to check
-     * @return {@code True}
-     * */
-    public static boolean checkOVALAvailability(Server clientServer) {
-        return OVALCachingFactory.checkOVALAvailability(clientServer.getCpe());
+    private static boolean isCpeCoveredByOval(String cpe, Set<String> ovalPlatformCpes) {
+        return cpe != null && ovalPlatformCpes.stream()
+                .anyMatch(ovalCpe -> cpe.startsWith(ovalCpe) || ovalCpe.startsWith(cpe));
     }
 
     /**
@@ -179,6 +223,13 @@ public class CVEAuditManagerOVAL {
     public static CVEAuditSystemBuilder doAuditSystem(String cveIdentifier,
                                                       List<CVEAuditManager.CVEPatchStatus> results,
                                                       Server clientServer) {
+        return doAuditSystem(results, clientServer,
+                OVALCachingFactory.getVulnerablePackagesByProductAndCve(clientServer.getId(), cveIdentifier));
+    }
+
+    private static CVEAuditSystemBuilder doAuditSystem(List<CVEAuditManager.CVEPatchStatus> results,
+                                                      Server clientServer,
+                                                      List<VulnerablePackage> clientProductVulnerablePackages) {
         // It's possible to find more than one patch for a particular package in the available channels. It's NOT
         // necessary to apply all of them because they will have the same outcome i.e. patch the package
         // instead we need to choose only one. To choose the one, we rank patches based on the channel they come
@@ -188,9 +239,6 @@ public class CVEAuditManagerOVAL {
 
         CVEAuditSystemBuilder cveAuditServerBuilder = new CVEAuditSystemBuilder(clientServer.getId());
         cveAuditServerBuilder.setSystemName(clientServer.getName());
-
-        List<VulnerablePackage> clientProductVulnerablePackages =
-                OVALCachingFactory.getVulnerablePackagesByProductAndCve(clientServer.getId(), cveIdentifier);
 
         LOG.debug("Client vulnerable packages: {}", clientProductVulnerablePackages);
 
@@ -333,6 +381,7 @@ public class CVEAuditManagerOVAL {
      * Launches the OVAL synchronization process
      * */
     public static void syncOVAL() {
+        Date startDate = new Date();
         Set<OVALOsProduct> osProductsToSync = getProductsToSync();
 
         LOG.debug("Detected {} products eligible for OVAL synchronization: {}",
@@ -347,6 +396,14 @@ public class CVEAuditManagerOVAL {
                 LOG.error("Failed to sync OVAL for OS product '{} {}'",
                         osProduct.getOsFamily().fullname(), osProduct.getOsVersion(), e);
             }
+        }
+
+        LOG.info("Deleting old OVAL metadata older than {}", startDate);
+        try {
+            OVALCachingFactory.deleteOldOVALMetadata(startDate);
+        }
+        catch (Exception e) {
+            LOG.error("Failed to delete old OVAL metadata", e);
         }
     }
 
@@ -366,14 +423,11 @@ public class CVEAuditManagerOVAL {
         LOG.debug("OVAL patch file: {}", downloadResult.getPatchFile().map(File::getAbsoluteFile).orElse(null));
 
         downloadResult.getVulnerabilityFile().ifPresent(ovalVulnerabilityFile -> {
-            // we need this to avoid any conflicts with the previously stored OVAL metadata.
-            OVALCachingFactory.clearOVALMetadataByOsProduct(osProduct);
             extractAndSaveOVALData(osProduct, ovalVulnerabilityFile);
             LOG.debug("Saving Vulnerability OVAL for {} {}", osProduct.getOsFamily(), osProduct.getOsVersion());
         });
 
         downloadResult.getPatchFile().ifPresent(patchFile -> {
-            OVALCachingFactory.clearOVALMetadataByOsProduct(osProduct);
             extractAndSaveOVALData(osProduct, patchFile);
             LOG.debug("Saving Patch OVAL for {} {}", osProduct.getOsFamily(), osProduct.getOsVersion());
         });
@@ -387,7 +441,12 @@ public class CVEAuditManagerOVAL {
     private static void extractAndSaveOVALData(OVALOsProduct product, File ovalFile) {
         OvalParser ovalParser = new OvalParser();
         OVALResources ovalResources = ovalParser.parseResources(ovalFile);
+        AtomicInteger totalDefinitions = new AtomicInteger();
+        AtomicInteger totalSavedPackages = new AtomicInteger();
+
         ovalParser.parseDefinitionsInBulk(ovalFile, definitionsBulk -> {
+            totalDefinitions.addAndGet(definitionsBulk.size());
+
             OvalRootType ovalRoot = new OvalRootType();
             ovalRoot.setDefinitions(definitionsBulk);
             ovalRoot.setTests(ovalResources.getTests());
@@ -397,8 +456,15 @@ public class CVEAuditManagerOVAL {
             ovalRoot.setOsVersion(product.getOsVersion());
 
             OVALCleaner.cleanup(ovalRoot);
-            OVALCachingFactory.savePlatformsVulnerablePackages(ovalRoot);
+            totalSavedPackages.addAndGet(OVALCachingFactory.savePlatformsVulnerablePackages(ovalRoot));
         });
+
+        if (totalDefinitions.get() > 0 && totalSavedPackages.get() == 0) {
+            LOG.warn("OVAL sync for {} {} parsed {} definitions from '{}' but extracted 0 vulnerable packages. " +
+                    "The OVAL feed format or criteria comments may have changed.",
+                    product.getOsFamily().fullname(), product.getOsVersion(), totalDefinitions.get(),
+                    ovalFile.getName());
+        }
     }
 
     /**

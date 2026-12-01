@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021 SUSE LLC
+ * Copyright (c) 2021--2026 SUSE LLC
  *
  * This software is licensed to you under the GNU General Public License,
  * version 2 (GPLv2). There is NO WARRANTY for this software, express or
@@ -8,9 +8,7 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
- * Red Hat trademarks are not licensed under GPLv2. No permission is
- * granted to use or replicate Red Hat trademarks that are incorporated
- * in this software or its documentation.
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 
 package com.redhat.rhn.taskomatic.task.payg;
@@ -65,6 +63,9 @@ public class PaygAuthDataProcessor {
     private static final Gson GSON = new GsonBuilder()
             .serializeNulls()
             .create();
+    public static final String SSL_CLIENT_CERT = "sslclientcert";
+    public static final String SSL_CLIENT_KEY = "sslclientkey";
+    public static final String SSL_CA_CERT = "sslcacert";
 
     /**
      * Will process the authentication data and cryptographic material and save it on the database.
@@ -136,20 +137,18 @@ public class PaygAuthDataProcessor {
             contentSource.setSourceUrl(new URI(uri.getScheme(), uri.getUserInfo(), uri.getHost(), uri.getPort(),
                     uri.getPath(), queryString, uri.getFragment()).toString());
 
-            if (repodata.containsKey("sslclientcert") &&
-                    cryptoKeyMap.containsKey(repodata.get("sslclientcert")) &&
-                    repodata.containsKey("sslclientkey") &&
-                    cryptoKeyMap.containsKey(repodata.get("sslclientkey")) &&
-                    repodata.containsKey("sslcacert") &&
-                    cryptoKeyMap.containsKey(repodata.get("sslcacert"))) {
-                SslContentSource sslCs = new SslContentSource(contentSource);
-                sslCs.setClientCert(cryptoKeyMap.get(repodata.get("sslclientcert")));
-                sslCs.setClientKey(cryptoKeyMap.get(repodata.get("sslclientkey")));
-                sslCs.setCaCert(cryptoKeyMap.get(repodata.get("sslcacert")));
-                contentSource.setSslSets(Set.of(sslCs));
+            if (repodata.containsKey(SSL_CLIENT_CERT) && cryptoKeyMap.containsKey(repodata.get(SSL_CLIENT_CERT)) &&
+                repodata.containsKey(SSL_CLIENT_KEY) && cryptoKeyMap.containsKey(repodata.get(SSL_CLIENT_KEY)) &&
+                repodata.containsKey(SSL_CA_CERT) && cryptoKeyMap.containsKey(repodata.get(SSL_CA_CERT))
+            ) {
+                SslCryptoKey clientCert = cryptoKeyMap.get(repodata.get(SSL_CLIENT_CERT));
+                SslCryptoKey clientKey = cryptoKeyMap.get(repodata.get(SSL_CLIENT_KEY));
+                SslCryptoKey caCert = cryptoKeyMap.get(repodata.get(SSL_CA_CERT));
+
+                contentSource.setSslContentSources(
+                        Set.of(new SslContentSource(contentSource, caCert, clientCert, clientKey)));
             }
-            else if (repodata.containsKey("sslclientcert") ||
-                    repodata.containsKey("sslclientkey")) {
+            else if (repodata.containsKey(SSL_CLIENT_CERT) || repodata.containsKey(SSL_CLIENT_KEY)) {
                 LOG.error("Repository has incomplete client certificate values: {}", repoIdent);
                 continue;
             }

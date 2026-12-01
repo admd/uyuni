@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -670,7 +672,7 @@ public class StringUtil {
      * Convert an incoming web-string (with \r\n EOL) to a Linux string (with \n
      * as EOL)
      * @param inWebStr string from a web form
-     * @return Linux-EOL'd-string TODO: This shoudl be generalized to handle
+     * @return Linux-EOL'd-string OLDTODO: This shoudl be generalized to handle
      * other kinds of non-Linux EOLs, so we can use it on uploaded files as well
      */
     public static String webToLinux(String inWebStr) {

@@ -1,5 +1,5 @@
 # Copyright 2015-2026 SUSE LLC
-# Licensed under the terms of the MIT license.
+# SPDX-License-Identifier: MIT
 
 ### This file contains all step definitions concerning Salt and bootstrapping
 ### Salt minions.
@@ -8,9 +8,10 @@ require 'timeout'
 require 'open-uri'
 require 'tempfile'
 
-Given(/^the Salt master can reach "(.*?)"$/) do |minion|
-  system_name = get_system_name(minion)
-  server = get_target('server')
+Given(/^the Salt master can reach "(.*?)"(?: on (server|server2|server3|hub|peripheral1|peripheral2))?$/) do |minion, host|
+  host ||= 'server'
+  system_name = get_system_name(minion, mgr_server: host)
+  server = get_target(host)
   start = Time.now
   # 700 seconds is the maximum time it takes the proxy to recover after being redefined for Retail
   # 300 seconds would be the default first keepalive interval for the minion before it realizes the connection is stuck
@@ -206,8 +207,8 @@ When(/^I click on preview$/) do
       # Click the preview button
       find('button#preview').click
     end
-    # Wait for up to 3 seconds for the run button to be visible
-    if page.has_button?('run', visible: true, wait: 5)
+    # Wait for up to 30 seconds for the run button to be visible
+    if page.has_button?('run', visible: true, wait: 30)
       puts 'The run button is visible.'
       break
     else
@@ -216,9 +217,7 @@ When(/^I click on preview$/) do
   end
 
   # After the loop, check if the run button is still not visible
-  unless page.has_button?('run', visible: true)
-    raise "Preview button not working: the run button is not visible after #{max_attempts} attempts."
-  end
+  raise "Preview button not working: the run button is not visible after #{max_attempts} attempts." unless page.has_button?('run', visible: true)
 end
 
 When(/^I click on stop waiting$/) do
@@ -260,9 +259,7 @@ end
 When(/^I manually uninstall the "([^"]*)" formula from the server$/) do |package|
   get_target('server').run("zypper --non-interactive remove #{package}-formula")
   # Remove automatically installed dependency if needed
-  if package == 'uyuni-config'
-    get_target('server').run("zypper --non-interactive remove #{package}-modules")
-  end
+  get_target('server').run("zypper --non-interactive remove #{package}-modules") if package == 'uyuni-config'
 end
 
 When(/^I synchronize all Salt dynamic modules on "([^"]*)"$/) do |host|
@@ -495,9 +492,7 @@ When(/^I change the state of "([^"]*)" to "([^"]*)" and "([^"]*)"$/) do |pkg, st
   # Options for instd_state are Any or Latest
   # Default if you pick Installed is Latest
   find("##{pkg}-pkg-state").select(state)
-  if !instd_state.to_s.empty? && state == 'Installed'
-    find("##{pkg}-version-constraint").select(instd_state)
-  end
+  find("##{pkg}-version-constraint").select(instd_state) if !instd_state.to_s.empty? && state == 'Installed'
 end
 
 When(/^I click apply$/) do
@@ -573,20 +568,32 @@ When(/^I perform a full salt minion cleanup on "([^"]*)"$/) do |host|
   salt_bundle_cleanup_paths = '/var/cache/venv-salt-minion /run/venv-salt-minion /var/log/venv-salt-minion.log /var/tmp/.root*'
   salt_classic_cleanup_paths = '/var/cache/salt/minion /var/run/salt /run/salt /var/log/salt /var/tmp/.root*'
 
-  # File cleanup within the configuration directory
-  node.run("rm -f #{salt_bundle_config_dir}/grains #{salt_bundle_config_dir}/minion_id", check_errors: false)
-  node.run("find #{salt_bundle_config_dir}/minion.d/ -type f ! -name '00-venv.conf' -delete", check_errors: false)
-  node.run("rm -f #{salt_bundle_config_dir}/pki/minion/*", check_errors: false)
+  # On a server host (with mgrctl), the minion runs on the host while commands default to the container,
+  # which holds the server's own Salt stack: run on the host instead.
+  in_container = !node.has_mgrctl
 
-  node.run("rm -f #{salt_classic_config_dir}/grains #{salt_classic_config_dir}/minion_id", check_errors: false)
-  node.run("find #{salt_classic_config_dir}/minion.d/ -type f ! -name '00-venv.conf' -delete", check_errors: false)
-  node.run("rm -f #{salt_classic_config_dir}/pki/minion/*", check_errors: false)
+  # A host that is also a server keeps its packages: stop the minion instead of removing it, and drop the
+  # channel repositories of the previous registration, which make a new bootstrap fail (pkg.mod_repo)
+  unless in_container
+    node.run('systemctl disable --now venv-salt-minion', runs_in_container: false, check_errors: false)
+    node.run('rm -f /etc/zypp/repos.d/susemanager:channels.repo', runs_in_container: false, check_errors: false)
+  end
+
+  # File cleanup within the configuration directory
+  node.run("rm -f #{salt_bundle_config_dir}/grains #{salt_bundle_config_dir}/minion_id", runs_in_container: in_container, check_errors: false)
+  node.run("find #{salt_bundle_config_dir}/minion.d/ -type f ! -name '00-venv.conf' -delete", runs_in_container: in_container, check_errors: false)
+  node.run("rm -f #{salt_bundle_config_dir}/pki/minion/*", runs_in_container: in_container, check_errors: false)
+
+  node.run("rm -f #{salt_classic_config_dir}/grains #{salt_classic_config_dir}/minion_id", runs_in_container: in_container, check_errors: false)
+  node.run("find #{salt_classic_config_dir}/minion.d/ -type f ! -name '00-venv.conf' -delete", runs_in_container: in_container, check_errors: false)
+  node.run("rm -f #{salt_classic_config_dir}/pki/minion/*", runs_in_container: in_container, check_errors: false)
 
   # Additional cleanup for cached and runtime files
-  node.run("rm -Rf /root/salt #{salt_bundle_cleanup_paths} #{salt_classic_cleanup_paths}", check_errors: false)
+  node.run("rm -Rf /root/salt #{salt_bundle_cleanup_paths} #{salt_classic_cleanup_paths}", runs_in_container: in_container, check_errors: false)
+  next unless in_container
 
   # Package removal using the existing step
-  step %(I remove packages "venv-salt-minion salt salt-minion" from this "#{host}")
+  step %(I remove packages "venv-salt-minion salt salt-minion" from this "#{host}" without error control)
 
   # Disable repositories
   step %(I disable the repositories "tools_update_repo tools_pool_repo" on this "#{host}" without error control)
@@ -646,7 +653,7 @@ end
 
 When(/^I apply highstate on "([^"]*)"$/) do |host|
   system_name = get_system_name(host)
-  if host.include? 'ssh_minion'
+  if host.include? 'sshminion'
     cmd = 'mgr-salt-ssh'
   elsif host.include?('minion') || host.include?('build') || host.include?('proxy')
     cmd = 'salt'

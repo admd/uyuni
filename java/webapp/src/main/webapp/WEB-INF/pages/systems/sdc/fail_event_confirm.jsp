@@ -1,3 +1,10 @@
+<%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
 <%@ taglib uri="http://struts.apache.org/tags-bean" prefix="bean" %>
 <%@ taglib uri="http://rhn.redhat.com/tags/list" prefix="rl" %>
 <%@ taglib uri="http://rhn.redhat.com/rhn" prefix="rhn" %>
@@ -18,7 +25,7 @@
     <rhn:csrf/>
 
     <p><bean:message key="system.event.failwarning"/></p>
-    <div class="form-group col-lg-6">
+    <div class="row col-lg-6">
         <label class="control-label">
             <rhn:required-field key = "system.event.faildescription"/>:
         </label>

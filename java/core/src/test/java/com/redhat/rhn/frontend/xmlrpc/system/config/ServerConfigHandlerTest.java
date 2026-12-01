@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -26,6 +28,7 @@ import com.redhat.rhn.common.hibernate.HibernateFactory;
 import com.redhat.rhn.common.validator.ValidatorException;
 import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionFactory;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.config.ConfigAction;
 import com.redhat.rhn.domain.action.config.ConfigRevisionAction;
 import com.redhat.rhn.domain.action.salt.ApplyStatesAction;
@@ -177,7 +180,7 @@ public class ServerConfigHandlerTest extends BaseHandlerTestCase {
                                     recentlyScheduledActions(regular, null, 1);
         ConfigAction ca = null;
         for (ScheduledAction action : actions) {
-            if (ActionFactory.TYPE_CONFIGFILES_DEPLOY.getName().
+            if (ActionFactory.lookupActionTypeByEnum(ActionTypeEnum.TYPE_CONFIGFILES_DEPLOY).getName().
                     equals(action.getTypeName())) {
                 ca = (ConfigAction)ActionManager.lookupAction(regular,
                         action.getId());

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021 SUSE LLC
+ * Copyright (c) 2021--2026 SUSE LLC
  *
  * This software is licensed to you under the GNU General Public License,
  * version 2 (GPLv2). There is NO WARRANTY for this software, express or
@@ -8,13 +8,12 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
- * Red Hat trademarks are not licensed under GPLv2. No permission is
- * granted to use or replicate Red Hat trademarks that are incorporated
- * in this software or its documentation.
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 package com.redhat.rhn.manager.content.ubuntu;
 
 import com.redhat.rhn.common.conf.Config;
+import com.redhat.rhn.common.conf.ConfigDefaults;
 import com.redhat.rhn.common.util.TimeUtils;
 import com.redhat.rhn.common.util.http.HttpClientAdapter;
 import com.redhat.rhn.domain.channel.Channel;
@@ -37,6 +36,7 @@ import com.redhat.rhn.manager.content.MgrSyncUtils;
 import com.redhat.rhn.manager.errata.ErrataManager;
 
 import com.suse.manager.reactor.utils.OptionalTypeAdapterFactory;
+import com.suse.salt.netapi.parser.XorTypeAdapterFactory;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -46,6 +46,7 @@ import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
 
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.http.HttpResponse;
 import org.apache.http.HttpStatus;
 import org.apache.http.client.methods.HttpGet;
@@ -84,8 +85,9 @@ public class UbuntuErrataManager {
         return Config.get().getString(ContentSyncManager.RESOURCE_PATH, null) != null;
     }
 
-    private static final Gson GSON = new GsonBuilder()
+    static final Gson GSON = new GsonBuilder()
             .registerTypeAdapterFactory(new OptionalTypeAdapterFactory())
+            .registerTypeAdapterFactory(new XorTypeAdapterFactory())
             .registerTypeAdapter(Instant.class, new TypeAdapter<Instant>() {
                 @Override
                 public void write(JsonWriter jsonWriter, Instant instant) {
@@ -175,24 +177,27 @@ public class UbuntuErrataManager {
         }
     }
 
-    private static Stream<Entry> parseUbuntuErrata(Map<String, UbuntuErrataInfo> errataInfo, Set<String> packageNames) {
-        return errataInfo.values().stream().flatMap(ubuntuErrataInfo -> {
-            String description = ubuntuErrataInfo.getDescription().length() > 4000 ?
-                    ubuntuErrataInfo.getDescription().substring(0, 4000) :
-                    ubuntuErrataInfo.getDescription();
+    static Stream<Entry> parseUbuntuErrata(Map<String, UbuntuErrataInfo> errataInfo, Set<String> packageNames) {
+        return errataInfo.entrySet().stream().flatMap(entry -> {
+            UbuntuErrataInfo ubuntuErrataInfo = entry.getValue();
+
+            // fallback to key if id is not present
+            String errataId = Objects.requireNonNullElseGet(ubuntuErrataInfo.getId(), () -> entry.getKey());
+            String description = StringUtils.truncate(ubuntuErrataInfo.getDescription(), 4000);
             boolean reboot = ubuntuErrataInfo.getAction().map(a -> a.contains("you need to reboot")).orElse(false);
+
             List<Tuple3<String, String, List<String>>> packageData = ubuntuErrataInfo.getReleases().entrySet().stream()
                     .flatMap(release ->
-                            release.getValue().getBinaries().entrySet().stream().flatMap(binary -> {
+                            release.getValue().getPackageMap().entrySet().stream().flatMap(binary -> {
                                 String name = binary.getKey();
                                 if (!packageNames.contains(name)) {
                                     return Stream.empty();
                                 }
-                                String version = binary.getValue().getVersion();
+                                String version = binary.getValue();
 
                                 List<String> archs = release.getValue().getArchs()
+                                        .entrySet()
                                         .stream()
-                                        .flatMap(m -> m.entrySet().stream())
                                         .flatMap(a -> {
                                             String arch = a.getKey();
                                             boolean hasArchPkg = a.getValue().getUrls().entrySet().stream()
@@ -207,18 +212,21 @@ public class UbuntuErrataManager {
                                                     else {
                                                         return Stream.empty();
                                                     }
-                                                }).collect(Collectors.toList());
+                                        })
+                                        .collect(Collectors.toList());
+
                                 return Stream.of(new Tuple3<>(name, version, archs));
                             })
-                    ).collect(Collectors.toList());
+                    )
+                    .collect(Collectors.toList());
 
             if (packageData.isEmpty()) {
                 // Skip Errata when we have no matching packages
-                LOG.debug("Skipping errata without matching packages: {}", ubuntuErrataInfo.getId());
+                LOG.debug("Skipping errata without matching packages: {}", errataId);
                 return Stream.empty();
             }
             return Stream.of(new Entry(
-                    ubuntuErrataInfo.getId(),
+                    errataId,
                     ubuntuErrataInfo.getCves(),
                     ubuntuErrataInfo.getSummary(),
                     ubuntuErrataInfo.getIsummary().orElse("-"),
@@ -228,9 +236,8 @@ public class UbuntuErrataManager {
                     packageData));
         });
     }
-
     private static Map<String, UbuntuErrataInfo> getUbuntuErrataInfo() throws IOException {
-        String jsonDBUrl = "https://usn.ubuntu.com/usn-db/database.json";
+        String jsonDBUrl = ConfigDefaults.get().getUbuntuErrataDbDownloadUrl();
         if (isFromDir()) {
             URI uri = MgrSyncUtils.urlToFSPath(jsonDBUrl, "");
             try (
@@ -287,7 +294,7 @@ public class UbuntuErrataManager {
      * @param packagesMap Map of deb packages by their corresponding channel
      * @param ubuntuErrataInfo list of ubuntu errata entries
      */
-    public static void processUbuntuErrata(Map<Channel, Set<PackageDto>> packagesMap, Stream<Entry> ubuntuErrataInfo) {
+    static void processUbuntuErrata(Map<Channel, Set<PackageDto>> packagesMap, Stream<Entry> ubuntuErrataInfo) {
         Set<Errata> changedErrata = new HashSet<>();
         TimeUtils.logTime(LOG, "writing erratas to db", () -> ubuntuErrataInfo.flatMap(entry -> {
             Map<Channel, Set<PackageDto>> matchingPackagesByChannel =
@@ -367,11 +374,15 @@ public class UbuntuErrataManager {
                                 org.orElseGet(OrgFactory::getSatelliteOrg)))
                         .collect(Collectors.toSet());
                 if (errata.getPackages() == null) {
-                    errata.setPackages(packages);
+                    errata.replacePackages(packages);
                     changedErrata.add(errata);
                 }
-                else if (errata.getPackages().addAll(packages)) {
-                    changedErrata.add(errata);
+                else {
+                    int packageCount = errata.getPackages().size();
+                    errata.addPackages(packages);
+                    if (errata.getPackages().size() > packageCount) {
+                        changedErrata.add(errata);
+                    }
                 }
 
                 Set<Channel> matchingChannels = e.getValue().entrySet().stream()
@@ -379,7 +390,9 @@ public class UbuntuErrataManager {
                         .map(Map.Entry::getKey)
                         .collect(Collectors.toSet());
 
-                if (errata.getChannels().addAll(matchingChannels)) {
+                int channelCount = errata.getChannels().size();
+                matchingChannels.forEach(channel -> channel.addErrata(errata));
+                if (errata.getChannels().size() > channelCount) {
                     changedErrata.add(errata);
                 }
 

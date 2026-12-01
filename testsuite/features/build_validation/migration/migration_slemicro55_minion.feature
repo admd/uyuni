@@ -1,5 +1,5 @@
 # Copyright (c) 2025-2026 SUSE LLC
-# Licensed under the terms of the MIT license.
+# SPDX-License-Identifier: MIT
 
 @slemicro55_minion
 # SL Micro 6.2 is reposynched even if there is no SL Micro 6.2 minion deployed
@@ -8,8 +8,9 @@ Feature: Migrate a SLE Micro 5.5 Salt minion to SL Micro 6.2
   Scenario: Log in as admin user
     Given I am authorized for the "Admin" section
 
-  Scenario: Prerequisite: update OS zypper to the latest version
+  Scenario: Prerequisite: update zypper and venv-salt-minion to the latest version
     When I upgrade "zypper" on "slemicro55_minion" using the API
+    And I upgrade "venv-salt-minion" on "slemicro55_minion" using the API if needed
 
   Scenario: Prerequisite: Reboot the slemicro 5.5 after updating zypper
     When I reboot the "slemicro55_minion" host through SSH, waiting until it comes back
@@ -23,7 +24,7 @@ Feature: Migrate a SLE Micro 5.5 Salt minion to SL Micro 6.2
     When I choose "SUSE Linux Micro 6.2 x86_64" radio button
     And I click on "Select Channels"
     When I select the channel "Custom Channel for slmicro62_minion"
-    And I select the channel "ManagerTools-SLE-16 for x86_64"
+    And I select the channel "Multi-Linux-ManagerTools-SLE-16 for x86_64 6.2"
     And I check "allowVendorChange"
     And I click on "Schedule Migration"
     Then I should see a "Product Migration - Confirm" text
@@ -46,11 +47,11 @@ Feature: Migrate a SLE Micro 5.5 Salt minion to SL Micro 6.2
     When I follow "Software" in the content area
     And I follow "Software Channels" in the content area
     And I wait until I do not see "Loading..." text
-    Then I should see the child channel "ManagerTools-SLE-16 for x86_64" "selected"
+    Then I should see the child channel "Multi-Linux-ManagerTools-SLE-16 for x86_64 6.2" "selected"
 
   Scenario: Detect latest Salt changes on the SLE Micro minion
     When I query latest Salt changes on "slemicro55_minion"
 
   Scenario: Check events history for failures on the SLE Micro minion
     Given I am on the Systems overview page of this "slemicro55_minion"
-    Then I check for failed events on history event page
+    Then I check for failed events on history event page since the "Product Migration" event

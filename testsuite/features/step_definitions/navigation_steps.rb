@@ -1,5 +1,5 @@
 # Copyright (c) 2010-2026 SUSE LLC.
-# Licensed under the terms of the MIT license.
+# SPDX-License-Identifier: MIT
 
 ### This file contains the definitions for all steps concerning navigation through the Web UI
 ### as well as validating the UI output.
@@ -17,6 +17,15 @@ end
 Then(/^I should not see a "(.*)" text in the content area$/) do |text|
   within('#spacewalk-content') do
     raise ScriptError, "Text '#{text}' found" unless has_no_content?(text)
+  end
+end
+
+Then(/^I should (not )?see the "(.*)" alert (danger|warning)$/) do |negative, message, alert_type|
+  selector = "div.alert.alert-#{alert_type}"
+  if negative
+    raise ScriptError, "Alert #{alert_type} '#{message}' found" unless has_no_css?(selector, text: message)
+  else
+    raise ScriptError, "Alert #{alert_type} '#{message}' not found" unless has_css?(selector, text: message)
   end
 end
 
@@ -48,6 +57,10 @@ When(/^I wait at most (\d+) seconds until I see "([^"]*)" text$/) do |seconds, t
   raise ScriptError, "Text '#{text}' not found" unless check_text?(text, timeout: seconds.to_i)
 end
 
+When(/^I wait at most (\d+) seconds until I see "([^"]*)" text but do not see "([^"]*)" text$/) do |seconds, text, stopper|
+  raise ScriptError, "Text '#{text}' not found or '#{stopper}' appeared" unless check_text?(text, stopper: stopper, timeout: seconds.to_i)
+end
+
 When(/^I wait until I see "([^"]*)" text or "([^"]*)" text(?:, (refreshing the page))?$/) do |text1, text2, refresh_option|
   if refresh_option
     # refreshing the page
@@ -63,11 +76,11 @@ When(/^I wait until I see "([^"]*)" text or "([^"]*)" text(?:, (refreshing the p
   end
 end
 
-When(/^I wait until I see "([^"]*)" (text|regex), refreshing the page$/) do |text, type|
+When(/^I wait (?:at most (\d+) seconds )?until I see "([^"]*)" (text|regex), refreshing the page$/) do |seconds, text, type|
   text = Regexp.new(text) if type == 'regex'
   next if has_content?(text, wait: 3)
 
-  repeat_until_timeout(message: "Couldn't find text '#{text}'") do
+  repeat_until_timeout(message: "Couldn't find text '#{text}'", timeout: seconds ? seconds.to_i : DEFAULT_TIMEOUT) do
     break if has_content?(text, wait: 3)
 
     refresh_page
@@ -156,19 +169,24 @@ Then(/^I wait until I see the (VNC|spice) graphical console$/) do |type|
     break if find(:xpath, '//canvas')
 
     # If the connection failed try reloading since the VM may not have been ready
-    if find(:xpath, '//*[contains(@class, "modal-title") and text() = "Failed to connect"]')
-      refresh_page
-    end
+    refresh_page if find(:xpath, '//*[contains(@class, "modal-title") and text() = "Failed to connect"]')
   end
 end
 
 When(/^I switch to last opened window$/) do
-  page.driver.browser.switch_to.window(page.driver.browser.window_handles.last)
+  # Playwright registers new tab handles asynchronously after a target="_blank" click.
+  # Poll briefly so windows.last is the new tab, not the current one.
+  repeat_until_timeout(message: 'No new window was opened', timeout: 10) do
+    break if windows.count > 1
+
+    sleep 0.3
+  end
+  switch_to_window(windows.last)
 end
 
 When(/^I close the last opened window$/) do
-  page.driver.browser.close
-  page.driver.browser.switch_to.window(page.driver.browser.window_handles.first)
+  current_window.close
+  switch_to_window(windows.first)
 end
 
 #
@@ -214,7 +232,11 @@ When(/^I select "([^"]*)" from "([^"]*)"$/) do |option, field|
 end
 
 When(/^I select the parent channel for the "([^"]*)" from "([^"]*)"$/) do |client, from|
-  client = 'proxy_nontransactional' if client == 'proxy' && !$is_transactional_server
+  # The proxy's base channel follows the proxy's own OS, not the server's.
+  # In hub topologies the proxies are proxy2 and proxy3.
+  if client.match?(/\Aproxy[23]?\z/)
+    client = host_transactional?(client) ? 'proxy' : 'proxy_nontransactional'
+  end
   select(BASE_CHANNEL_BY_CLIENT[product][client], from: from, exact: false)
 end
 
@@ -305,14 +327,18 @@ end
 
 # Go back in the browser history
 When(/^I go back$/) do
-  page.driver.go_back
+  page.go_back
 end
 
 #
-# Click on a button
+# Click on a button or a link styled as a button (e.g. <a class="btn">)
 #
 When(/^I click on "([^"]*)"$/) do |text|
-  click_button_and_wait(text, match: :first)
+  begin
+    click_button_and_wait(text, match: :first)
+  rescue Capybara::ElementNotFound
+    click_link_and_wait(text, match: :first, force: true)
+  end
 end
 
 #
@@ -331,8 +357,8 @@ end
 # Click on a button which appears inside of <div> with
 # the given "id"
 When(/^I click on "([^"]*)" in element "([^"]*)"$/) do |text, element_id|
-  within(:xpath, "//div[@id=\"#{element_id}\"]") do
-    click_button_and_wait(text, match: :first)
+  page.driver.with_playwright_page do |pw_page|
+    pw_page.locator("##{element_id} button:visible", hasText: text).first.click(force: true)
   end
 end
 
@@ -340,7 +366,7 @@ end
 # Click on a button and confirm in alert box
 When(/^I click on "([^"]*)" and confirm$/) do |text|
   begin
-    accept_alert do
+    accept_alert(wait: Capybara.default_max_wait_time) do
       step %(I click on "#{text}")
     end
   rescue Capybara::ModalNotFound
@@ -351,7 +377,7 @@ end
 # Click on a button and confirm in alert box
 When(/^I click on "([^"]*)" and confirm alert box$/) do |text|
   begin
-    accept_confirm do
+    accept_confirm(wait: Capybara.default_max_wait_time) do
       click_button(text)
     end
   rescue Capybara::ModalNotFound
@@ -404,8 +430,13 @@ end
 When(/^I follow "([^"]*)" on "(.*?)" row$/) do |text, host|
   system_name = get_system_name(host)
   xpath_query = "//tr[td[contains(.,'#{system_name}')]]//a[contains(., '#{text}')]"
-  element = find_and_wait_click(:xpath, xpath_query)
-  element.click
+  # Use a Playwright locator instead of caching a Capybara element: the row's table can
+  # re-render between find and click, and capybara-playwright-driver raises
+  # StaleReferenceError on a detached cached node (same root cause as BUG-026).
+  # wait_for_page_transition replaces the Senna-transition wait that the cached element's
+  # CapybaraNodeElementExtension#click used to provide.
+  page.driver.with_playwright_page { |pw_page| pw_page.locator(xpath_query).click }
+  wait_for_page_transition
 end
 
 When(/^I enter "(.*?)" in the editor$/) do |arg1|
@@ -416,43 +447,8 @@ end
 # Menu links
 #
 
-# Menu path link
 When(/^I follow the left menu "([^"]*)"$/) do |menu_path|
-  # split menu levels separated by '>' character
-  menu_levels = menu_path.split('>').map(&:strip)
-
-  # define reusable patterns
-  prefix_path = '//aside/div[@id=\'nav\']/nav'
-  link_path = '/ul/li/div/a[contains(.,\'%s\')]'
-  parent_wrapper_path = '/parent::div'
-  parent_level_path = '/parent::li'
-
-  # point the target to the nav menu
-  target_link_path = prefix_path
-
-  menu_levels.each_with_index do |menu_level, index|
-    # append the current target link and replace the placeholder with the current level value
-    target_link_path += (link_path % menu_level)
-    # if this is the last element of the path
-    break if index == (menu_levels.count - 1)
-
-    # open the submenu if needed
-    begin
-      unless find(:xpath, target_link_path + parent_wrapper_path + parent_level_path)[:class]&.include?('open')
-        find(:xpath, target_link_path + parent_wrapper_path).click
-        # wait for the 'open' class to be applied before navigating into the submenu
-        find(:xpath, "#{target_link_path}#{parent_wrapper_path}#{parent_level_path}[contains(@class,'open')]")
-      end
-    rescue NoMethodError
-      warn 'The browser session seems broken. See debug details below:'
-      warn "target_link_path=#{target_link_path}, parent_wrapper_path=#{parent_wrapper_path}, parent_level_path=#{parent_level_path}"
-      step 'I am authorized for the "Admin" section'
-    end
-    # point the target to the current menu level
-    target_link_path += parent_wrapper_path + parent_level_path
-  end
-  # finally go to the target page
-  find_and_wait_click(:xpath, target_link_path).click
+  follow_left_menu(menu_path)
 end
 
 #
@@ -477,6 +473,11 @@ When(/^I go to the home page$/) do
   visit Capybara.app_host
 end
 
+# Open a server path directly, without the menu, e.g. to check that a page is denied
+When(/^I visit the "([^"]*)" path$/) do |path|
+  visit(path)
+end
+
 Given(/^I access the host the first time$/) do
   visit Capybara.app_host
   raise ScriptError, "Text 'Create #{product} Administrator' not found" unless check_text?("Create #{product} Administrator")
@@ -497,9 +498,11 @@ Given(/^I am authorized for the "([^"]*)" section$/) do |section|
 end
 
 # access the clients
-Given(/^I am on the Systems overview page of this "([^"]*)"$/) do |host|
+Given(/^I am on the Systems overview page of this "([^"]*)"(?: on (server|server2|server3|hub|peripheral1|peripheral2))?$/) do |host, mgr_server|
+  mgr_server ||= 'server'
+  switch_to_server(mgr_server)
   node = get_target(host)
-  system_id = get_system_id(node)
+  system_id = get_system_id(node, mgr_server: mgr_server)
   overview_page = "/rhn/systems/details/Overview.do?sid=#{system_id}"
   visit(overview_page)
   # An automated refresh from the software might return another page (race condition)
@@ -532,6 +535,10 @@ When(/^I enter the hostname of "([^"]*)" as "([^"]*)"$/) do |host, field|
   system_name = get_system_name(host)
   log "The hostname of #{host} is #{system_name}"
   step %(I enter "#{system_name}" as "#{field}")
+end
+
+When(/^I enter the SSH port of "([^"]*)" as "([^"]*)"$/) do |host, field|
+  fill_in(field, with: get_target(host).port.to_s, fill_options: { clear: :backspace })
 end
 
 When(/^I select the hostname of "([^"]*)" from "([^"]*)"((?: if present)?)$/) do |host, field, if_present|
@@ -606,35 +613,7 @@ end
 # login, logout steps
 
 Given(/^I am authorized as "([^"]*)" with password "([^"]*)"$/) do |user, passwd|
-  # Save the user and password in global variables to be used by the API calls
-  $current_user = user
-  $current_password = passwd
-  begin
-    page.reset!
-  rescue NoMethodError => e
-    log "The browser session could not be cleaned because there is no browser available: #{e.message}"
-    capybara_register_driver
-  rescue StandardError => e
-    log "The browser session could not be cleaned for unknown issue: #{e.message}"
-    capybara_register_driver
-  ensure
-    visit Capybara.app_host
-  end
-  next if all(:xpath, "//header//span[text()='#{$current_user}']", wait: 0).any?
-
-  begin
-    find(:xpath, '//header//i[@class=\'fa fa-sign-out\']').click
-  rescue Capybara::ElementNotFound, NoMethodError
-    # No need to logout
-  end
-
-  raise ScriptError, 'Login page is not correctly loaded' unless has_field?('username')
-
-  fill_in('username', with: $current_user)
-  fill_in('password', with: $current_password)
-  click_button_and_wait('Sign In', match: :first)
-
-  step 'I should be logged in'
+  login_as_user(user, passwd)
 end
 
 Given(/^I am authorized$/) do
@@ -908,13 +887,12 @@ Then(/^I check the row with the "([^"]*)" text$/) do |text|
 end
 
 When(/^I check the first patch in the list, that does not require a reboot$/) do
-  row = find(:xpath, '//section//div[@class=\'table-responsive\']//tr', match: :first)
-  reboot_required = row.has_xpath?('.//*[contains(@title,\'Reboot Required\')]')
-  if reboot_required
-    step 'I check the second row in the list'
-  else
-    step 'I check the first row in the list'
+  within(:xpath, '//section') do
+    row = find(:xpath, '//div[contains(@class, \'table-responsive\')]//tr[.//td][not(.//*[contains(@title, \'Reboot Required\')])]', match: :first)
+    row.find(:xpath, './/input[@type=\'checkbox\']', match: :first).set(true)
   end
+rescue Capybara::ElementNotFound
+  step 'I check the first row in the list'
 end
 
 When(/^I click on the Legal button$/) do
@@ -930,24 +908,18 @@ When(/^I click on the clear SSM button$/) do
 end
 
 When(/^I click on the filter button$/) do
-  find_and_wait_click('button.spacewalk-button-filter').click
-  has_text?('is filtered', wait: 10)
+  page.driver.with_playwright_page { |pw_page| pw_page.locator('button.spacewalk-button-filter').click }
+  raise ScriptError, "Filter was not applied: 'filtered' text did not appear" unless check_text?('filtered', timeout: 20)
 end
 
 Then(/^I click on the filter button until page does not contain "([^"]*)" text$/) do |text|
+  # Use a Playwright locator instead of Capybara's find() so the button is re-resolved from the
+  # DOM on every click iteration. After the list re-renders the old DOM node is detached, but a
+  # locator picks up the new one automatically -- no StaleElementReference or DOM-detachment errors.
   repeat_until_timeout(message: "'#{text}' still found") do
     break unless check_text?(text)
 
-    begin
-      find('button.spacewalk-button-filter').click
-      check_text?('is filtered')
-    rescue Capybara::ElementNotFound,
-           Selenium::WebDriver::Error::StaleElementReferenceError,
-           Selenium::WebDriver::Error::NoSuchElementError,
-           NoMethodError
-
-      # page mid-navigation, retry
-    end
+    page.driver.with_playwright_page { |pw_page| pw_page.locator('button.spacewalk-button-filter').click }
   end
 end
 
@@ -955,16 +927,7 @@ Then(/^I click on the filter button until page does contain "([^"]*)" text$/) do
   repeat_until_timeout(message: "'#{text}' was not found") do
     break if check_text?(text)
 
-    begin
-      find('button.spacewalk-button-filter').click
-      check_text?('is filtered')
-    rescue Capybara::ElementNotFound,
-           Selenium::WebDriver::Error::StaleElementReferenceError,
-           Selenium::WebDriver::Error::NoSuchElementError,
-           NoMethodError
-
-      # page mid-navigation, retry
-    end
+    page.driver.with_playwright_page { |pw_page| pw_page.locator('button.spacewalk-button-filter').click }
   end
 end
 
@@ -992,7 +955,7 @@ When(/^I enter "([^"]*)" as the filtered channel name$/) do |input|
 end
 
 When(/^I enter "([^"]*)" as the filtered product description$/) do |input|
-  find('input[name=\'product-description-filter\']').set(input)
+  filter_products_by_description(input)
 end
 
 When(/^I enter "([^"]*)" as the filtered XCCDF result type$/) do |input|
@@ -1005,6 +968,11 @@ end
 
 When(/^I enter "([^"]*)" as the filtered formula name$/) do |input|
   find('input[placeholder=\'Filter by formula name\']').set(input)
+end
+
+When(/^I filter "([^"]*)" username$/) do |input|
+  find('input[placeholder=\'Filter by Username: \']').set(input)
+  step 'I click on the filter button'
 end
 
 When(/^I enter the package for "([^"]*)" as the filtered package name$/) do |host|
@@ -1043,14 +1011,14 @@ end
 
 When(/^I check the second row in the list$/) do
   within(:xpath, '//section') do
-    row = find(:xpath, '//div[@class=\'table-responsive\']//tr[2]/td', match: :first)
+    row = find(:xpath, '(//div[contains(@class, \'table-responsive\')]//tr[.//td])[2]', match: :first)
     row.find(:xpath, './/input[@type=\'checkbox\']', match: :first).set(true)
   end
 end
 
 When(/^I check the first row in the list$/) do
   within(:xpath, '//section') do
-    row = find(:xpath, '//div[@class=\'table-responsive\']//tr[.//td]', match: :first)
+    row = find(:xpath, '//div[contains(@class, \'table-responsive\')]//tr[.//td]', match: :first)
     row.find(:xpath, './/input[@type=\'checkbox\']', match: :first).set(true)
   end
 end
@@ -1096,21 +1064,21 @@ end
 # Test if a radio button is checked
 #
 Then(/^radio button "([^"]*)" should be checked$/) do |arg1|
-  raise ScriptError, "#{arg1} is unchecked" unless has_checked_field?(arg1)
+  raise ScriptError, "#{arg1} is unchecked" unless has_checked_field?(arg1, disabled: :all)
 end
 
 #
 # Test if a checkbox is checked
 #
 Then(/^I should see "([^"]*)" as checked$/) do |arg1|
-  raise ScriptError, "#{arg1} is unchecked" unless has_checked_field?(arg1)
+  raise ScriptError, "#{arg1} is unchecked" unless has_checked_field?(arg1, disabled: :all)
 end
 
 #
 # Test if a checkbox is unchecked
 #
 Then(/^I should see "([^"]*)" as unchecked$/) do |arg1|
-  raise ScriptError, "#{arg1} is checked" unless has_unchecked_field?(arg1)
+  raise ScriptError, "#{arg1} is checked" unless has_unchecked_field?(arg1, disabled: :all)
 end
 
 #
@@ -1170,12 +1138,7 @@ When(/^I click on "([^"]*)" in "([^"]*)" modal$/) do |btn, title|
   # We wait until the element is not shown, because
   # the fade out animation might still be in progress
   repeat_until_timeout(message: "The #{title} modal dialog is still present") do
-    begin
-      break if has_no_xpath?(path, wait: 1)
-    rescue Selenium::WebDriver::Error::StaleElementReferenceError
-      # We need to consider the case that after obtaining the element it is detached from the page document
-      break
-    end
+    break if has_no_xpath?(path, wait: 1)
   end
 end
 
@@ -1196,6 +1159,11 @@ end
 # Check the Blackbox Exporter in the Prometheus formula
 When(/^I check the blackbox exporter$/) do
   step 'I check "prometheus#blackbox_exporter#enabled"'
+end
+
+# Check the reinstall packages option in the Liberate formula
+When(/^I check the reinstall packages option of the liberate formula$/) do
+  step 'I check "liberate#reinstall_packages"'
 end
 
 # Navigate to a service endpoint
@@ -1226,6 +1194,10 @@ When(/^I enter the "([^"]*)" hostname as the Prometheus URL$/) do |host|
   step %(I enter "http://#{node.full_hostname}:9090" as "Prometheus URL")
 end
 
+When(/^I enter the URL of the "([^"]*)" key provided by the server as "([^"]*)"$/) do |key, field|
+  fill_in(field, with: "https://#{get_target('server').full_hostname}/pub/#{key}", fill_options: { clear: :backspace })
+end
+
 When(/^I select the next maintenance window$/) do
   find(:xpath, '//select[@id=\'maintenance-window-select\']/option', match: :first).select_option
 end
@@ -1236,7 +1208,21 @@ When(/^I enter the controller hostname as the redfish server address$/) do
 end
 
 When(/^I clear browser cookies$/) do
-  page.driver.browser.manage.delete_all_cookies
+  page.driver.with_playwright_page { |pw_page| pw_page.context.clear_cookies }
+end
+
+# Click a link that triggers a browser download and persist it to /tmp/downloads.
+# Playwright has no "default download directory" (unlike the old Selenium Chrome preference).
+# Best practice: drop to the native Playwright page and trigger the click inside expect_download
+# with a native locator. Mixing Capybara DSL inside the download wait is a known flakiness source.
+When(/^I download the file by following "([^"]*)"$/) do |link|
+  # capybara-playwright-driver's built-in on('download') handler auto-saves every download to
+  # Capybara.save_path (set to /tmp/downloads in env.rb). Just trigger it; the following
+  # "wait until file ... exists" step confirms completion. Manually waiting/saving here as well
+  # double-handles the same Download object and is a known flakiness/hang source.
+  page.driver.with_playwright_page do |pw_page|
+    pw_page.get_by_role('link', name: link).click
+  end
 end
 
 When(/^I close the modal dialog$/) do
@@ -1244,13 +1230,7 @@ When(/^I close the modal dialog$/) do
 end
 
 When(/^I refresh the page$/) do
-  begin
-    accept_prompt do
-      execute_script 'window.location.reload()'
-    end
-  rescue Capybara::ModalNotFound
-    # ignored
-  end
+  refresh_page
 end
 
 When(/^I make a list of the existing systems$/) do
@@ -1296,12 +1276,12 @@ end
 When(/^I click on the search button$/) do
   click_button_and_wait('Search', match: :first)
   # after a search reindex, the UI will show a "Could not connect to search server" followed by a false "No matches found" for a while
-  if has_text?('Could not connect to search server.', wait: 0)
+  if has_text?('Could not connect to search server.', wait: IMMEDIATE_WAIT)
     repeat_until_timeout(message: 'Could not perform a successful search after reindexation', timeout: 10) do
-      break unless has_text?('Could not connect to search server.', wait: 0) || has_text?('No matches found', wait: 0)
+      break unless has_text?('Could not connect to search server.', wait: IMMEDIATE_WAIT) || has_text?('No matches found', wait: IMMEDIATE_WAIT)
 
       sleep 1
-      click_button('Search', match: :first, wait: false)
+      click_button('Search', match: :first, wait: IMMEDIATE_WAIT)
     end
   end
 end
@@ -1420,8 +1400,69 @@ Then(/^the following restrictions should be (enabled|disabled):$/) do |expected_
     raise "Unknown restriction: #{restriction}" unless checkbox_id
 
     actual = checkbox_state(checkbox_id)
-    unless actual == expected_checkbox_state
-      raise "Expected '#{restriction}' to be #{expected_checkbox_state}, but was #{actual}"
+    raise "Expected '#{restriction}' to be #{expected_checkbox_state}, but was #{actual}" unless actual == expected_checkbox_state
+  end
+end
+
+When(/^I bootstrap "([^"]*)" via the UI$/) do |host|
+  system_name = get_system_name(host)
+  errors = ['Unable to bootstrap', 'Server error, please check log files', 'Internal Server Error', 'Service Unavailable']
+
+  step 'I follow the left menu "Systems > Bootstrapping"'
+  raise ScriptError, 'Bootstrap page did not load' unless has_text?('Bootstrap Minions', wait: 30)
+
+  step 'I check "manageWithSSH"'
+  step "I enter the hostname of \"#{host}\" as \"hostname\""
+  step 'I enter "linux" as "password"'
+  step 'I click on "Bootstrap"'
+
+  result = :timeout
+  start_time = Time.now
+  while Time.now - start_time <= 360
+    if has_text?('Bootstrap process initiated.', wait: 5) || has_text?('seems to already exist', wait: 0)
+      result = :success
+      break
+    end
+    error = errors.find { |e| has_text?(e, wait: 0) }
+    if error
+      log "Bootstrap error: '#{error}' after #{(Time.now - start_time).to_i}s"
+      break
     end
   end
+
+  unless result == :success
+    poll_start = Time.now
+    registered = false
+    while (Time.now - poll_start) < 360
+      sleep 60
+      step 'I follow the left menu "Systems > System List > All"'
+      next unless has_text?(system_name, wait: 10)
+
+      log "#{system_name} appeared after #{(Time.now - poll_start).to_i}s polling"
+      registered = true
+      break
+    end
+    raise ScriptError, "Bootstrap failed for #{host} — system not registered" unless registered
+  end
+end
+
+Given(/^"([^"]*)" is not already registered$/) do |host|
+  system_name = get_system_name(host)
+  pending if $api_test.system.search_by_name(system_name).any?
+end
+
+When(/^I drag the ranking item "([^"]*)" below "([^"]*)"$/) do |item, target|
+  item_xpath = "//div[contains(@class, 'list-group-item')][contains(@data-id, '#{item}')]"
+  target_xpath = "//div[contains(@class, 'list-group-item')][contains(@data-id, '#{target}')]"
+  # jQuery UI sortable reacts to real mouse movements, so Capybara's drag_to is not enough
+  page.driver.with_playwright_page do |playwright_page|
+    source_box = playwright_page.locator("xpath=#{item_xpath}").bounding_box
+    target_box = playwright_page.locator("xpath=#{target_xpath}").bounding_box
+    playwright_page.mouse.move(source_box['x'] + (source_box['width'] / 2), source_box['y'] + (source_box['height'] / 2))
+    playwright_page.mouse.down
+    playwright_page.mouse.move(target_box['x'] + (target_box['width'] / 2), target_box['y'] + (target_box['height'] * 0.8), steps: 15)
+    playwright_page.mouse.up
+  end
+  below_xpath = "#{target_xpath}/following-sibling::div[contains(@data-id, '#{item}')]"
+  raise ScriptError, "'#{item}' is not below '#{target}' in the ranking list" unless page.has_xpath?(below_xpath, wait: 5)
 end

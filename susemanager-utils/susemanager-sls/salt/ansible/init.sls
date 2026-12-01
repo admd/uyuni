@@ -1,17 +1,19 @@
-# Ansible Control Node prerequisities state
+# SPDX-FileCopyrightText: 2026 SUSE LLC
 #
-# Copyright (c) 2017 - 2021 SUSE LLC
-
-{% if pillar['addon_group_types'] is defined and 'ansible_control_node' in pillar['addon_group_types'] %}
-{%- set ansible_installed = salt['pkg.info_installed']('ansible-core', 'ansible', attr='version', failhard=False) %}
-{%- set ansible_installed = 'ansible-core' in ansible_installed or 'ansible' in ansible_installed %}
-mgr_ansible_installed:
-  pkg.installed:
-    - pkgs:
-{%- if 'ansible-core' in salt['pkg.list_repo_pkgs']() %}
-      - ansible-core
-{%- else %}
-      - ansible
+# SPDX-License-Identifier: Apache-2.0
+{%- if not grains.get('transactional', False) %}
+include:
+  - ansible.prereq
 {%- endif %}
-    - unless: test '{{ ansible_installed }}' = True
+
+{%- if pillar['addon_group_types'] is defined and 'ansible_control_node' in pillar['addon_group_types'] %}
+{%- if 'ansible.targets' in salt %}
+mgr_ansible_inventory_refresh:
+  module.run:
+    - name: event.send
+    - tag: salt/beacon/{{ grains['id'] }}/inotify//etc/ansible/hosts
+    - onlyif:
+      - test -f /etc/ansible/hosts
+{%- endif %}
+
 {% endif %}

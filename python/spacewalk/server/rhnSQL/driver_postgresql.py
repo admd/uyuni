@@ -9,6 +9,8 @@
 # along with this software; if not, see
 # http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 #
+# SPDX-License-Identifier: GPL-2.0-only
+#
 # Red Hat trademarks are not licensed under GPLv2. No permission is
 # granted to use or replicate Red Hat trademarks that are incorporated
 # in this software or its documentation.
@@ -193,6 +195,8 @@ class Database(sql_base.Database):
 
         self.dbh = None
 
+        self._prepared_statements = {}
+
         sql_base.Database.__init__(self)
 
     def connect(self, reconnect=1):
@@ -234,6 +238,7 @@ class Database(sql_base.Database):
                     for k, v in list(dsndata.items())
                 )
             )
+            self._prepared_statements.clear()
 
             # convert all DECIMAL types to float (let Python to choose one)
             # pylint: disable-next=invalid-name
@@ -295,7 +300,15 @@ class Database(sql_base.Database):
             self.connect()  # only allow one try
 
     def prepare(self, sql, force=0, blob_map=None):
-        return Cursor(dbh=self.dbh, sql=sql, force=force, blob_map=blob_map)
+        # `force` is not used in any part of the code calling prepare()
+        # it's safe to ignore it here
+        del force
+        key = (sql, frozenset((blob_map or {}).items()))
+        if key not in self._prepared_statements:
+            self._prepared_statements[key] = Cursor(
+                dbh=self.dbh, sql=sql, blob_map=blob_map
+            )
+        return self._prepared_statements[key]
 
     def execute(self, sql, *args, **kwargs):
         cursor = self.prepare(sql)

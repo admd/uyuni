@@ -1,3 +1,10 @@
+<%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
 <%@ taglib uri="http://rhn.redhat.com/rhn" prefix="rhn" %>
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="http://struts.apache.org/tags-html" prefix="html" %>
@@ -59,9 +66,9 @@
 
     <hr />
 
-    <rhn:require acl="authorized_for(systems.software.packages.profiles, W);">
+    <rhn:require acl="authorized_for(systems.profiles, W);">
         <div class="form-horizontal">
-            <div class="form-group">
+            <div class="row">
                 <div class="col-md-12">
                     <html:submit property="createBtn" styleClass="btn btn-default">
                         <bean:message key="profile.jsp.createsystemprofile"/>

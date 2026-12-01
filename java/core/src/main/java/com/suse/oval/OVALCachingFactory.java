@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -38,10 +40,13 @@ import org.apache.logging.log4j.Logger;
 import org.hibernate.Session;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 public class OVALCachingFactory extends HibernateFactory {
@@ -70,11 +75,23 @@ public class OVALCachingFactory extends HibernateFactory {
     }
 
     /**
+     * Delete all OVAL metadata older than the given start date.
+     * @param startDate the starting date of the process.
+     */
+    public static void deleteOldOVALMetadata(Date startDate) {
+        WriteMode mode = ModeFactory.getWriteMode("oval_queries", "delete_old_oval_metadata");
+        Map<String, Object> params = new HashMap<>();
+        params.put("start_date", new java.sql.Timestamp(startDate.getTime()));
+        mode.executeUpdate(params);
+    }
+
+    /**
      * Extracts and save the list of vulnerable packages from {@code rootType}
      *
      * @param rootType the OVAL root to extract from
+     * @return the number of vulnerable package entries saved
      * */
-    public static void savePlatformsVulnerablePackages(OvalRootType rootType) {
+    public static int savePlatformsVulnerablePackages(OvalRootType rootType) {
         CallableMode mode = ModeFactory.getCallableMode("oval_queries", "add_product_vulnerable_package");
 
         OVALResourcesCache ovalResourcesCache = new OVALResourcesCache(rootType);
@@ -90,6 +107,7 @@ public class OVALCachingFactory extends HibernateFactory {
                 productVulnerablePackages.addAll(vPackage.extract()));
         }
 
+        int totalSaved = 0;
         // Write OVAL metadata in batches
         DataResult<Map<String, Object>> batch = new DataResult<>(new ArrayList<>(1000));
         for (ProductVulnerablePackages pvp : productVulnerablePackages) {
@@ -107,6 +125,7 @@ public class OVALCachingFactory extends HibernateFactory {
                     params.put("fix_type", vp.getFixVersion().map(PackageEvr::getType).orElse(null));
 
                     batch.add(params);
+                    totalSaved++;
 
                     if (batch.size() % 1000 == 0) {
                         mode.getQuery().executeBatchUpdates(batch);
@@ -123,6 +142,8 @@ public class OVALCachingFactory extends HibernateFactory {
         }
 
         mode.getQuery().executeBatchUpdates(new DataResult<>(batch));
+
+        return totalSaved;
     }
 
     /**
@@ -133,30 +154,50 @@ public class OVALCachingFactory extends HibernateFactory {
      * @return the list of vulnerable packages
      * */
     public static List<VulnerablePackage> getVulnerablePackagesByProductAndCve(Long serverId, String cve) {
+        return getVulnerablePackagesByProductAndCve(Set.of(serverId), cve)
+                .getOrDefault(serverId, Collections.emptyList());
+    }
+
+    /**
+     * Lookup vulnerable packages for multiple servers by their CPE and CVE.
+     *
+     * @param serverIds the server ids
+     * @param cve the cve
+     * @return vulnerable packages grouped by server id
+     */
+    public static Map<Long, List<VulnerablePackage>> getVulnerablePackagesByProductAndCve(
+            Set<Long> serverIds, String cve) {
+        if (serverIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+
         SelectMode mode = ModeFactory.getMode("oval_queries", "get_vulnerable_packages");
 
         Map<String, Object> params = new HashMap<>();
         params.put("cve_name", cve);
-        params.put("server_id", serverId);
 
-        DataResult<Row> result = mode.execute(params);
+        DataResult<Row> result = mode.execute(params, new ArrayList<>(serverIds));
 
-        return result.stream().map(row -> {
-            VulnerablePackage vulnerablePackage = new VulnerablePackage();
-            vulnerablePackage.setName((String) row.get("package_name"));
-            vulnerablePackage.setFixVersion(
-                    Optional.ofNullable((String) row.get("fix_version"))
-                            .map(v -> new PackageEvr(
-                                    (String) row.get("fix_epoch"),
-                                    v,
-                                    (String) row.get("fix_release"),
-                                    (String) row.get("fix_type")
-                            ))
-                            .orElse(null)
-            );
-            vulnerablePackage.setAffected((Boolean) row.get("affected"));
-            return vulnerablePackage;
-        }).collect(Collectors.toList());
+        return result.stream().collect(Collectors.groupingBy(
+                row -> (Long) row.get("server_id"),
+                Collectors.mapping(OVALCachingFactory::toVulnerablePackage, Collectors.toList())));
+    }
+
+    private static VulnerablePackage toVulnerablePackage(Row row) {
+        VulnerablePackage vulnerablePackage = new VulnerablePackage();
+        vulnerablePackage.setName((String) row.get("package_name"));
+        vulnerablePackage.setFixVersion(
+                Optional.ofNullable((String) row.get("fix_version"))
+                        .map(v -> new PackageEvr(
+                                (String) row.get("fix_epoch"),
+                                v,
+                                (String) row.get("fix_release"),
+                                (String) row.get("fix_type")
+                        ))
+                        .orElse(null)
+        );
+        vulnerablePackage.setAffected((Boolean) row.get("affected"));
+        return vulnerablePackage;
     }
 
     /**
@@ -177,19 +218,16 @@ public class OVALCachingFactory extends HibernateFactory {
     }
 
     /**
-     * Check if we have any OVAL vulnerability records for the given client OS in the database.
+     * Returns the CPEs for which OVAL platform data is available.
      *
-     * @param cpe the cpe representing of the OS of servers to check for
-     * @return {@code True} if OVAL is available for servers with {@code cpe} and {@code False} otherwise.
+     * @return the available OVAL platform CPEs
      */
-    public static boolean checkOVALAvailability(String cpe) {
-        SelectMode m = ModeFactory.getMode("oval_queries", "check_oval_availability");
-        Map<String, Object> params = new HashMap<>();
-        params.put("cpe", cpe);
-
-        DataResult<Integer> result = m.execute(params);
-
-        return !result.isEmpty();
+    public static Set<String> getOVALPlatformCpes() {
+        SelectMode m = ModeFactory.getMode("oval_queries", "list_oval_platform_cpes");
+        DataResult<Row> result = m.execute();
+        return result.stream()
+                .map(row -> (String) row.get("cpe"))
+                .collect(Collectors.toSet());
     }
 
     /**
@@ -206,6 +244,22 @@ public class OVALCachingFactory extends HibernateFactory {
         DataResult<Integer> result = m.execute(params);
 
         return !result.isEmpty();
+    }
+
+    /**
+     * Returns the servers having at least one errata in their CVE channels.
+     *
+     * @param userId the user whose visible servers should be checked
+     * @return the server IDs with available channel errata
+     */
+    public static Set<Long> getServersWithErrata(Long userId) {
+        SelectMode m = ModeFactory.getMode("oval_queries", "list_servers_with_errata");
+        Map<String, Object> params = new HashMap<>();
+        params.put("user_id", userId);
+        DataResult<Row> result = m.execute(params);
+        return result.stream()
+                .map(row -> (Long) row.get("server_id"))
+                .collect(Collectors.toSet());
     }
 
     @Override

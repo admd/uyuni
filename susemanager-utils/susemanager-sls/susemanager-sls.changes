@@ -1,4 +1,57 @@
 -------------------------------------------------------------------
+Tue Nov 24 11:47:44 CET 2026 - antonio.garofalo@suse.com
+
+- version 5.3.3-0
+  * Make OpenSCAP scan scheduling generally available
+  * Pass the oscap options selecting rules and content to the
+    openscap module when running an XCCDF scan, serialized so that
+    paths and references reach oscap unchanged
+  * Report KIWI SPDX SBOM metadata in build results
+  * Make proxy certs optional (bsc#1265630)
+
+-------------------------------------------------------------------
+Wed Oct 07 18:27:45 CEST 2026 - marina.latini@suse.com
+
+- version 5.3.2-0
+  * Make migration product configurable for DMS product migration
+  * Fix salt deletion on SSH minions (bsc#1274023)
+  * Fix migration of jmx conf (bsc#1268755)
+  * Set podman secrets for proxy directly from salt
+  * Remove unused udevdb salt module as upstream udev is used
+  * Improve Salt state support for transactional systems
+
+-------------------------------------------------------------------
+Wed Aug 05 16:54:25 CEST 2026 - antonio.garofalo@suse.com
+
+- version 5.3.1-0
+  * Propagate cert validation errors to UI (bsc#1271332)
+  * Fix cleanup timeout when deleting minions (bsc#1258567)
+  * Bump version to 5.3.0
+
+-------------------------------------------------------------------
+Fri Jul 03 15:43:34 CEST 2026 - michael.calmer@suse.com
+
+- version 5.2.14-0
+  * Fix SCAP remediation truncation at <sub> element (bsc#1270049)
+
+-------------------------------------------------------------------
+Fri Jun 26 14:40:36 CEST 2026 - michael.calmer@suse.com
+
+- version 5.2.13-0
+  * Prevent inventory refresh before ansible package
+    is installed (bsc#1244141)
+
+-------------------------------------------------------------------
+Wed Jun 17 14:17:06 CEST 2026 - michael.calmer@suse.com
+
+- version 5.2.12-0
+  * Install ansible and ansible-core depending on their availability
+  * Handle release package for SLE16 correctly depending on the
+    transactional flag
+  * Allow mgr_events to run on openSUSE Leap 16.0
+  * Add cpe for Raspbian
+
+-------------------------------------------------------------------
 Fri May 29 15:51:06 CEST 2026 - michael.calmer@suse.com
 
 - version 5.2.11-0

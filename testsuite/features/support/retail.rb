@@ -1,5 +1,5 @@
 # Copyright (c) 2023-2026 SUSE LLC
-# Licensed under the terms of the MIT license.
+# SPDX-License-Identifier: MIT
 
 # This function returns the net prefix, caching it
 def net_prefix
@@ -28,9 +28,9 @@ def compute_image(host)
   case host
   when 'pxeboot_minion'
     $pxeboot_image
-  when 'sle15sp6_terminal'
+  when 'sles15sp6_terminal'
     'sles15sp6o'
-  when 'sle15sp7_terminal'
+  when 'sles15sp7_terminal'
     'sles15sp7o'
   else
     raise "Is #{host} a supported terminal?"
@@ -85,16 +85,40 @@ def retrieve_build_host_id
   build_host_id
 end
 
+# Make sure the 'expect' binary is usable on the proxy.
+# A transactional proxy does not ship it: install it in a new snapshot, which only becomes active after a reboot.
+def ensure_expect_on_proxy
+  proxy = get_target('proxy')
+  _output, return_code = proxy.run('command -v expect', successcodes: [0, 1])
+  return if return_code.zero?
+
+  raise ScriptError, "'expect' is not installed on the proxy" unless transactional_system?('proxy')
+
+  log "'expect' is missing on the proxy, installing it in a new snapshot and rebooting to activate it"
+  proxy.run('transactional-update -c -n pkg in expect', runs_in_container: false, timeout: 600)
+  proxy.run('reboot', check_errors: false, verbose: true, runs_in_container: false)
+  repeat_until_timeout(timeout: 300, message: 'The proxy did not go offline after the reboot request, was the reboot refused?') do
+    break if proxy.node_offline?
+
+    sleep 1
+  end
+  proxy.wait_until_online
+  _output, return_code = proxy.run('command -v expect', successcodes: [0, 1])
+  raise ScriptError, "'expect' is still not available on the proxy after a reboot" unless return_code.zero?
+end
+
 # determine the ipv6 and run an expect file
 def execute_expect_command_proxy(host, exp_file, context)
+  # /tmp may be cleared by the reboot, so this must run before the file injection
+  ensure_expect_on_proxy
   # convert MAC address to IPv6 link-local address
   case host
   when 'pxeboot_minion'
     mac = $pxeboot_mac
-  when 'sle15sp6_terminal'
-    mac = $sle15sp6_terminal_mac
-  when 'sle15sp7_terminal'
-    mac = $sle15sp7_terminal_mac
+  when 'sles15sp6_terminal'
+    mac = $sles15sp6_terminal_mac
+  when 'sles15sp7_terminal'
+    mac = $sles15sp7_terminal_mac
   end
   mac = mac.tr(':', '')
   eui64_base = "#{mac[0..5]}fffe#{mac[6..11]}"

@@ -1,4 +1,11 @@
 <%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
+<%--
     Document   : rebootsystem
     Created on : Jan 15, 2014, 2:35:54 PM
     Author     : Michael Calmer <mc@suse.de>
@@ -28,7 +35,7 @@
                     <rhn:csrf />
                     <rhn:submitted />
 
-                    <div class="form-group">
+                    <div class="row">
                         <jsp:include page="/WEB-INF/pages/common/fragments/schedule-options.jspf"/>
                         <div class="col-lg-offset-3 offset-lg-3 col-lg-6">
                             <html:submit styleClass="btn btn-danger">

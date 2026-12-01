@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 package com.redhat.rhn.domain.action;
 
@@ -63,13 +65,13 @@ public class VirtualInstanceRefreshAction extends Action {
         if (!sshPushMinions.isEmpty()) {
             ret.put(State.apply(List.of(
                             ApplyStatesEventMessage.VIRTUAL_PROFILE_UPDATE),
-                    Optional.empty()), minionSummaries);
+                    Optional.empty()), sshPushMinions);
         }
         if (!regularMinions.isEmpty()) {
             ret.put(State.apply(Arrays.asList(
                             ApplyStatesEventMessage.SYNC_ALL,
                             ApplyStatesEventMessage.VIRTUAL_PROFILE_UPDATE),
-                    Optional.empty()), minionSummaries);
+                    Optional.empty()), regularMinions);
         }
 
         return ret;

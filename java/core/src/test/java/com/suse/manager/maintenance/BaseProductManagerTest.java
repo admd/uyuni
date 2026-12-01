@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -22,7 +24,6 @@ import org.junit.jupiter.api.Test;
 
 import java.net.URISyntaxException;
 import java.net.URL;
-import java.time.LocalDate;
 import java.util.Objects;
 
 public class BaseProductManagerTest {
@@ -42,8 +43,6 @@ public class BaseProductManagerTest {
         assertEquals("SUSE-Manager-Server", productManager.getName());
         assertEquals("4.3", productManager.getVersion());
         assertEquals("x86_64", productManager.getArch());
-
         assertEquals("SUSE Manager Server 4.3", productManager.getSummary());
-        assertEquals(LocalDate.of(2025, 6, 30), productManager.getEndOfLifeDate());
     }
 }

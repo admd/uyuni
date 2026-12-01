@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -71,7 +73,7 @@ public class ChannelPermsSetupAction extends RhnListAction {
         request.setAttribute("user", user);
         request.setAttribute("role", "subscribe");
         request.setAttribute("userIsChannelAdmin",
-                user.isMemberOf(AccessGroupFactory.CHANNEL_ADMIN));
+                user.isMemberOf(AccessGroupFactory.getChannelAdmin()));
         form.set("selectedChannels", dr.stream()
                 .filter(ChannelPerms::isHasPerm)
                 .map(p -> String.valueOf(p.getId())).toArray(String[]::new));

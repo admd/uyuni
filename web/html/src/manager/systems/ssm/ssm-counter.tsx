@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { useState } from "react";
 
 import { Button } from "components/buttons";
@@ -12,7 +18,7 @@ type Props = {
 
 export function SsmCounter(props: Props) {
   const [count, setCount] = useState(props.count ?? 0);
-  const [errors, setErrors] = useState([]);
+  const [errors, setErrors] = useState<string[]>([]);
   useWebSocket(errors, setErrors, "ssm-count", (value: number) => {
     setCount(value);
   });

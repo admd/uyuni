@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 
 package com.redhat.rhn.manager.distupgrade;
@@ -19,10 +21,10 @@ import com.redhat.rhn.common.db.datasource.ModeFactory;
 import com.redhat.rhn.common.db.datasource.SelectMode;
 import com.redhat.rhn.common.util.RpmVersionComparator;
 import com.redhat.rhn.domain.action.ActionChain;
-import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.dup.DistUpgradeAction;
 import com.redhat.rhn.domain.action.dup.DistUpgradeActionDetails;
 import com.redhat.rhn.domain.action.dup.DistUpgradeChannelTask;
+import com.redhat.rhn.domain.action.server.ServerActionFactory;
 import com.redhat.rhn.domain.channel.Channel;
 import com.redhat.rhn.domain.channel.ChannelArch;
 import com.redhat.rhn.domain.channel.ChannelFactory;
@@ -32,7 +34,6 @@ import com.redhat.rhn.domain.product.SUSEProductExtension;
 import com.redhat.rhn.domain.product.SUSEProductFactory;
 import com.redhat.rhn.domain.product.SUSEProductSet;
 import com.redhat.rhn.domain.product.SUSEProductUpgrade;
-import com.redhat.rhn.domain.rhnpackage.PackageFactory;
 import com.redhat.rhn.domain.server.MinionServer;
 import com.redhat.rhn.domain.server.MinionServerFactory;
 import com.redhat.rhn.domain.server.Server;
@@ -43,7 +44,6 @@ import com.redhat.rhn.manager.BaseManager;
 import com.redhat.rhn.manager.action.ActionManager;
 import com.redhat.rhn.manager.channel.ChannelManager;
 import com.redhat.rhn.manager.content.ContentSyncManager;
-import com.redhat.rhn.manager.errata.ErrataManager;
 import com.redhat.rhn.manager.system.SystemManager;
 import com.redhat.rhn.taskomatic.TaskomaticApiException;
 
@@ -346,8 +346,9 @@ public class DistUpgradeManager extends BaseManager {
                 .collect(toList());
         if (compatibleExtensionSuccessors.isEmpty()) {
             LOG.warn("No extension successors for base successor {}", baseSucc.getFriendlyName());
+            LOG.debug("-----------------------");
         }
-        if (LOG.isDebugEnabled()) {
+        else if (LOG.isDebugEnabled()) {
             LOG.debug("Found extension successors for base successor {}:",
                     baseSucc.getFriendlyName());
             // let's print out list of list with friendly names
@@ -616,35 +617,13 @@ public class DistUpgradeManager extends BaseManager {
     public static Server performServerChecks(Long sid, User user) throws DistUpgradeException {
         Server server = SystemManager.lookupByIdAndUser(sid, user);
 
-        if (server.asMinionServer().isEmpty()) {
-            // Check if server supports distribution upgrades
-            boolean supported = DistUpgradeManager.isUpgradeSupported(server, user);
-            if (!supported) {
-                throw new DistUpgradeException("Dist upgrade not supported for server: " + sid);
-            }
-
-            // Check if zypp-plugin-spacewalk is installed
-            boolean zyppPluginInstalled = PackageFactory.lookupByNameAndServer(
-                    "zypp-plugin-spacewalk", server) != null;
-            if (!zyppPluginInstalled) {
-                throw new DistUpgradeException("Package zypp-plugin-spacewalk is not installed: " + sid);
-            }
-        }
-        else {
-            Optional<MinionServer> minion = MinionServerFactory.lookupById(server.getId());
-            if (minion.isEmpty() || !minion.get().isOsFamilySuse()) {
-                throw new DistUpgradeException("Dist upgrade only supported for SUSE systems");
-            }
-        }
-
-        // Check if the newest update stack is installed (for traditional clients only)
-        if (ErrataManager.updateStackUpdateNeeded(user, server)) {
-            throw new DistUpgradeException("There are outstanding Package Management " +
-                    "updates available for this system.");
+        Optional<MinionServer> minion = MinionServerFactory.lookupById(server.getId());
+        if (minion.isEmpty() || !(minion.get().isOsFamilySuse() || "RedHat".equals(minion.get().getOsFamily()))) {
+            throw new DistUpgradeException("Dist upgrade only supported for SUSE and RedHat systems");
         }
 
         // Check if there is already a migration in the schedule
-        if (ActionFactory.isMigrationScheduledForServer(server.getId()) != null) {
+        if (ServerActionFactory.isMigrationScheduledForServer(server.getId()) != null) {
             throw new DistUpgradeException("Another dist upgrade is in the schedule for server: " + sid);
         }
 

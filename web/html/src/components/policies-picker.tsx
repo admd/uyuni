@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { ChangeEvent, ReactNode, useEffect, useState } from "react";
 
 import _partition from "lodash/partition";
@@ -128,7 +134,7 @@ export const PoliciesPicker = ({
               />
             </td>
             <td>
-              <div className="form-group">
+              <div className="row">
                 <input
                   id={`${policy.id}-radio`}
                   type="radio"

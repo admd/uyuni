@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -20,6 +22,9 @@ import static com.suse.utils.Json.GSON;
 import java.io.File;
 import java.io.FileReader;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
 public class OVALConfigLoader {
@@ -49,9 +54,20 @@ public class OVALConfigLoader {
      * @return A configuration object that corresponds to {@code oval.config.json}
      * */
     public OVALConfig load() {
-        File jsonConfigFile;
+        File jsonConfigFile = new File(configPath);
+        if (!jsonConfigFile.exists()) {
+            // Fallback to loading from classpath (e.g. during tests)
+            InputStream is = OVALConfigLoader.class.getResourceAsStream("oval.config.json");
+            if (is != null) {
+                try (InputStreamReader reader = new InputStreamReader(is, StandardCharsets.UTF_8)) {
+                    return GSON.fromJson(reader, OVALConfig.class);
+                }
+                catch (IOException e) {
+                    throw new RuntimeException("Failed to load OVAL config file from classpath", e);
+                }
+            }
+        }
         try {
-            jsonConfigFile = new File(configPath);
             return GSON.fromJson(new FileReader(jsonConfigFile), OVALConfig.class);
         }
         catch (IOException e) {

@@ -1,4 +1,23 @@
 -------------------------------------------------------------------
+Tue Nov 24 13:45:33 CET 2026 - antonio.garofalo@suse.com
+
+- version 5.3.3-0
+  * Introduce handling of license handling using reuse
+  * Translated using Weblate (Russian)
+
+-------------------------------------------------------------------
+Thu Oct 08 00:57:20 CEST 2026 - marina.latini@suse.com
+
+- version 5.3.2-0
+  * Update translation strings
+
+-------------------------------------------------------------------
+Wed Aug 05 13:58:22 CEST 2026 - antonio.garofalo@suse.com
+
+- version 5.3.1-0
+  * Bump version to 5.3.0
+
+-------------------------------------------------------------------
 Fri May 22 08:46:37 CEST 2026 - michael.calmer@suse.com
 
 - version 5.2.6-0

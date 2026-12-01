@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -100,10 +102,8 @@ public class ImageInfoHandlerTest extends BaseHandlerTestCase {
     private SaltService saltServiceMock;
     private SystemEntitlementManager systemEntitlementManager;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         context.setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
         Config.get().setBoolean(ConfigDefaults.KIWI_OS_IMAGE_BUILDING_ENABLED, "true");
         saltServiceMock = context.mock(SaltService.class);
@@ -131,7 +131,7 @@ public class ImageInfoHandlerTest extends BaseHandlerTestCase {
         int preScheduleSize = dr.size();
 
         long ret = handler.importContainerImage(admin, "my-external-image", "1.0",
-                server.getId().intValue(), store.getLabel(), ak.getKey(), getNow());
+                server.getId().intValue(), store.getLabel(), ak.getKey(), TestUtils.getNow());
         assertTrue(ret > 0);
 
         Optional<ImageInfo> info = ImageInfoFactory
@@ -144,7 +144,7 @@ public class ImageInfoHandlerTest extends BaseHandlerTestCase {
 
         try {
             handler.importContainerImage(admin, "my-external-image", "1.0",
-                    server.getId().intValue(), store.getLabel(), ak.getKey(), getNow());
+                    server.getId().intValue(), store.getLabel(), ak.getKey(), TestUtils.getNow());
             fail("Overwriting image.");
         }
         catch (IllegalArgumentException e) {
@@ -153,7 +153,7 @@ public class ImageInfoHandlerTest extends BaseHandlerTestCase {
 
         ImageInfoFactory.delete(info.get(), saltServiceMock);
         ret = handler.importContainerImage(admin, "my-external-image", "1.0",
-                server.getId().intValue(), store.getLabel(), "", getNow());
+                server.getId().intValue(), store.getLabel(), "", TestUtils.getNow());
         assertTrue(ret > 0);
     }
 
@@ -171,7 +171,7 @@ public class ImageInfoHandlerTest extends BaseHandlerTestCase {
         int preScheduleSize = dr.size();
 
         long ret = handler.scheduleImageBuild(admin, prof.getLabel(), "1.0.0",
-                server.getId().intValue(), getNow());
+                server.getId().intValue(), TestUtils.getNow());
         assertTrue(ret > 0);
 
         dr = ActionManager.recentlyScheduledActions(admin, null, 30);
@@ -200,7 +200,7 @@ public class ImageInfoHandlerTest extends BaseHandlerTestCase {
         int preScheduleSize = dr.size();
 
         long ret = handler.scheduleImageBuild(admin, prof.getLabel(), "1.0.0",
-                server.getId().intValue(), getNow());
+                server.getId().intValue(), TestUtils.getNow());
         assertTrue(ret > 0);
 
         dr = ActionManager.recentlyScheduledActions(admin, null, 30);
@@ -237,7 +237,8 @@ public class ImageInfoHandlerTest extends BaseHandlerTestCase {
 
         Errata e = ErrataFactoryTest.createTestErrata(admin.getOrg().getId());
         e.setAdvisoryType(ErrataFactory.ERRATA_TYPE_BUG);
-        e.setChannels(errataChannels);
+        // Use channel.addErrata() instead of setChannels() to maintain owning side
+        channel1.addErrata(e);
 
         ImageInfo inf1 = createImageInfo("myimage", "1.0.0", store, admin);
         UserFactory.save(admin);

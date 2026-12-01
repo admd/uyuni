@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import {
   type ReactComponentElement,
   type ReactElement,
@@ -78,7 +84,7 @@ type HierarchicalTableProps = {
 };
 
 /**
- * @deprecated Use `Table` instead, it supports nested data, see `/rhn/manager/storybook`.
+ * @deprecated Use `Table` instead, which supports nested data.
  */
 export const DEPRECATED_HierarchicalTable = forwardRef<TableRef, HierarchicalTableProps>((props, ref) => {
   const {

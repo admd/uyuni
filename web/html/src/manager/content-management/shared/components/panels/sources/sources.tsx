@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { useMemo } from "react";
 
 import { isOrgAdmin } from "core/auth/auth.utils";
@@ -64,9 +70,8 @@ const renderSourceEntry = (source) => {
 
   if (source.state === statesEnum.enum.ATTACHED.key) {
     return (
-      <div className={`text-success ${styles.attached}`}>
-        <i className="fa fa-plus" />
-        <b>{source.name}</b>
+      <div className={`${styles.attached}`}>
+        {source.name}
         &nbsp;
         {unsyncedPatches}
       </div>

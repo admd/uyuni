@@ -1,4 +1,10 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import yaml from "js-yaml";
 
@@ -16,7 +22,7 @@ type Props = {
   title?: string;
   creatingText?: string;
   onSave?: () => void;
-  renderContent?: React.ReactNode;
+  renderContent?: ReactNode;
   disableEditing?: boolean;
   onCancel?: () => void;
   onOpen?: () => void;
@@ -80,7 +86,7 @@ const EditAnsibleVarsModal = (props: Props) => {
         content={editorData && <AnsibleVarYamlEditor ref={editorRef} data={editorData} />}
         onClose={() => setOpen(false)}
         footer={
-          <Fragment>
+          <>
             <div className="btn-group col-lg-6"></div>
             <div className="col-lg-6">
               <div className="pull-right btn-group">
@@ -102,7 +108,7 @@ const EditAnsibleVarsModal = (props: Props) => {
                 />
               </div>
             </div>
-          </Fragment>
+          </>
         }
       />
     </>

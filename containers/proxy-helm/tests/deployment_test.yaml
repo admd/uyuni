@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 SUSE LLC
+#
+# SPDX-License-Identifier: MIT
+
 suite: test global values parsing
 templates:
   - templates/deployment.yaml
@@ -27,14 +31,14 @@ tests:
           any: true
           content:
             name: init-httpd
-            image: registry.opensuse.org/uyuni/proxy-httpd:latest
+            image: registry.opensuse.org/uyuni/proxy-httpd:0.0.0
             imagePullPolicy: Always
       - contains:
           path: spec.template.spec.initContainers
           any: true
           content:
             name: init-sshd
-            image: registry.opensuse.org/uyuni/proxy-ssh:latest
+            image: registry.opensuse.org/uyuni/proxy-ssh:0.0.0
             imagePullPolicy: Always
 
       # Verify All Main Containers (Images and PullPolicy)
@@ -43,28 +47,28 @@ tests:
           any: true
           content:
             name: httpd
-            image: registry.opensuse.org/uyuni/proxy-httpd:latest
+            image: registry.opensuse.org/uyuni/proxy-httpd:0.0.0
             imagePullPolicy: Always
       - contains:
           path: spec.template.spec.containers
           any: true
           content:
             name: salt-broker
-            image: registry.opensuse.org/uyuni/proxy-salt-broker:latest
+            image: registry.opensuse.org/uyuni/proxy-salt-broker:0.0.0
             imagePullPolicy: Always
       - contains:
           path: spec.template.spec.containers
           any: true
           content:
             name: squid
-            image: registry.opensuse.org/uyuni/proxy-squid:latest
+            image: registry.opensuse.org/uyuni/proxy-squid:0.0.0
             imagePullPolicy: Always
       - contains:
           path: spec.template.spec.containers
           any: true
           content:
             name: ssh
-            image: registry.opensuse.org/uyuni/proxy-ssh:latest
+            image: registry.opensuse.org/uyuni/proxy-ssh:0.0.0
             imagePullPolicy: Always
 
       # Verify registrySecret is not present by default
@@ -184,3 +188,18 @@ tests:
       - equal:
           path: spec.template.spec.imagePullSecrets[0].name
           value: "my-registry-key"
+
+  - it: should fail to render if the repository value is not set
+    set:
+      global.config: |
+        max_cache_size_mb: 2048
+        server: parent.example.org
+        proxy_fqdn: proxy.example.org
+        email: foo@example.org
+        log_level: 2
+      global.httpd: "httpd_content: test httpd"
+      global.ssh: "ssh_content: test ssh"
+      repository: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: "The repository value is required!"

@@ -1,3 +1,10 @@
+<%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
 <%@ taglib uri="http://struts.apache.org/tags-html" prefix="html" %>
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="http://rhn.redhat.com/rhn" prefix="rhn" %>
@@ -21,7 +28,7 @@
     <rhn:csrf />
     <div class="search-choices panel panel-default">
       <div class="search-choices-group panel-body">
-        <div class="form-group row">
+        <div class="row">
           <div class="col-md-2 text-right">
             <label for="searchform"><bean:message key="help.credentials.jsp.logininput"/></label>
           </div>
@@ -29,7 +36,7 @@
             <input type="text" name="username" accesskey="4" value="${username}" class="form-control">
           </div>
         </div>
-        <div class="form-group row">
+        <div class="row">
           <div class="col-md-2 text-right">
             <label><bean:message key="help.credentials.jsp.emailinput"/></label>
           </div>
@@ -37,7 +44,7 @@
             <input type="text" name="email" accesskey="4" value="${email}" class="form-control">
           </div>
         </div>
-        <div class="form-group">
+        <div class="row">
           <div class="col-md-offset-2 offset-md-2 col-md-10">
            <button type="submit" class="btn btn-pimary btn-sm" name="password_button">
              <bean:message key="help.credentials.jsp.passwordbutton"/>
@@ -58,7 +65,7 @@
     <rhn:csrf />
     <div class="search-choices panel panel-default">
       <div class="search-choices-group panel-body">
-        <div class="form-group row">
+        <div class="row">
           <div class="col-md-2 text-right">
             <label><bean:message key="help.credentials.jsp.emailinput"/></label>
           </div>
@@ -66,7 +73,7 @@
             <input type="text" name="email" accesskey="4" value="${email}" class="form-control">
           </div>
         </div>
-        <div class="form-group">
+        <div class="row">
           <div class="col-md-offset-2 offset-md-2 col-md-10">
            <button type="submit" class="btn btn-primary btn-sm" name="login_button">
              <bean:message key="help.credentials.jsp.loginbutton"/>

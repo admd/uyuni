@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -178,7 +180,7 @@ public class ImageTestUtils {
         }
 
         profile.getCustomDataValues().add(val);
-        profile = TestUtils.saveAndFlush(profile);
+        TestUtils.saveAndFlush(profile); //reassign variable if still needed
 
         return val;
     }
@@ -207,7 +209,7 @@ public class ImageTestUtils {
         }
 
         info.getCustomDataValues().add(val);
-        info = TestUtils.saveAndFlush(info);
+        TestUtils.saveAndFlush(info); //reassign variable if still needed
 
         return val;
     }

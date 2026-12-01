@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -18,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.redhat.rhn.common.conf.ConfigDefaults;
 import com.redhat.rhn.domain.action.Action;
@@ -28,6 +31,7 @@ import com.redhat.rhn.domain.kickstart.KickstartData;
 import com.redhat.rhn.domain.kickstart.KickstartDataTest;
 import com.redhat.rhn.domain.kickstart.KickstartFactory;
 import com.redhat.rhn.domain.kickstart.KickstartSession;
+import com.redhat.rhn.domain.kickstart.KickstartTestUtils;
 import com.redhat.rhn.domain.rhnpackage.Package;
 import com.redhat.rhn.domain.rhnpackage.PackageTest;
 import com.redhat.rhn.domain.server.Server;
@@ -108,10 +112,8 @@ public class SystemHandlerProvisioningTest extends BaseHandlerTestCase {
                 setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
         }};
 
-        @Override
         @BeforeEach
         public void setUp() throws Exception {
-                super.setUp();
                 mockRequest = mockContext.mock(HttpServletRequest.class);
 
                 TaskomaticApi testApi = new TaskomaticApi() {
@@ -123,10 +125,8 @@ public class SystemHandlerProvisioningTest extends BaseHandlerTestCase {
                 KickstartScheduleCommand.setTaskomaticApi(testApi);
         }
 
-        @Override
         @AfterEach
         public void tearDown() throws Exception {
-                super.tearDown();
                 KickstartScheduleCommand.setTaskomaticApi(new TaskomaticApi());
         }
 
@@ -141,7 +141,7 @@ public class SystemHandlerProvisioningTest extends BaseHandlerTestCase {
                 Package testPackage = PackageTest.createTestPackage(admin.getOrg(), "salt-minion");
                 PackageManagerTest.associateSystemToPackage(server, testPackage);
 
-                KickstartDataTest.setupTestConfiguration(admin);
+                KickstartTestUtils.setupTestConfiguration(admin);
                 KickstartData k = KickstartDataTest.createKickstartWithProfile(admin);
                 KickstartDataTest.addCommand(admin, k,
                         "custom", "echo test-command");
@@ -175,10 +175,13 @@ public class SystemHandlerProvisioningTest extends BaseHandlerTestCase {
                 assertEquals(" console=tty0", kad.getAppendString());
                 assertEquals(ConfigDefaults.get().getHostname(), kad.getKickstartHost());
 
-                // Cobbler kernel and post kernel options
+                // Cobbler kernel and post kernel options. The system record
+                // carries the session-tracked media URL as inst.repo= since
+                // the kernel options builders handle every OS class.
                 CobblerConnection con = CobblerXMLRPCHelper.getConnection(admin);
                 SystemRecord rec =  SystemRecord.lookupById(con, server.getCobblerId());
-                assertEquals(" console=tty0", rec.getKernelOptions().get());
+                assertTrue(String.valueOf(rec.getKernelOptions().get())
+                        .startsWith("console=tty0 inst.repo=http://localhost/ty/"));
                 assertEquals("console=tty1", rec.getKernelOptionsPost().get());
         }
 
@@ -200,7 +203,7 @@ public class SystemHandlerProvisioningTest extends BaseHandlerTestCase {
                 proxy = TestUtils.saveAndFlush(proxy);
                 proxy = TestUtils.reload(proxy);
 
-                KickstartDataTest.setupTestConfiguration(admin);
+                KickstartTestUtils.setupTestConfiguration(admin);
                 KickstartData k = KickstartDataTest.createKickstartWithProfile(admin);
                 KickstartDataTest.addCommand(admin, k,
                         "custom", "echo test-command 2");
@@ -249,7 +252,7 @@ public class SystemHandlerProvisioningTest extends BaseHandlerTestCase {
                 proxy = TestUtils.saveAndFlush(proxy);
                 proxy = TestUtils.reload(proxy);
 
-                KickstartDataTest.setupTestConfiguration(admin);
+                KickstartTestUtils.setupTestConfiguration(admin);
                 KickstartData k = KickstartDataTest.createKickstartWithProfile(admin);
                 KickstartDataTest.addCommand(admin, k,
                         "custom", "echo test-command 3");

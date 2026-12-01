@@ -1,6 +1,6 @@
 /*
+ * Copyright (c) 2011--2026 SUSE LLC
  * Copyright (c) 2009--2017 Red Hat, Inc.
- * Copyright (c) 2011--2025 SUSE LLC
  *
  * This software is licensed to you under the GNU General Public License,
  * version 2 (GPLv2). There is NO WARRANTY for this software, express or
@@ -8,6 +8,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
@@ -23,6 +25,7 @@ import com.redhat.rhn.common.db.datasource.Row;
 import com.redhat.rhn.common.db.datasource.SelectMode;
 import com.redhat.rhn.common.db.datasource.WriteMode;
 import com.redhat.rhn.common.hibernate.HibernateFactory;
+import com.redhat.rhn.common.util.FileUtils;
 import com.redhat.rhn.domain.common.ChecksumType;
 import com.redhat.rhn.domain.errata.ClonedErrata;
 import com.redhat.rhn.domain.errata.Errata;
@@ -42,8 +45,10 @@ import com.redhat.rhn.manager.appstreams.AppStreamsManager;
 import com.redhat.rhn.manager.channel.ChannelManager;
 import com.redhat.rhn.manager.content.ContentSyncManager;
 import com.redhat.rhn.manager.content.MgrSyncUtils;
+import com.redhat.rhn.manager.satellite.SystemCommandExecutor;
 import com.redhat.rhn.manager.ssm.SsmChannelDto;
 
+import com.suse.manager.model.hub.ChannelInfoDTO;
 import com.suse.manager.model.hub.ChannelInfoDetailsJson;
 import com.suse.manager.model.hub.HubFactory;
 import com.suse.scc.SCCEndpoints;
@@ -2259,10 +2264,7 @@ public class ChannelFactory extends HibernateFactory {
             }
         }
         else {
-            // clone appstreams
-            if (AppStreamsManager.listChannelAppStreams(to.getId()).isEmpty()) {
-                AppStreamsManager.cloneAppStreams(to, from);
-            }
+            AppStreamsManager.cloneAppStreams(to, from);
             if (!to.isModular()) {
                 Modules modules = new Modules();
                 modules.setChannel(to);
@@ -2375,9 +2377,15 @@ public class ChannelFactory extends HibernateFactory {
      * @param channelInfoByLabel all channel info by label
      * @param syncFinished list of finished channel labels
      */
-    public static void syncChannel(ChannelInfoDetailsJson info, Map<String, ChannelInfoDetailsJson> channelInfoByLabel,
-                                   Set<String> syncFinished) {
+    public static void syncChannel(ChannelInfoDetailsJson info,
+                                      Map<String, ChannelInfoDetailsJson> channelInfoByLabel,
+                                      Set<String> syncFinished) {
 
+        if (isSyncInProgress(info.getLabel())) {
+            HibernateFactory.commitTransaction();
+            HibernateFactory.closeSession();
+            log.debug("Sync is in progress - commit transaction to prevent deadlock");
+        }
         String parentChannelLabel = info.getParentChannelLabel();
         if (StringUtils.isNotEmpty(parentChannelLabel) && !syncFinished.contains(parentChannelLabel)) {
             ChannelInfoDetailsJson parentInfo = channelInfoByLabel.get(parentChannelLabel);
@@ -2643,7 +2651,8 @@ public class ChannelFactory extends HibernateFactory {
         setValueIfNotNull(channel, modifyChannelInfo.getMaintainerEmail(), Channel::setMaintainerEmail);
         setValueIfNotNull(channel, modifyChannelInfo.getMaintainerPhone(), Channel::setMaintainerPhone);
         setValueIfNotNull(channel, modifyChannelInfo.getSupportPolicy(), Channel::setSupportPolicy);
-        setValueIfNotNull(channel, modifyChannelInfo.getUpdateTag(), Channel::setUpdateTag);
+        // we also need to be able to change the update tag to NULL.
+        channel.setUpdateTag(modifyChannelInfo.getUpdateTag());
         setValueIfNotNull(channel, modifyChannelInfo.isInstallerUpdates(), Channel::setInstallerUpdates);
 
         if (null != modifyChannelInfo.getRepositoryInfo()) {
@@ -2653,5 +2662,80 @@ public class ChannelFactory extends HibernateFactory {
                     hubFactory.lookupIssHub().orElse(null));
         }
         return channel;
+    }
+
+    /**
+     * Retrieves a list of channels that the specified user has permission to access.
+     *
+     * @param user the {@link User}
+     * @return a {@link List} of {@link ChannelInfoDTO} objects representing the
+     * channels the user can access; may be empty if no channels are found.
+     */
+    public static List<ChannelInfoDTO> getAccessibleChannels(User user) {
+        return getSession().createNativeQuery("""
+                  SELECT c.id
+                            , c.name
+                            , c.label
+                            , c.parent_channel
+                            , ca.name AS architecture
+                            , org.id AS org_id
+                            , org.name AS org_name
+                            , cl.original_id
+                    FROM suseChannelUserRoleView SCURV
+                            INNER JOIN rhnChannel c ON c.id = SCURV.channel_id
+                            INNER JOIN rhnChannelArch ca ON c.channel_arch_id = ca.id
+                            LEFT JOIN web_customer org ON org.id = c.org_id
+                            LEFT JOIN rhnChannelCloned cl ON c.id = cl.id
+                   WHERE SCURV.user_id = :user_id
+                            AND SCURV.deny_reason IS NULL
+                            AND SCURV.role = 'subscribe'
+                """, Tuple.class)
+                .addSynchronizedEntityClass(Channel.class)
+                .addSynchronizedEntityClass(ClonedChannel.class)
+                .addSynchronizedEntityClass(ChannelArch.class)
+                .addSynchronizedEntityClass(Org.class)
+                .setParameter("user_id", user.getId())
+                .addScalar("id", StandardBasicTypes.LONG)
+                .addScalar("name", StandardBasicTypes.STRING)
+                .addScalar(LABEL, StandardBasicTypes.STRING)
+                .addScalar("parent_channel", StandardBasicTypes.LONG)
+                .addScalar("architecture", StandardBasicTypes.STRING)
+                .addScalar(ORG_ID, StandardBasicTypes.LONG)
+                .addScalar("org_name", StandardBasicTypes.STRING)
+                .addScalar("original_id", StandardBasicTypes.LONG)
+                .stream()
+                // Convert the Tuple into a proper DTO
+                .map(tuple -> new ChannelInfoDTO(
+                        tuple.get("id", Long.class),
+                        tuple.get("name", String.class),
+                        tuple.get(LABEL, String.class),
+                        tuple.get("parent_channel", Long.class),
+                        tuple.get("architecture", String.class),
+                        tuple.get(ORG_ID, Long.class),
+                        tuple.get("org_name", String.class),
+                        tuple.get("original_id", Long.class)
+                ))
+                .toList();
+    }
+
+    /**
+     * Check if a repo-sync is running for the given channel
+     * @param channelLabel the channel label
+     * @return return true when a repo-sync is running, otherwise false
+     */
+    public static boolean isSyncInProgress(String channelLabel) {
+        String pid;
+        try {
+            pid = FileUtils.readStringFromFile("/run/spacewalk-repo-sync.pid").trim();
+        }
+        catch (RuntimeException e) {
+            return false;
+        }
+
+        // Is this PID running?
+        String[] cmd = {"/usr/bin/ps", "-o", "args", "-p", pid};
+        SystemCommandExecutor ce = new SystemCommandExecutor();
+        ce.execute(cmd);
+        return ce.getLastCommandOutput().contains(" " + channelLabel + " ");
     }
 }

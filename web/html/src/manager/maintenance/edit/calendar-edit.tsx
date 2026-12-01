@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
 
 import { Button } from "components/buttons";
@@ -138,7 +144,7 @@ const MaintenanceCalendarEdit = forwardRef((props: CalendarEditProps, ref) => {
         />
       )}
       <div className="form-horizontal">
-        <div className="form-group">
+        <div className="row">
           <label className="col-md-3 control-label">{t("Calendar data")}:</label>
           {(!props.isEdit || props.calendar?.url) && (
             <div className={"align-middle col-md-" + (props.isEdit ? "5" : "4")}>

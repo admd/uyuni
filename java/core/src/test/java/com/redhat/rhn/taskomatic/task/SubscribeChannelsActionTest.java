@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -21,8 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.redhat.rhn.domain.action.Action;
-import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.channel.SubscribeChannelsAction;
 import com.redhat.rhn.domain.action.channel.SubscribeChannelsActionDetails;
 import com.redhat.rhn.domain.action.server.ServerAction;
@@ -58,10 +60,8 @@ import java.util.stream.Collectors;
 public class SubscribeChannelsActionTest extends JMockBaseTestCaseWithUser {
 
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
     }
 
@@ -80,7 +80,7 @@ public class SubscribeChannelsActionTest extends JMockBaseTestCaseWithUser {
         final MinionServer server = MinionServerFactoryTest.createTestMinionServer(user);
         serverId = server.getId();
         SubscribeChannelsAction action = (SubscribeChannelsAction) ActionFactoryTest
-                .createAction(user, ActionFactory.TYPE_SUBSCRIBE_CHANNELS);
+                .createAction(user, ActionTypeEnum.TYPE_SUBSCRIBE_CHANNELS);
         serverAction = createChildServerAction(action, server, ServerAction::setStatusQueued);
 
         SubscribeChannelsActionDetails details = new SubscribeChannelsActionDetails();
@@ -95,7 +95,8 @@ public class SubscribeChannelsActionTest extends JMockBaseTestCaseWithUser {
         JobDetail jobDetail = mock(JobDetail.class);
         context().checking(new Expectations() {{
             oneOf(saltServerActionService)
-                    .execute(with(any(Action.class)), with(false), with(false), with(Optional.empty()));
+                    .execute(with(any(Action.class)), with(false), with(false), with(Optional.empty()),
+                            with(Optional.empty()));
 
             allowing(ctx).getJobDetail();
             will(returnValue(jobDetail));

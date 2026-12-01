@@ -1,9 +1,10 @@
 # Copyright (c) 2015-2025 SUSE LLC
-# Licensed under the terms of the MIT license.
+# SPDX-License-Identifier: MIT
 
 @flaky
 @scope_res
 @scope_salt
+@scope_rhlike
 @rhlike_minion
 Feature: Install a patch on the Red Hat-like minion via Salt through the UI
 

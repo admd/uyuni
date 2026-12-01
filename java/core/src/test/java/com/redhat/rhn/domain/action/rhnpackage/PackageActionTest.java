@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -19,13 +21,15 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import com.redhat.rhn.domain.action.Action;
+import com.redhat.rhn.domain.action.ActionBuilder;
 import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.server.ServerAction;
 import com.redhat.rhn.domain.server.Server;
 import com.redhat.rhn.domain.server.ServerFactoryTest;
 import com.redhat.rhn.domain.user.User;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 import com.redhat.rhn.testing.TestUtils;
 import com.redhat.rhn.testing.UserTestUtils;
 
@@ -39,7 +43,7 @@ import java.util.Set;
 /**
  * PackageActionTest
  */
-public class PackageActionTest extends RhnBaseTestCase {
+public class PackageActionTest extends BaseTestCase {
     private static Logger log = LogManager.getLogger(PackageActionTest.class);
 
 
@@ -52,7 +56,7 @@ public class PackageActionTest extends RhnBaseTestCase {
 
         Action newA = ActionFactoryTest.createAction(
                 UserTestUtils.createUser(this),
-                ActionFactory.TYPE_PACKAGES_VERIFY);
+                ActionTypeEnum.TYPE_PACKAGES_VERIFY);
         assertNotNull(newA.getId());
         assertInstanceOf(PackageAction.class, newA);
         PackageAction p = (PackageAction) newA;
@@ -99,7 +103,7 @@ public class PackageActionTest extends RhnBaseTestCase {
     public void testCreatePackageUpdateAction() throws Exception {
         User usr = UserTestUtils.createUser(this);
         PackageAction testAction = (PackageAction) ActionFactoryTest.createAction(usr,
-                ActionFactory.TYPE_PACKAGES_UPDATE);
+                ActionTypeEnum.TYPE_PACKAGES_UPDATE);
         PackageActionDetailsTest.createTestDetailsWithNvre(usr, testAction);
         ActionFactory.save(testAction);
         TestUtils.flushAndEvict(testAction);
@@ -123,7 +127,7 @@ public class PackageActionTest extends RhnBaseTestCase {
     public void testCreatePackageUpdateActionWithName() throws Exception {
         User usr = UserTestUtils.createUser(this);
         PackageAction testAction = (PackageAction)ActionFactoryTest.createAction(usr,
-                ActionFactory.TYPE_PACKAGES_UPDATE);
+                ActionTypeEnum.TYPE_PACKAGES_UPDATE);
         PackageActionDetailsTest.createTestDetailsWithName(usr, testAction);
         ActionFactory.save(testAction);
         TestUtils.flushAndEvict(testAction);
@@ -152,10 +156,11 @@ public class PackageActionTest extends RhnBaseTestCase {
         sa.setRemainingTries(10L);
         sa.setServerWithCheck(srvr);
         log.debug("Creating PackageRemoveAction.");
-        PackageAction pra = (PackageAction) ActionFactory.createAction(
-                    ActionFactory.TYPE_PACKAGES_REMOVE);
-        pra.setOrg(user.getOrg());
-        pra.setName("Package Removal");
+        PackageAction pra = (PackageAction) new ActionBuilder()
+                .ofType(ActionTypeEnum.TYPE_PACKAGES_REMOVE)
+                .withOrg(user.getOrg())
+                .withName("Package Removal")
+                .build();
         pra.addServerAction(sa);
         sa.setParentActionWithCheck(pra);
         log.debug("Committing PackageRemoveAction.");

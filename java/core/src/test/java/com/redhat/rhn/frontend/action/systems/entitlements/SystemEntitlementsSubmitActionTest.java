@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -37,9 +39,7 @@ import com.redhat.rhn.testing.RhnPostMockStrutsTestCase;
 import com.redhat.rhn.testing.ServerTestUtils;
 
 import com.suse.manager.webui.services.TestSaltApi;
-import com.suse.manager.webui.services.TestSystemQuery;
 import com.suse.manager.webui.services.iface.SaltApi;
-import com.suse.manager.webui.services.iface.SystemQuery;
 import com.suse.salt.netapi.calls.LocalCall;
 
 import org.junit.jupiter.api.Assertions;
@@ -53,12 +53,6 @@ import java.util.Optional;
  */
 public class SystemEntitlementsSubmitActionTest extends RhnPostMockStrutsTestCase {
 
-    private static final String MANAGEMENT =
-                                   "system_entitlements.setToManagementEntitled";
-    private static final String UNENTITLED =
-                                    "system_entitlements.unentitle";
-
-    private final SystemQuery systemQuery = new TestSystemQuery();
     private final SaltApi saltApi = new TestSaltApi() {
         @Override
         public <R> Optional<R> callSync(LocalCall<R> call, String minionId) {
@@ -73,10 +67,8 @@ public class SystemEntitlementsSubmitActionTest extends RhnPostMockStrutsTestCas
     /**
      * {@inheritDoc}
      */
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         setRequestPathInfo("/systems/SystemEntitlementsSubmit");
     }
 
@@ -185,7 +177,7 @@ public class SystemEntitlementsSubmitActionTest extends RhnPostMockStrutsTestCas
 
         String[] messageNames = {"system_entitlements.addon.success"};
 
-        verifyActionMessages(messageNames);
+        testActionHasMessages(messageNames);
         Assertions.assertTrue(SystemManager.hasEntitlement(server.getId(), ent), "Doesn't have: " + ent);
 
     }

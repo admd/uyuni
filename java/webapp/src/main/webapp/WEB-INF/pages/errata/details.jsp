@@ -1,3 +1,10 @@
+<%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
 <%@ taglib uri="http://rhn.redhat.com/rhn" prefix="rhn" %>
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="http://struts.apache.org/tags-html" prefix="html" %>
@@ -205,24 +212,6 @@
                         <bean:message key="details.jsp.none"/>
                     </div>
                 </c:if>
-            </c:if>
-        </div>
-    </div>
-
-    <div class="panel panel-default">
-        <div class="panel-heading">
-            <h2><bean:message key="erratalist.jsp.oval"/></h2>
-        </div>
-        <div class="panel-body">
-            <c:if test="${ovalFile != null}">
-                <div class="page-summary">
-                    <c:out value="${ovalFile}" escapeXml="false" />
-                </div>
-            </c:if>
-            <c:if test="${ovalFile == null}">
-                <div class="page-summary">
-                    <bean:message key="details.jsp.none"/>
-                </div>
             </c:if>
         </div>
     </div>

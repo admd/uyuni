@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -21,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.redhat.rhn.common.conf.Config;
 import com.redhat.rhn.common.conf.ConfigDefaults;
 import com.redhat.rhn.common.util.http.HttpClientAdapter;
-import com.redhat.rhn.testing.JMockBaseTestCaseWithUser;
+import com.redhat.rhn.testing.BaseTestCaseWithUser;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
@@ -63,7 +65,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-public class OidcAuthHandlerTest extends JMockBaseTestCaseWithUser {
+public class OidcAuthHandlerTest extends BaseTestCaseWithUser {
 
     private static final String ISSUER = "https://auth.localhost";
     private static final String TEST_KID = "test-key-id";
@@ -74,10 +76,8 @@ public class OidcAuthHandlerTest extends JMockBaseTestCaseWithUser {
     private KeyPair rsaKeyPair;
 
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         enableOidcLogin();
         rsaKeyPair = KeyPairGenerator.getInstance("RSA").generateKeyPair();
     }

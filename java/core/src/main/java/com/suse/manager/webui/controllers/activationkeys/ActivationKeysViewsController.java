@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -97,7 +99,7 @@ public class ActivationKeysViewsController {
         data.put("channelsAppStreams", Json.GSON.toJson(channelsAppStreams));
         data.put("note", activationKey.getNote());
         data.put("activationKeyId", activationKey.getId());
-        data.put("isActivationKeyAdmin", user.isMemberOf(AccessGroupFactory.ACTIVATION_KEY_ADMIN));
+        data.put("isActivationKeyAdmin", user.isMemberOf(AccessGroupFactory.getActivationKeyAdmin()));
         data.put("tabs", ViewHelper.getInstance().renderNavigationMenu(request, "/WEB-INF/nav/activation_key.xml"));
         return new ModelAndView(data, "templates/activation_keys/appstreams.jade");
     }

@@ -11,6 +11,8 @@
 # along with this software; if not, see
 # http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 #
+# SPDX-License-Identifier: GPL-2.0-only
+#
 # Red Hat trademarks are not licensed under GPLv2. No permission is
 # granted to use or replicate Red Hat trademarks that are incorporated
 # in this software or its documentation.
@@ -106,14 +108,35 @@ class RepoSyncTest(unittest.TestCase):
         importlib.reload(spacewalk.satellite_tools.reposync)
         importlib.reload(spacewalk.satellite_tools.appstreams)
 
+    def test_fix_notice_uses_integer_version_for_dotted_versions(self):
+        test_cases = [
+            ("1.2", "SUSE-2024-001", 102, "SUSE-2024-001"),
+            ("10.12", "SUSE-2024-002", 1012, "SUSE-2024-002-1012"),
+            ("2.0", "res5-PATCH-1234", 200, "res5-PATCH-1234-200"),
+        ]
+
+        for version, update_id, expected_version, expected_update_id in test_cases:
+            notice = {
+                "version": version,
+                "update_id": update_id,
+                "from": "security@suse.de",
+            }
+
+            self.reposync.RepoSync.fix_notice(notice)
+
+            self.assertEqual(notice["version"], expected_version)
+            self.assertIs(type(notice["version"]), int)
+            self.assertEqual(notice["update_id"], expected_update_id)
+            self.assertNotIn(".0", notice["update_id"])
+
     def test_init_succeeds_with_correct_attributes(self):
         rs = _init_reposync(self.reposync, "Label", RTYPE)
 
         self.assertEqual(rs.channel_label, "Label")
 
         # these should have been set automatically
-        self.assertEqual(rs.fail, False)
-        self.assertEqual(rs.interactive, True)
+        self.assertFalse(rs.fail)
+        self.assertTrue(rs.interactive)
 
     def test_init_with_custom_url(self):
         rs = _init_reposync(self.reposync, "Label", RTYPE, url="http://example.com")
@@ -136,8 +159,8 @@ class RepoSyncTest(unittest.TestCase):
             self.reposync, "Label", RTYPE, fail=True, noninteractive=True
         )
 
-        self.assertEqual(rs.fail, True)
-        self.assertEqual(rs.interactive, False)
+        self.assertTrue(rs.fail)
+        self.assertFalse(rs.interactive)
 
     def test_init_wrong_url(self):
         """Test generates empty metadata via taskomatic and quits"""
@@ -209,7 +232,6 @@ class RepoSyncTest(unittest.TestCase):
         # pylint: disable-next=invalid-name
         CFG = Mock()
         CFG.MOUNT_POINT = "/tmp"
-        CFG.PREPENDED_DIR = ""
         CFG.AUTO_GENERATE_BOOTSTRAP_REPO = 1
 
         rs.urls = [
@@ -254,7 +276,6 @@ class RepoSyncTest(unittest.TestCase):
         # pylint: disable-next=invalid-name
         CFG = Mock()
         CFG.MOUNT_POINT = "/tmp"
-        CFG.PREPENDED_DIR = ""
         CFG.AUTO_GENERATE_BOOTSTRAP_REPO = 1
 
         rs.urls = [
@@ -286,7 +307,6 @@ class RepoSyncTest(unittest.TestCase):
         # pylint: disable-next=invalid-name
         CFG = Mock()
         CFG.MOUNT_POINT = "/tmp"
-        CFG.PREPENDED_DIR = ""
         CFG.AUTO_GENERATE_BOOTSTRAP_REPO = 1
         return CFG
 
@@ -329,12 +349,107 @@ class RepoSyncTest(unittest.TestCase):
         plugin = self._mock_repo_plugin(packs)
 
         with patch("spacewalk.common.rhnConfig.CFG", self._mock_cfg()):
-            rs.import_packages(plugin, None, "unused-url-string", None)
+            ret = rs.import_packages(plugin, None, "unused-url-string", None)
 
         # repository plugin returned 1 package that failed to download
         # multiprocessing.Pool.apply_async shouldn't be called
         apply_async_mock = pool.return_value.__enter__.return_value.apply_async
         self.assertFalse(apply_async_mock.called)
+        self.assertEqual(ret, 1)
+
+    @patch("spacewalk.common.rhnConfig.initCFG", Mock())
+    @patch("spacewalk.satellite_tools.reposync.log2", Mock())
+    @patch("spacewalk.satellite_tools.reposync.os", os)
+    @patch("spacewalk.satellite_tools.reposync.log", Mock())
+    @patch("spacewalk.satellite_tools.reposync.ThreadedDownloader")
+    @patch("spacewalk.satellite_tools.reposync.multiprocessing.Pool")
+    def test_import_packages_raises_rhnfault_when_fail_set_and_download_fails(
+        self, pool, downloader
+    ):
+        """
+        When fail option is set and downloader fails to download packages
+        Then RepoSync.import_packages should raise rhnFault before importing
+        """
+        rs = _init_reposync(self.reposync)
+        rs.fail = True
+        _mock_rhnsql(self.reposync, [None, []])
+
+        fail_pkg_name = "failed.rpm"
+        downloader.return_value.failed_pkgs = [fail_pkg_name]
+
+        packs = self._mock_packages_list([fail_pkg_name])
+        plugin = self._mock_repo_plugin(packs)
+
+        with patch("spacewalk.common.rhnConfig.CFG", self._mock_cfg()):
+            with self.assertRaises(self.reposync.rhnFault) as ctx:
+                rs.import_packages(plugin, None, "unused-url-string", None)
+            self.assertIn(
+                "Failed to download 1 packages and fail option is set",
+                str(ctx.exception),
+            )
+
+        apply_async_mock = pool.return_value.__enter__.return_value.apply_async
+        self.assertFalse(apply_async_mock.called)
+
+    @patch("spacewalk.common.rhnConfig.initCFG", Mock())
+    @patch("spacewalk.satellite_tools.reposync.log2")
+    @patch("spacewalk.satellite_tools.reposync.cfg_component")
+    @patch("spacewalk.satellite_tools.reposync.SQLBackend", Mock())
+    @patch("spacewalk.satellite_tools.reposync.log", Mock())
+    @patch("spacewalk.satellite_tools.reposync.os", os)
+    def test_import_package_batch_logs_error_when_package_fails(
+        self, cfg_comp_mock, log2_mock
+    ):
+        """
+        When package staging or import fails during import_package_batch
+        Then an explanatory error message should be logged via log2
+        """
+        self.reposync.rhnSQL.closeDB = Mock()
+        cfg_mock = Mock()
+        cfg_mock.MOUNT_POINT = "/tmp"
+        cfg_comp_mock.return_value.__enter__.return_value = cfg_mock
+
+        fail_pkg_name = "failed.rpm"
+        fail_stage_path = f"/tmp/{fail_pkg_name}"
+        pack = Mock()
+        pack.path = fail_stage_path
+        pack.name = "failed"
+
+        to_process = [(pack, True, False)]
+        to_disassociate = {}
+
+        with patch(
+            "spacewalk.satellite_tools.reposync.os.path.exists", return_value=False
+        ):
+            _, failed_packages, _, processed = (
+                self.reposync.RepoSync.import_package_batch(
+                    to_process,
+                    to_disassociate,
+                    False,
+                    0,
+                    1,
+                    False,
+                    1,
+                    False,
+                    100,
+                )
+            )
+
+        self.assertEqual(failed_packages, 1)
+        self.assertEqual(processed[0], (pack, False, False))
+        logged_msgs = [
+            args[2]
+            for args, _ in log2_mock.call_args_list
+            if len(args) > 2 and isinstance(args[2], str)
+        ]
+        self.assertTrue(
+            any(
+                msg.startswith(f"ERROR: Failed to import package {fail_pkg_name}: ")
+                and f"Staged package file does not exist: {fail_stage_path}" in msg
+                for msg in logged_msgs
+            ),
+            logged_msgs,
+        )
 
     @patch("spacewalk.common.rhnConfig.initCFG", Mock())
     @patch("spacewalk.satellite_tools.reposync.send_error_mail")
@@ -343,7 +458,6 @@ class RepoSyncTest(unittest.TestCase):
         # pylint: disable-next=invalid-name
         CFG = Mock()
         CFG.MOUNT_POINT = "/tmp"
-        CFG.PREPENDED_DIR = ""
         CFG.AUTO_GENERATE_BOOTSTRAP_REPO = 1
 
         exception = self.reposync.ChannelTimeoutException("anony-error")
@@ -362,7 +476,6 @@ class RepoSyncTest(unittest.TestCase):
         # pylint: disable-next=invalid-name
         CFG = Mock()
         CFG.MOUNT_POINT = "/tmp"
-        CFG.PREPENDED_DIR = ""
         CFG.AUTO_GENERATE_BOOTSTRAP_REPO = 1
 
         rs.load_plugin = Mock(return_value=Mock(side_effect=TypeError))
@@ -548,7 +661,7 @@ class RepoSyncTest(unittest.TestCase):
         # pylint: disable-next=protected-access
         processed = rs._updates_process_packages(packages, "a name", [])
         for p in processed:
-            self.assertTrue(isinstance(p, self.reposync.importLib.IncompletePackage))
+            self.assertIsInstance(p, self.reposync.importLib.IncompletePackage)
 
     def test_updates_process_packages_returns_the_right_values(self):
         rs = self._create_mocked_reposync()
@@ -695,7 +808,7 @@ class RepoSyncTest(unittest.TestCase):
         _mock_rhnsql(self.reposync, [])
         # pylint: disable-next=protected-access
         self.assertEqual(rs._updates_process_packages(packages, "patchy", []), [])
-        self.assertEqual(self.reposync.log.call_args, None)
+        self.assertIsNone(self.reposync.log.call_args)
 
     # RedHat has errata with empty package list
     # they removed the check - therefor this is disabled too
@@ -770,7 +883,7 @@ class RepoSyncTest(unittest.TestCase):
     def test_get_errata_no_advisories_found(self):
         rs = self._create_mocked_reposync()
         _mock_rhnsql(self.reposync, None)
-        self.assertEqual(rs.get_errata("bogus"), None)
+        self.assertIsNone(rs.get_errata("bogus"))
 
     def test_get_errata_advisories_but_no_channels(self):
         rs = self._create_mocked_reposync()
@@ -787,6 +900,10 @@ class RepoSyncTest(unittest.TestCase):
             {"id": 42, "channels": ["channel1", "channel2"], "packages": []},
         )
 
+    @patch(
+        "spacewalk.satellite_tools.reposync.DB_CFG",
+        Mock(get_bool=Mock(return_value=False)),
+    )
     def test_get_compat_arches(self):
         _mock_rhnsql(self.reposync, ({"label": "a1"}, {"label": "a2"}))
         self.assertEqual(
@@ -981,7 +1098,6 @@ class SyncTest(unittest.TestCase):
         # pylint: disable-next=invalid-name
         CFG = Mock()
         CFG.MOUNT_POINT = "/tmp"
-        CFG.PREPENDED_DIR = ""
         CFG.AUTO_GENERATE_BOOTSTRAP_REPO = 1
 
         with patch("spacewalk.common.rhnConfig.CFG", CFG):
@@ -1210,7 +1326,6 @@ def test_channel_exceptions():
     # pylint: disable-next=invalid-name
     CFG = Mock()
     CFG.MOUNT_POINT = "/tmp"
-    CFG.PREPENDED_DIR = ""
     CFG.AUTO_GENERATE_BOOTSTRAP_REPO = 1
 
     _mock_rhnsql(

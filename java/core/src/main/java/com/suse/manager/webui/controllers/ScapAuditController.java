@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 
 package com.suse.manager.webui.controllers;
@@ -32,11 +34,14 @@ import com.redhat.rhn.common.db.datasource.ModeFactory;
 import com.redhat.rhn.common.db.datasource.SelectMode;
 import com.redhat.rhn.common.util.FileUtils;
 import com.redhat.rhn.domain.action.Action;
+import com.redhat.rhn.domain.action.ActionBuilder;
 import com.redhat.rhn.domain.action.ActionFactory;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.salt.ApplyStatesAction;
 import com.redhat.rhn.domain.action.scap.ScapAction;
 import com.redhat.rhn.domain.action.script.ScriptActionDetails;
 import com.redhat.rhn.domain.action.script.ScriptRunAction;
+import com.redhat.rhn.domain.action.server.ServerActionFactory;
 import com.redhat.rhn.domain.audit.ScapContent;
 import com.redhat.rhn.domain.audit.ScapFactory;
 import com.redhat.rhn.domain.audit.ScapPolicy;
@@ -50,6 +55,7 @@ import com.redhat.rhn.domain.server.Server;
 import com.redhat.rhn.domain.server.ServerConstants;
 import com.redhat.rhn.domain.server.ServerFactory;
 import com.redhat.rhn.domain.user.User;
+import com.redhat.rhn.frontend.context.Context;
 import com.redhat.rhn.frontend.dto.XccdfRuleResultDto;
 import com.redhat.rhn.manager.action.ActionManager;
 import com.redhat.rhn.manager.audit.ScapManager;
@@ -61,6 +67,7 @@ import com.redhat.rhn.taskomatic.TaskomaticApi;
 import com.redhat.rhn.taskomatic.TaskomaticApiException;
 
 import com.suse.manager.webui.controllers.utils.MultipartRequestUtil;
+import com.suse.manager.webui.utils.MinionActionUtils;
 import com.suse.manager.webui.utils.gson.AuditScanScheduleJson;
 import com.suse.manager.webui.utils.gson.ResultJson;
 import com.suse.manager.webui.utils.gson.ScapContentJson;
@@ -274,7 +281,7 @@ public class ScapAuditController {
             // Step 2: Create ID-based directory and write file
             tailoringDir = createEntityDirectory(tailoringFilesDir, tailoringFile.getId());
             writeFileToDirectory(tailoringDir, fileItem.getName(), fileItem.getInputStream());
-            return result(response, ResultJson.success());
+            return result(response, ResultJson.success(), new TypeToken<>() { });
         }
         catch (Exception e) {
             // Rollback: Delete DB entry and directory if file write failed
@@ -360,7 +367,7 @@ public class ScapAuditController {
             tailoringFile.setName(name);
             description.ifPresent(tailoringFile::setDescription);
             ScapFactory.saveTailoringFile(tailoringFile);
-            return result(response, ResultJson.success());
+            return result(response, ResultJson.success(), new TypeToken<>() { });
         }
         catch (Exception e) {
             // Rollback: Delete new file if it was created
@@ -407,7 +414,7 @@ public class ScapAuditController {
                 }
                 deletedCount++;
             }
-            return result(res, ResultJson.success(deletedCount));
+            return result(res, ResultJson.success(deletedCount), new TypeToken<>() { });
         }
         catch (JsonParseException e) {
             LOG.error("Invalid JSON in delete tailoring file request", e);
@@ -668,7 +675,7 @@ public class ScapAuditController {
 
             String validationError = validatePolicyFields(policyJson);
             if (validationError != null) {
-                return result(res, ResultJson.error(validationError));
+                return result(res, ResultJson.error(validationError), new TypeToken<>() { });
             }
 
             ScapPolicy scapPolicy = new ScapPolicy();
@@ -678,14 +685,15 @@ public class ScapAuditController {
 
             ScapFactory.saveScapPolicy(scapPolicy);
 
-            return result(res, ResultJson.success(scapPolicy.getId()));
+            return result(res, ResultJson.success(scapPolicy.getId()), new TypeToken<>() { });
         }
         catch (IllegalArgumentException e) {
-            return result(res, ResultJson.error(e.getMessage()));
+            return result(res, ResultJson.error(e.getMessage()), new TypeToken<>() { });
         }
         catch (Exception e) {
             LOG.error("Error creating SCAP policy", e);
-            return result(res, ResultJson.error("Failed to create SCAP policy: " + e.getMessage()));
+            return result(res, ResultJson.error("Failed to create SCAP policy: " + e.getMessage()),
+                new TypeToken<>() { });
         }
     }
 
@@ -702,12 +710,12 @@ public class ScapAuditController {
             ScapPolicyJson policyJson = GSON.fromJson(req.body(), ScapPolicyJson.class);
 
             if (policyJson.getId() == null) {
-                return result(res, ResultJson.error("Policy ID is required"));
+                return result(res, ResultJson.error("Policy ID is required"), new TypeToken<>() { });
             }
 
             String validationError = validatePolicyFields(policyJson);
             if (validationError != null) {
-                return result(res, ResultJson.error(validationError));
+                return result(res, ResultJson.error(validationError), new TypeToken<>() { });
             }
 
             ScapPolicy scapPolicy = ScapFactory.lookupScapPolicyByIdAndOrg(policyJson.getId(), user.getOrg())
@@ -717,14 +725,15 @@ public class ScapAuditController {
 
             ScapFactory.saveScapPolicy(scapPolicy);
 
-            return result(res, ResultJson.success(scapPolicy.getId()));
+            return result(res, ResultJson.success(scapPolicy.getId()), new TypeToken<>() { });
         }
         catch (IllegalArgumentException e) {
-            return result(res, ResultJson.error(e.getMessage()));
+            return result(res, ResultJson.error(e.getMessage()), new TypeToken<>() { });
         }
         catch (Exception e) {
             LOG.error("Error updating SCAP policy", e);
-            return result(res, ResultJson.error("Failed to update SCAP policy: " + e.getMessage()));
+            return result(res, ResultJson.error("Failed to update SCAP policy: " + e.getMessage()),
+                new TypeToken<>() { });
         }
     }
 
@@ -744,7 +753,7 @@ public class ScapAuditController {
             List<ScapPolicy> scapPolicies = ScapFactory.lookupScapPoliciesByIds(ids, user.getOrg());
 
             if (scapPolicies.size() < ids.size()) {
-                return result(res, ResultJson.error("One or more SCAP policies not found"));
+                return result(res, ResultJson.error("One or more SCAP policies not found"), new TypeToken<>() { });
             }
 
             int deletedCount = 0;
@@ -753,14 +762,15 @@ public class ScapAuditController {
                 deletedCount++;
             }
 
-            return result(res, ResultJson.success(deletedCount));
+            return result(res, ResultJson.success(deletedCount), new TypeToken<>() { });
         }
         catch (IllegalArgumentException e) {
-            return result(res, ResultJson.error(e.getMessage()));
+            return result(res, ResultJson.error(e.getMessage()), new TypeToken<>() { });
         }
         catch (Exception e) {
             LOG.error("Error deleting SCAP policies", e);
-            return result(res, ResultJson.error("Failed to delete SCAP policies: " + e.getMessage()));
+            return result(res, ResultJson.error("Failed to delete SCAP policies: " + e.getMessage()),
+                new TypeToken<>() { });
         }
     }
 
@@ -780,7 +790,7 @@ public class ScapAuditController {
         params.put("policy_id", policyId);
 
         List<ScapPolicyScanHistory> history = m.execute(params);
-        return success(res, ResultJson.success(history));
+        return success(res, ResultJson.success(history), new TypeToken<>() { });
     }
     /**
      * Resolves the profile title from the SCAP content XML file.
@@ -869,12 +879,10 @@ public class ScapAuditController {
 
             String validationError = reqData.validate();
             if (validationError != null) {
-                return result(res, ResultJson.error(validationError));
+                return result(res, ResultJson.error(validationError), new TypeToken<>() { });
             }
 
-            Date earliest = reqData.getEarliest()
-                    .map(ldt -> Date.from(ldt.atZone(java.time.ZoneId.systemDefault()).toInstant()))
-                    .orElse(new Date());
+            Date earliest = MinionActionUtils.getScheduleDate(reqData);
 
             // Resolve SCAP content filename
             String dataStreamName = reqData.getDataStreamName();
@@ -915,14 +923,16 @@ public class ScapAuditController {
         }
         catch (TaskomaticApiException e) {
             LOG.error("Taskomatic API error scheduling SCAP scan", e);
-            return result(res, ResultJson.error("Failed to schedule SCAP scan: Taskomatic is down"));
+            return result(res, ResultJson.error("Failed to schedule SCAP scan: Taskomatic is down"),
+                    new TypeToken<>() { });
         }
         catch (IllegalArgumentException e) {
-            return result(res, ResultJson.error(e.getMessage()));
+            return result(res, ResultJson.error(e.getMessage()), new TypeToken<>() { });
         }
         catch (Exception e) {
             LOG.error("Error scheduling SCAP scan", e);
-            return result(res, ResultJson.error("Failed to schedule SCAP scan: " + e.getMessage()));
+            return result(res, ResultJson.error("Failed to schedule SCAP scan: " + e.getMessage()),
+                    new TypeToken<>() { });
         }
     }
 
@@ -1019,7 +1029,7 @@ public class ScapAuditController {
             Optional<ScapContent> scapContent = ScapFactory.lookupScapContentById(Long.valueOf(idParam));
 
             if (scapContent.isEmpty()) {
-                return result(res, ResultJson.error("SCAP content not found"));
+                return result(res, ResultJson.error("SCAP content not found"), new TypeToken<>() { });
             }
 
             return handleScapContentUpload(items, res, scapContent.get());
@@ -1066,10 +1076,11 @@ public class ScapAuditController {
 
             if (successfullyDeleted.isEmpty() && !scapContentList.isEmpty()) {
                 return result(res,
-                        ResultJson.error("Could not delete content. Items might be in use by a policy."));
+                        ResultJson.error("Could not delete content. Items might be in use by a policy."),
+                        new TypeToken<>() { });
             }
 
-            return result(res, ResultJson.success());
+            return result(res, ResultJson.success(), new TypeToken<>() { });
 
 
         }
@@ -1108,7 +1119,7 @@ public class ScapAuditController {
             // Validate files
             String validationError = validateScapContentFiles(scapItemOpt, xccdfItemOpt, existingContent, isCreate);
             if (validationError != null) {
-                return result(res, ResultJson.error(validationError));
+                return result(res, ResultJson.error(validationError), new TypeToken<>() { });
             }
 
             // Get file names
@@ -1140,7 +1151,7 @@ public class ScapAuditController {
             deleteFileIfExists(oldDsPath);
             deleteFileIfExists(oldXccdfPath);
 
-            return result(res, ResultJson.success());
+            return result(res, ResultJson.success(), new TypeToken<>() { });
 
         }
         catch (Exception e) {
@@ -1549,7 +1560,7 @@ public class ScapAuditController {
             data.put("created", custom.getCreated());
             data.put("modified", custom.getModified());
 
-            return success(response, ResultJson.success(data));
+            return success(response, ResultJson.success(data), new TypeToken<>() { });
         }
 
         return json(response, HttpStatus.SC_NOT_FOUND,
@@ -1599,7 +1610,8 @@ public class ScapAuditController {
             ScapFactory.saveCustomRemediation(identifier, benchmarkId, scriptType,
                     remediationContent, user.getOrg(), user);
 
-            return success(response, ResultJson.success("Custom remediation saved successfully"));
+            return success(response, ResultJson.success("Custom remediation saved successfully"),
+                    new TypeToken<>() { });
         }
         catch (IllegalArgumentException e) {
             return badRequest(response, e.getMessage());
@@ -1632,7 +1644,8 @@ public class ScapAuditController {
                     scriptType, user.getOrg());
 
             if (deleted) {
-                return result(response, ResultJson.success("Custom remediation deleted successfully"));
+                return result(response, ResultJson.success("Custom remediation deleted successfully"),
+                            new TypeToken<>() { });
             }
 
             return json(response, HttpStatus.SC_NOT_FOUND,
@@ -1655,30 +1668,39 @@ public class ScapAuditController {
     public String applyRemediation(Request request, Response response, User user) {
         Action action;
         String successMessage;
+        ApplyRemediationJson body;
         try {
+            body = GSON.fromJson(request.body(), ApplyRemediationJson.class);
+        }
+        catch (JsonParseException e) {
+            return result(response, ResultJson.error("Invalid JSON request body"), new TypeToken<>() { });
+        }
 
-            ApplyRemediationJson body = GSON.fromJson(request.body(), ApplyRemediationJson.class);
-            String validationError = validateRemediationBody(body);
-            if (validationError != null) {
-                return result(response, ResultJson.error(validationError));
-            }
+        String validationError = validateRemediationBody(body);
+        if (validationError != null) {
+            return result(response, ResultJson.error(validationError), new TypeToken<>() { });
+        }
+
+        Date earliestDate = MinionActionUtils.getScheduleDate(body);
+        try {
             Server server = SystemManager.lookupByIdAndUser(body.getServerId(), user);
             if (server == null) {
                 response.status(HttpStatus.SC_NOT_FOUND);
-                return result(response, ResultJson.error("Server not found or access denied"));
+                return result(response, ResultJson.error("Server not found or access denied"),
+                            new TypeToken<>() { });
             }
 
             ScriptType scriptType = ScriptType.fromValue(body.getScriptType());
             if (scriptType == ScriptType.BASH) {
-                action = createBashRemediationAction(body, user, server);
+                action = createBashRemediationAction(body, user, server, earliestDate);
                 successMessage = "Bash remediation scheduled successfully";
             }
             else if (scriptType == ScriptType.SALT) {
-                action = createSaltRemediationAction(body, user, server);
+                action = createSaltRemediationAction(body, user, server, earliestDate);
                 successMessage = "Salt remediation scheduled successfully";
             }
             else {
-                return result(response, ResultJson.error("Invalid script type"));
+                return result(response, ResultJson.error("Invalid script type"), new TypeToken<>() { });
             }
 
             taskomaticApi.scheduleActionExecution(action);
@@ -1686,18 +1708,20 @@ public class ScapAuditController {
                 "actionId", action.getId(),
                 "message", successMessage
             );
-            return result(response, ResultJson.success(result));
-        }
-        catch (JsonParseException e) {
-            return result(response, ResultJson.error("Invalid JSON request body"));
+            return result(response, ResultJson.success(result), new TypeToken<>() { });
         }
         catch (TaskomaticApiException e) {
             LOG.error("Failed to schedule remediation action", e);
-            return result(response, ResultJson.error("Failed to schedule remediation: " + e.getMessage()));
+            return result(response, ResultJson.error("Failed to schedule remediation: " + e.getMessage()),
+                    new TypeToken<>() { });
         }
         catch (Exception e) {
             LOG.error("Error applying remediation", e);
-            return result(response, ResultJson.error("Failed to apply remediation: " + e.getMessage()));
+            return result(response, ResultJson.error("Failed to apply remediation: " + e.getMessage()),
+                    new TypeToken<>() { });
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
         }
     }
 
@@ -1726,17 +1750,25 @@ public class ScapAuditController {
      * @param server the target server
      * @return the created and saved ScriptRunAction
      */
-    private Action createBashRemediationAction(ApplyRemediationJson body, User user, Server server) {
+    private Action createBashRemediationAction(ApplyRemediationJson body, User user, Server server,
+                                               Date earliestDate) {
         final long scriptTimeout = 300L;
+        String script = body.getRemediationContent();
+        if (!script.stripLeading().startsWith("#!")) {
+            script = "#!/bin/bash\n" + script;
+        }
         ScriptActionDetails scriptDetails = ActionFactory.createScriptActionDetails(
-                "root", "root", scriptTimeout, body.getRemediationContent());
-        ScriptRunAction action = (ScriptRunAction) ActionFactory.createAction(ActionFactory.TYPE_SCRIPT_RUN);
-        action.setName(REMEDIATION_ACTION_PREFIX + body.getRuleIdentifier());
-        action.setOrg(user.getOrg());
-        action.setSchedulerUser(user);
-        action.setEarliestAction(new Date());
+                "root", "root", scriptTimeout, script);
+        ScriptRunAction action = (ScriptRunAction) new ActionBuilder()
+                .ofType(ActionTypeEnum.TYPE_SCRIPT_RUN)
+                .withSchedulerUser(user)
+                .withOrg(user.getOrg())
+                .withEarliest(earliestDate)
+                .withName(REMEDIATION_ACTION_PREFIX + body.getRuleIdentifier())
+                .build();
+
         action.setScriptActionDetails(scriptDetails);
-        ActionFactory.addServerToAction(server.getId(), action);
+        ServerActionFactory.addServerToAction(server.getId(), action);
         ActionFactory.save(action);
         return action;
     }
@@ -1748,19 +1780,20 @@ public class ScapAuditController {
      * @param body the remediation request containing Salt state content
      * @param user the user scheduling the action
      * @param server the target server (must be a Salt minion)
+     * @param earliestDate the date of earliest execution
      * @return the created and saved ApplyStatesAction
      */
-    private Action createSaltRemediationAction(ApplyRemediationJson body, User user, Server server) {
+    private Action createSaltRemediationAction(ApplyRemediationJson body, User user, Server server,
+                                               Date earliestDate) {
         // Pass Salt state content via pillar data
         Map<String, Object> pillar = new HashMap<>();
         pillar.put("scap_remediation_state", body.getRemediationContent());
-        // Schedule apply states action with scap_beta.remediation state module
         ApplyStatesAction action = ActionManager.scheduleApplyStates(
                 user,
                 Collections.singletonList(server.getId()),
-                Collections.singletonList("scap_beta.remediation"),
+                Collections.singletonList("scap.remediation"),
                 Optional.of(pillar),
-                new Date(),
+                earliestDate,
                 Optional.empty()
         );
         action.setName(REMEDIATION_ACTION_PREFIX + body.getRuleIdentifier());

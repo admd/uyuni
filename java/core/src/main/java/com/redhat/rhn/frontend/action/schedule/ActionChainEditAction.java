@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -25,8 +27,6 @@ import com.redhat.rhn.domain.action.ActionChain;
 import com.redhat.rhn.domain.action.ActionChainEntryGroup;
 import com.redhat.rhn.domain.action.ActionChainFactory;
 import com.redhat.rhn.domain.user.User;
-import com.redhat.rhn.frontend.action.MaintenanceWindowsAware;
-import com.redhat.rhn.frontend.struts.MaintenanceWindowHelper;
 import com.redhat.rhn.frontend.struts.RequestContext;
 import com.redhat.rhn.frontend.struts.RhnAction;
 import com.redhat.rhn.frontend.struts.RhnHelper;
@@ -45,8 +45,6 @@ import org.hibernate.ObjectNotFoundException;
 
 import java.util.Date;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -55,7 +53,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * Controller for the Action Chain list page.
  * @author Silvio Moioli {@literal <smoioli@suse.de>}
  */
-public class ActionChainEditAction extends RhnAction implements MaintenanceWindowsAware {
+public class ActionChainEditAction extends RhnAction {
 
     /** Query string parameter name. */
     public static final String ACTION_CHAIN_ID_PARAMETER = "id";
@@ -176,20 +174,8 @@ public class ActionChainEditAction extends RhnAction implements MaintenanceWindo
         DatePicker datePicker = getStrutsDelegate().prepopulateDatePicker(request, form,
             DATE_ATTRIBUTE, DatePicker.YEAR_RANGE_POSITIVE);
 
-        Set<Long> systemsWithMaintAwareAction = actionChain.getEntries().stream()
-                .filter(e -> e.getAction().getActionType().isMaintenancemodeOnly())
-                .map(e -> e.getServer().getId())
-                .collect(Collectors.toSet());
-
-        if (!systemsWithMaintAwareAction.isEmpty()) {
-            populateMaintenanceWindows(request, systemsWithMaintAwareAction);
-        }
+        //no need to populate maintenance windows
 
         request.setAttribute(DATE_ATTRIBUTE, datePicker);
-    }
-
-    @Override
-    public void populateMaintenanceWindows(HttpServletRequest request, Set<Long> systemIds) {
-        MaintenanceWindowHelper.prepopulateMaintenanceWindows(request, systemIds);
     }
 }

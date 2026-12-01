@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -106,7 +108,7 @@ public class ColumnTag extends TagSupport {
     /** header colspan attribute **/
     private String headerStyle;
     /**
-     *  TODO: Eliminate this attribute. This is a dirty dirty
+     *  OLDTODO: Eliminate this attribute. This is a dirty dirty
      *  hack to allow the ColumnTag to know whether to use
      *  UnpagedListDisplayTag as its parent or ListDisplayTag
      *  as its parent. When ListDisplayTag is refactored

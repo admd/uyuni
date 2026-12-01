@@ -1,4 +1,8 @@
+# SPDX-FileCopyrightText: 2026 SUSE LLC
+#
+# SPDX-License-Identifier: MIT
+
 # This file describes the order of features in a Build Validation test suite run.
 
 ## Build Kiwi images
-- features/build_validation/retail/init_sle15sp7_buildhost.feature
+- features/build_validation/retail/init_sles15sp7_buildhost.feature

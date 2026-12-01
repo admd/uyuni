@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -21,6 +23,7 @@ import com.redhat.rhn.common.hibernate.LookupException;
 import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.server.ServerActionTest;
 import com.redhat.rhn.domain.role.RoleFactory;
 import com.redhat.rhn.domain.server.Server;
@@ -28,14 +31,17 @@ import com.redhat.rhn.domain.server.ServerFactoryTest;
 import com.redhat.rhn.frontend.action.common.BadParameterException;
 import com.redhat.rhn.frontend.struts.RequestContext;
 import com.redhat.rhn.testing.ActionHelper;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
+import com.redhat.rhn.testing.SaltTestCaseExtension;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 /**
  * ActionSystemsSetupActionTest
  */
-public class ActionSystemsSetupActionTest extends RhnBaseTestCase {
+@ExtendWith(SaltTestCaseExtension.class)
+public class ActionSystemsSetupActionTest extends BaseTestCase {
 
     @Test
     public void testPeformExecute() throws Exception {
@@ -62,8 +68,7 @@ public class ActionSystemsSetupActionTest extends RhnBaseTestCase {
         }
 
         sah.getUser().addPermanentRole(RoleFactory.ORG_ADMIN);
-        Action a = ActionFactoryTest.createAction(sah.getUser(),
-                ActionFactory.TYPE_CONFIGFILES_DEPLOY);
+        Action a = ActionFactoryTest.createAction(sah.getUser(), ActionTypeEnum.TYPE_CONFIGFILES_DEPLOY);
         Server server = ServerFactoryTest.createTestServer(sah.getUser(), true);
         ServerActionTest.createServerAction(server, a);
         ActionFactory.save(a);

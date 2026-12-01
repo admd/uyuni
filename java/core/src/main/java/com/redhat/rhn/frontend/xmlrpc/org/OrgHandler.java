@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -17,13 +19,12 @@ package com.redhat.rhn.frontend.xmlrpc.org;
 import static com.redhat.rhn.GlobalInstanceHolder.SALT_API;
 
 import com.redhat.rhn.FaultException;
-import com.redhat.rhn.common.conf.Config;
-import com.redhat.rhn.common.conf.ConfigDefaults;
 import com.redhat.rhn.common.hibernate.LookupException;
 import com.redhat.rhn.common.security.PermissionException;
 import com.redhat.rhn.common.validator.ValidatorError;
 import com.redhat.rhn.common.validator.ValidatorException;
 import com.redhat.rhn.common.validator.ValidatorResult;
+import com.redhat.rhn.common.validator.ValidatorService;
 import com.redhat.rhn.domain.channel.ChannelFamily;
 import com.redhat.rhn.domain.channel.ChannelFamilyFactory;
 import com.redhat.rhn.domain.org.Org;
@@ -34,14 +35,12 @@ import com.redhat.rhn.domain.server.Server;
 import com.redhat.rhn.domain.server.ServerFactory;
 import com.redhat.rhn.domain.user.User;
 import com.redhat.rhn.frontend.dto.OrgDto;
-import com.redhat.rhn.frontend.struts.RhnValidationHelper;
 import com.redhat.rhn.frontend.xmlrpc.BaseHandler;
 import com.redhat.rhn.frontend.xmlrpc.InvalidEntitlementException;
 import com.redhat.rhn.frontend.xmlrpc.MigrationToSameOrgException;
 import com.redhat.rhn.frontend.xmlrpc.NoSuchOrgException;
 import com.redhat.rhn.frontend.xmlrpc.NoSuchSystemException;
 import com.redhat.rhn.frontend.xmlrpc.OrgNotInTrustException;
-import com.redhat.rhn.frontend.xmlrpc.PamAuthNotConfiguredException;
 import com.redhat.rhn.frontend.xmlrpc.PermissionCheckFailureException;
 import com.redhat.rhn.frontend.xmlrpc.SatelliteOrgException;
 import com.redhat.rhn.frontend.xmlrpc.ValidationException;
@@ -177,16 +176,8 @@ public class OrgHandler extends BaseHandler {
         cmd.setLastName(lastName);
         cmd.setPrefix(prefix);
 
-        String pamAuthService = Config.get().getString(ConfigDefaults.WEB_PAM_AUTH_SERVICE);
         if (BooleanUtils.isTrue(usePamAuth)) {
-            if (pamAuthService != null && !pamAuthService.trim().isEmpty()) {
-                cmd.setUsePam(usePamAuth);
-            }
-            else {
-                // The user wants to use pam authentication, but the server has not been
-                // configured to use pam... Throw an error...
-                throw new PamAuthNotConfiguredException();
-            }
+            cmd.setUsePam(usePamAuth);
         }
 
         ValidatorError[] verrors = cmd.store();
@@ -207,7 +198,7 @@ public class OrgHandler extends BaseHandler {
         values.put("firstNames", firstName);
         values.put("lastName", lastName);
 
-        ValidatorResult result = RhnValidationHelper.validate(this.getClass(),
+        ValidatorResult result = ValidatorService.getInstance().validateObject(this.getClass(),
                 values, new LinkedList<>(values.keySet()), VALIDATION_XSD);
 
         if (!result.isEmpty()) {

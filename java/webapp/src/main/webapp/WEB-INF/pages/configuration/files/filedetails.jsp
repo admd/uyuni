@@ -1,3 +1,10 @@
+<%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
 <%@ taglib uri="jakarta.tags.core" prefix="c"%>
 <%@ taglib uri="http://rhn.redhat.com/rhn" prefix="rhn"%>
 <%@ taglib uri="http://struts.apache.org/tags-bean"
@@ -16,7 +23,7 @@
     <rhn:csrf />
         <html:hidden property="submitted" value="true"/>
 
-        <div class="row-0">
+        <div class="row">
             <div class="col-md-auto details-column-left">
               <%@ include file="/WEB-INF/pages/common/fragments/configuration/files/details.jspf"%>
             </div>
@@ -31,13 +38,13 @@
             </div>
         </div>
         <c:if test="${revision.file || revision.sls}">
-          <div class="row-0">
+          <div class="row">
               <div class="col-md-12">
                 <%@ include file="/WEB-INF/pages/common/fragments/configuration/files/add_details.jspf"%>
               </div>
           </div>
 
-          <div class="row-0">
+          <div class="row">
               <div class="col-md-12">
                 <%@ include file="/WEB-INF/pages/common/fragments/configuration/files/contents.jspf"%>
               </div>

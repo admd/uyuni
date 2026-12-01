@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -40,10 +42,8 @@ public class KickstartIpRangeActionTest extends RhnPostMockStrutsTestCase {
     protected KickstartIpRange ip1;
     protected KickstartIpRange ip2;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         this.ksdata = KickstartDataTest.createKickstartWithChannel(user.getOrg());
         this.ksdata.setOrg(user.getOrg());
         ksdata = TestUtils.saveAndFlush(ksdata);
@@ -103,7 +103,7 @@ public class KickstartIpRangeActionTest extends RhnPostMockStrutsTestCase {
         actionPerform();
         assertNotNull(request.getAttribute(RequestContext.KICKSTART));
         String[] keys = {"kickstart.iprange_add.success"};
-        verifyActionMessages(keys);
+        testActionHasMessages(keys);
     }
 
     @Test
@@ -121,7 +121,7 @@ public class KickstartIpRangeActionTest extends RhnPostMockStrutsTestCase {
         actionPerform();
         assertNotNull(request.getAttribute(RequestContext.KICKSTART));
         String[] keys = {"kickstart.iprange_validate.failure"};
-        verifyActionErrors(keys);
+        testActionHasErrors(keys);
     }
 
     @Test
@@ -158,7 +158,7 @@ public class KickstartIpRangeActionTest extends RhnPostMockStrutsTestCase {
         actionPerform();
         assertNotNull(request.getAttribute(RequestContext.KICKSTART));
         String[] keys = {"kickstart.iprange_conflict.failure"};
-        verifyActionErrors(keys);
+        testActionHasErrors(keys);
     }
 
     @Test
@@ -187,7 +187,7 @@ public class KickstartIpRangeActionTest extends RhnPostMockStrutsTestCase {
         actionPerform();
         assertNotNull(request.getAttribute(RequestContext.KICKSTART));
         String[] keys = {"kickstart.iprange_delete.success"};
-        verifyActionMessages(keys);
+        testActionHasMessages(keys);
     }
 
     @Test
@@ -213,7 +213,7 @@ public class KickstartIpRangeActionTest extends RhnPostMockStrutsTestCase {
 
         actionPerform();
         String[] keys = {"kickstart.iprange_delete.failure"};
-        verifyActionErrors(keys);
+        testActionHasErrors(keys);
     }
 }
 

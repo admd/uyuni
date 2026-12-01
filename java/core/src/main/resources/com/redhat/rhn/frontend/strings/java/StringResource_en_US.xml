@@ -266,20 +266,8 @@
           <context context-type="sourcefile">Navigation Menu</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="address type B" xml:space="preserve">
-        <source>Billing Address</source>
-        <context-group name="ctx">
-          <context context-type="sourcefile">/rhn/users/Addresses</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="address type M" xml:space="preserve">
         <source>Mailing Address</source>
-        <context-group name="ctx">
-          <context context-type="sourcefile">/rhn/users/Addresses</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="address type S" xml:space="preserve">
-        <source>Shipping Address</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/users/Addresses</context>
         </context-group>
@@ -684,6 +672,12 @@
       </trans-unit>
       <trans-unit id="Password Policy" xml:space="preserve">
         <source>Password Policy</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">Navigation Menu</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="Server Settings" xml:space="preserve">
+        <source>Server Settings</source>
         <context-group name="ctx">
           <context context-type="sourcefile">Navigation Menu</context>
         </context-group>
@@ -1392,6 +1386,34 @@
           <context context-type="paramnotes">Field One can't be can't be greater or equal than Field Two.</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="server_settings.error.unknown_key" xml:space="preserve">
+        <source>Unknown server setting {0}.</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/manager/admin/config/server-settings</context>
+          <context context-type="paramnotes">Unknown server setting KEY_NAME.</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="server_settings.error.hidden_key" xml:space="preserve">
+        <source>The server setting {0} can't be changed on this page.</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/manager/admin/config/server-settings</context>
+          <context context-type="paramnotes">The server setting KEY_NAME can't be changed on this page.</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="server_settings.error.integer" xml:space="preserve">
+        <source>The value of {0} must be an integer.</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/manager/admin/config/server-settings</context>
+          <context context-type="paramnotes">The value of KEY_NAME must be an integer.</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="server_settings.error.boolean" xml:space="preserve">
+        <source>The value of {0} must be true or false.</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/manager/admin/config/server-settings</context>
+          <context context-type="paramnotes">The value of KEY_NAME must be true or false.</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="error.illegal_max_occurrences" xml:space="preserve">
         <source>Password maximum allowed character occurrences can't be less or equal than 0.</source>
         <context-group name="ctx">
@@ -1577,6 +1599,12 @@
           <context context-type="sourcefile">/rhn/account/EditAddress</context>
           <context context-type="sourcefile">/rhn/systems/details/Edit</context>
           <context context-type="sourcefile">/rhn/systems/Search</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="edit_address.jsp.country.select" xml:space="preserve">
+        <source>-- Select Country --</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/users/EditAddress</context>
         </context-group>
       </trans-unit>
       <trans-unit id="building" xml:space="preserve">
@@ -1897,6 +1925,12 @@
       </trans-unit>
       <trans-unit id="virt.refresh_list" xml:space="preserve">
         <source>Virtualization List Refresh</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/schedule/ActionDetails.do</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="snapshots.refresh_list" xml:space="preserve">
+        <source>Refresh Snapshots</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/schedule/ActionDetails.do</context>
         </context-group>
@@ -2544,7 +2578,7 @@ and try again.
           <context context-type="sourcefile">/rhn/account/UserDetails</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="Admin Access" xml:space="preserve">
+      <trans-unit id="user.admin.access" xml:space="preserve">
         <source>Admin Access</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/account/UserDetails</context>
@@ -5814,6 +5848,12 @@ Follow this url to see the full list of inactive systems:
           <context context-type="sourcefile">/rhn/kickstart/TreeEdit.do</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="kickstart.tree.invalidinstalltype" xml:space="preserve">
+        <source>The installer type is not valid: {0}</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/kickstart/TreeCreate.do</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="kickstart.tree.inuse" xml:space="preserve">
         <source>The Autoinstallable Distribution you have chosen to delete is in use.  Please delete or change the Distribution for Autoinstallation Profiles using this Distribution.</source>
         <context-group name="ctx">
@@ -6877,10 +6917,10 @@ Follow this url to see the full list of inactive systems:
           <context context-type="sourcefile">/rhn/systems/provisioning/preservation/PreservationListDelete.do</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="cobbler.powermanagement.poweron" xml:space="preserve">
+      <trans-unit id="cobbler.powermanagement.power_on" xml:space="preserve">
         <source>Power On</source>
       </trans-unit>
-      <trans-unit id="cobbler.powermanagement.poweroff" xml:space="preserve">
+      <trans-unit id="cobbler.powermanagement.power_off" xml:space="preserve">
         <source>Power Off</source>
       </trans-unit>
       <trans-unit id="cobbler.powermanagement.reboot" xml:space="preserve">
@@ -6899,7 +6939,7 @@ Follow this url to see the full list of inactive systems:
         </context-group>
       </trans-unit>
       <trans-unit id="cobbler.powermanagement.no_fence_agents" xml:space="preserve">
-        <source>This functionality is only available on @@PRODUCT_NAME@@ servers that have installed "fence agents," which are possibly availabe as "fence-agents", "fence-agents-all", or "fence-agents-ipmilan" packages depending on your operating system and desired power management infrastructure. Please install the fence agents. If fence agents are not available for your operating system then power management functionality is not supported.</source>
+        <source>This functionality is only available on @@PRODUCT_NAME@@ servers that have installed "fence agents," which are possibly available as "fence-agents", "fence-agents-all", or "fence-agents-ipmilan" packages depending on your operating system and desired power management infrastructure. Please install the fence agents. If fence agents are not available for your operating system then power management functionality is not supported.</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/systems/details/kickstart/PowerManagement.do</context>
         </context-group>
@@ -7622,9 +7662,6 @@ Follow this url to see the full list of inactive systems:
       <trans-unit id="api.action.invalidactiontype" xml:space="preserve">
         <source>Invalid action type</source>
       </trans-unit>
-      <trans-unit id="api.org.pamAuthNotConfigured" xml:space="preserve">
-        <source>The server is not configured to support PAM authentication. Refer to the reference guide for instructions on how to set up PAM.</source>
-      </trans-unit>
       <trans-unit id="api.org.migrationtosameorg" xml:space="preserve">
         <source>User cannot migrate a system where the origination and destination organizations are the same.  Org Id: {0}, System Id: {1}.</source>
       </trans-unit>
@@ -8309,7 +8346,7 @@ Follow this url to see the full list of inactive systems:
         </context-group>
       </trans-unit>
       <trans-unit id="edit.channel.invalidchannelname.supportedregex" xml:space="preserve">
-        <source>Channel name must be at least 6 characters long, begin with a letter and may contain only lowercase letters, hyphens ('-'), periods ('.'), underscores ('_'), numerals, spaces, parentheses and forward slashes ('/').</source>
+        <source>Channel name must be at least 6 characters long, begin with a letter or digit and may contain only letters, digits, whitespace, apostrophes (&apos;), hyphens ('-'), periods ('.'), underscores ('_'), parentheses and forward slashes ('/').</source>
       </trans-unit>
       <trans-unit id="edit.channel.invalidchannelname.redhat" xml:space="preserve">
         <source>@@VENDOR_NAME@@ channels require admin privileges</source>
@@ -8360,7 +8397,7 @@ Follow this url to see the full list of inactive systems:
         </context-group>
       </trans-unit>
       <trans-unit id="edit.channel.invalidchannellabel.supportedregex" xml:space="preserve">
-        <source>Channel label must be at least 6 characters long, begin with a letter or digit and may contain only lowercase letters, hyphens ('-'), periods ('.'), underscores ('_'), and numerals.</source>
+        <source>Channel label must be at least 6 characters long, begin with a lowercase letter or digit and may contain only lowercase letters, hyphens ('-'), periods ('.'), underscores ('_'), and numerals.</source>
       </trans-unit>
       <trans-unit id="edit.channel.invalidchannellabel.redhat" xml:space="preserve">
         <source>@@VENDOR_NAME@@ channels require admin privileges</source>
@@ -8989,6 +9026,9 @@ Alternatively, you will want to download &lt;strong&gt;Incremental Channel Conte
       <trans-unit id="contentmanagement.nav.filters" xml:space="preserve">
         <source>Filters</source>
       </trans-unit>
+      <trans-unit id="contentmanagement.nav.recurring" xml:space="preserve">
+        <source>Recurring</source>
+      </trans-unit>
       <trans-unit id="contentmanagement.validation.selectedmodules">
         <source>The following module streams will be enabled: {0}</source>
         <context-group name="ctx">
@@ -9093,6 +9133,9 @@ Alternatively, you will want to download &lt;strong&gt;Incremental Channel Conte
       </trans-unit>
       <trans-unit id="contentmanagement.filter_name_too_long" xml:space="preserve">
         <source>Name must not exceed 128 characters</source>
+      </trans-unit>
+       <trans-unit id="contentmanagement.invalid_issue_date" xml:space="preserve">
+        <source>Invalid date format. It must follow ISO 8601 offset format (e.g. 2026-06-04T22:00:00Z).</source>
       </trans-unit>
       <trans-unit id="contentmanagement.modules_error" xml:space="preserve">
         <source>Cannot get channel modules. Please check the server logs for detailed information.</source>
@@ -9315,6 +9358,12 @@ Alternatively, you will want to download &lt;strong&gt;Incremental Channel Conte
       </trans-unit>
       <trans-unit id="system_entitlements.addon.removed.success" xml:space="preserve">
         <source>Removed &lt;strong&gt;{1}&lt;/strong&gt; from &lt;strong&gt;{0}&lt;/strong&gt; system(s).</source>
+      </trans-unit>
+      <trans-unit id="system.entitle.added.peripheral_server" xml:space="preserve">
+        <source>&lt;strong&gt;Peripheral server&lt;/strong&gt; type has been applied.</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/systems/details/Overview.do</context>
+        </context-group>
       </trans-unit>
       <trans-unit id="system.entitle.added.container_build_host" xml:space="preserve">
         <source>&lt;strong&gt;Container Build Host&lt;/strong&gt; type has been applied.&lt;br/&gt;&lt;strong&gt;Note:&lt;/strong&gt; This action will &lt;em&gt;not&lt;/em&gt; result in state application. To apply the state, either use the &lt;a href="/rhn/manager/systems/details/highstate?sid={0}"&gt;states page&lt;/a&gt; or run &lt;code class="text-info"&gt;state.highstate&lt;/code&gt; from the command line.</source>
@@ -9547,6 +9596,33 @@ Alternatively, you will want to download &lt;strong&gt;Incremental Channel Conte
       <trans-unit id="recurring_action.empty_playbook_path" xml:space="preserve">
         <source>No Playbook selected</source>
       </trans-unit>
+      <trans-unit id="recurring_action.empty_clm_project" xml:space="preserve">
+        <source>No Content Project selected</source>
+      </trans-unit>
+      <trans-unit id="recurring_action.empty_clm_environment" xml:space="preserve">
+        <source>No Content Environment selected</source>
+      </trans-unit>
+      <trans-unit id="recurring_action.clm_project_not_found" xml:space="preserve">
+        <source>Project not found: '{0}'</source>
+      </trans-unit>
+      <trans-unit id="recurring_action.clm_environment_not_found" xml:space="preserve">
+        <source>Environment not found: '{0}'</source>
+      </trans-unit>
+      <trans-unit id="recurring_action.clm_project_no_environments" xml:space="preserve">
+        <source>Cannot schedule recurring build for project ''{0}'': project has no environments configured.</source>
+      </trans-unit>
+      <trans-unit id="recurring_action.clm_project_no_base_channel" xml:space="preserve">
+        <source>Cannot schedule recurring build for project ''{0}'': project has no base channel associated with it.</source>
+      </trans-unit>
+      <trans-unit id="recurring_action.clm_environment_no_successor" xml:space="preserve">
+        <source>Environment ''{0}'' is the last environment in the project lifecycle and cannot be promoted.</source>
+      </trans-unit>
+      <trans-unit id="recurring_action.cannot_change_project" xml:space="preserve">
+        <source>Cannot change the Content Project of an existing recurring action.</source>
+      </trans-unit>
+      <trans-unit id="recurring_action.cannot_change_environment" xml:space="preserve">
+        <source>Cannot change the Content Environment of an existing recurring action.</source>
+      </trans-unit>
       <trans-unit id="recurring_action.action_name_exists" xml:space="preserve">
         <source>Recurring Action with given name already exists</source>
       </trans-unit>
@@ -9588,6 +9664,9 @@ Alternatively, you will want to download &lt;strong&gt;Incremental Channel Conte
       </trans-unit>
       <trans-unit id="internal_state.rebootifneeded" xml:space="preserve">
         <source>Perform a reboot, only if required</source>
+      </trans-unit>
+      <trans-unit id="internal_state.formulas" xml:space="preserve">
+        <source>Apply formulas assigned to the target system</source>
       </trans-unit>
       <trans-unit id="internal_state.util_syncbeacons" xml:space="preserve">
         <source>Sync Salt beacons to the target system</source>
@@ -9795,7 +9874,7 @@ For a detailed analysis, please refer to the log files.</source>
         <source>Calendar with id '{0}' does not exist</source>
       </trans-unit>
       <trans-unit id="maintenance.action.reschedule.error.cancel" xml:space="preserve">
-        <source>An error occured trying to cancel affected actions for schedule '{0}'</source>
+        <source>An error occurred trying to cancel affected actions for schedule '{0}'</source>
       </trans-unit>
       <trans-unit id="maintenance.action.reschedule.error.fail" xml:space="preserve">
         <source>Operation could not be performed. There are scheduled actions on systems</source>
@@ -10010,6 +10089,18 @@ For a detailed analysis, please refer to the log files.
       <trans-unit id="coco.environment.kvm_amd_epyc_turin.label">
         <source>KVM on AMD Epyc - Turin</source>
       </trans-unit>
+      <trans-unit id="coco.environment.kvm_ibm_z16.description">
+        <source>KVM on IBM z16 series</source>
+      </trans-unit>
+      <trans-unit id="coco.environment.kvm_ibm_z16.label">
+        <source>KVM on IBM z16 series</source>
+      </trans-unit>
+      <trans-unit id="coco.environment.kvm_ibm_z17.description">
+        <source>KVM on IBM z17 series</source>
+      </trans-unit>
+      <trans-unit id="coco.environment.kvm_ibm_z17.label">
+        <source>KVM on IBM z17 series</source>
+      </trans-unit>
       <trans-unit id="coco.resultType.none.description">
         <source>Result Type not found</source>
       </trans-unit>
@@ -10025,6 +10116,12 @@ For a detailed analysis, please refer to the log files.
       <trans-unit id="coco.resultType.secure_boot.label">
         <source>Secure Boot</source>
       </trans-unit>
+      <trans-unit id="coco.resultType.ibm_pvattest.description">
+        <source>IBM Secure Execution (IBM SEL)</source>
+      </trans-unit>
+      <trans-unit id="coco.resultType.ibm_pvattest.label">
+        <source>IBM SEL PVATTEST</source>
+      </trans-unit>
       <trans-unit id="coco.status.pending.description">
         <source>Pending</source>
       </trans-unit>
@@ -10033,6 +10130,48 @@ For a detailed analysis, please refer to the log files.
       </trans-unit>
       <trans-unit id="coco.status.failed.description">
         <source>Failed</source>
+      </trans-unit>
+      <trans-unit id="coco.status.requested.description">
+        <source>Requested</source>
+      </trans-unit>
+      <trans-unit id="coco.status.queued.description">
+        <source>Queued</source>
+      </trans-unit>
+      <trans-unit id="coco.status.submitted.description">
+        <source>Submitted</source>
+      </trans-unit>
+      <trans-unit id="coco.attestation.ibm.missing_input_data">
+        <source>The mandatory input data is missing</source>
+      </trans-unit>
+      <trans-unit id="coco.attestation.ibm.secureExecutionHeader_missing">
+        <source>The secure execution header is missing.</source>
+      </trans-unit>
+      <trans-unit id="coco.attestation.ibm.secureExecutionHeader_wrong_format">
+        <source>The secure execution header is not a valid Base64 string.</source>
+      </trans-unit>
+      <trans-unit id="coco.attestation.ibm.secureExecutionHeader_empty">
+        <source>The secure execution header is empty.</source>
+      </trans-unit>
+      <trans-unit id="coco.attestation.ibm.secureExecutionHeader_too_short">
+        <source>The secure execution header is too short.</source>
+      </trans-unit>
+      <trans-unit id="coco.attestation.ibm.secureExecutionHeader_invalid_header">
+        <source>The secure execution header does not start with the expected byte sequence.</source>
+      </trans-unit>
+      <trans-unit id="coco.attestation.ibm.secureExecutionHeader_size_mismatch">
+        <source>The secure execution header size does not match the expected value.</source>
+      </trans-unit>
+      <trans-unit id="coco.attestation.ibm.hostKeyDocument_wrong_format">
+        <source>The host key document is not a valid string.</source>
+      </trans-unit>
+      <trans-unit id="coco.attestation.ibm.hostKeyDocument_not_valid_yet">
+        <source>The host key document is not valid yet.</source>
+      </trans-unit>
+      <trans-unit id="coco.attestation.ibm.hostKeyDocument_expired">
+        <source>The host key document has expired.</source>
+      </trans-unit>
+      <trans-unit id="coco.attestation.ibm.hostKeyDocument_failed">
+        <source>The host key document is not a valid PEM certificate.</source>
       </trans-unit>
       <trans-unit id="system.audit.coco.unsupported">
         <source>This system does not have any Confidential Computing capability.</source>

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -67,7 +69,7 @@ public abstract class BaseEvent {
      * @return return the Users locale or default if not set
      */
     public Locale getUserLocale() {
-        //TODO: when we support translated emails, remove this stub
+        //OLDTODO: when we support translated emails, remove this stub
         //String loc = (getUser() == null) ? null : getUser().getPreferredLocale();
         //return (loc == null) ? LocalizationService.DEFAULT_LOCALE : new Locale(loc);
         return LocalizationService.DEFAULT_LOCALE;

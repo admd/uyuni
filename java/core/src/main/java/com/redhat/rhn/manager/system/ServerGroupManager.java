@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -166,7 +168,7 @@ public class ServerGroupManager implements Serializable {
      * @param user the user to authenticate
      */
     public void validateAdminCredentials(User user) {
-        if (!user.isMemberOf(AccessGroupFactory.SYSTEM_GROUP_ADMIN)) {
+        if (!user.isMemberOf(AccessGroupFactory.getSystemGroupAdmin())) {
             String msg = "The desired operation cannot be performed since the user" +
                             "[" + user + "] does not have the system group admin role";
             throw new PermissionException(msg);

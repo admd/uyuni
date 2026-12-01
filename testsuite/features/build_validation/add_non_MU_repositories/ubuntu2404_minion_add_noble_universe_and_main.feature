@@ -1,5 +1,5 @@
 # Copyright (c) 2026 SUSE LLC
-# Licensed under the terms of the MIT license.
+# SPDX-License-Identifier: MIT
 
 @ubuntu2404_minion
 Feature: Ubuntu 24.04: Universe and Main Noble Repositories Integration
@@ -51,9 +51,10 @@ Feature: Ubuntu 24.04: Universe and Main Noble Repositories Integration
     And I click on "Save Repositories"
     Then I should see a "repository information was successfully updated" text
 
-  Scenario: Perform partial sync of python3-rpm and its dependencies into the Noble channel
-    And I use spacewalk-repo-sync to sync channel "ubuntu-2404-noble-amd64" including "python3-rpm librpm9t64 librpmbuild9t64 librpmio9t64 librpmsign9t64 rpm-common liblua5.3-0 libfsverity0" packages
+  Scenario: Perform partial sync of python3-rpm and the distro Prometheus exporters, with dependencies, into the Noble channel
+    And I use spacewalk-repo-sync to sync channel "ubuntu-2404-noble-amd64" including "python3-rpm librpm9t64 librpmbuild9t64 librpmio9t64 librpmsign9t64 rpm-common liblua5.3-0 libfsverity0 prometheus-node-exporter prometheus-node-exporter-collectors moreutils python3-prometheus-client" packages
     When I wait until the channel "ubuntu-2404-noble-amd64" has been synced
+    Then the channel "ubuntu-2404-noble-amd64" should not be empty
 
   Scenario: Verify that all synchronized channels have their dependencies solved
     When I wait until all synchronized channels have solved their dependencies

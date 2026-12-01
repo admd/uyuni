@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -32,8 +34,6 @@ import org.junit.jupiter.api.Test;
 import java.util.LinkedList;
 import java.util.List;
 
-import servletunit.HttpServletRequestSimulator;
-
 /**
  * Tests PowerManagementConfigurationAction
  * @author Silvio Moioli {@literal <smoioli@suse.de>}
@@ -47,10 +47,8 @@ public class PowerManagementConfigurationActionTest extends RhnMockStrutsTestCas
      * @throws Exception if things go wrong
      * @see com.redhat.rhn.testing.RhnMockStrutsTestCase#setUp()
      */
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         connection = CobblerXMLRPCHelper.getConnection(user.getLogin());
         servers = setUpTestProvisionableSsmServers(user);
     }
@@ -79,7 +77,7 @@ public class PowerManagementConfigurationActionTest extends RhnMockStrutsTestCas
     @Test
     public void testExecute() {
         setRequestPathInfo("/systems/ssm/provisioning/PowerManagementConfiguration");
-        request.setMethod(HttpServletRequestSimulator.POST);
+        request.setMethod("POST");
 
         addSubmitted();
         addDispatchCall("ssm.provisioning.powermanagement.configuration.update");

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -20,7 +22,6 @@ import static com.redhat.rhn.domain.contentmgmt.ProjectSource.State.BUILT;
 import static com.redhat.rhn.domain.contentmgmt.ProjectSource.State.DETACHED;
 import static com.redhat.rhn.domain.contentmgmt.ProjectSource.Type.SW_CHANNEL;
 import static com.redhat.rhn.domain.role.RoleFactory.ORG_ADMIN;
-import static com.redhat.rhn.testing.RhnBaseTestCase.assertContains;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static java.util.Optional.empty;
@@ -71,8 +72,8 @@ import com.redhat.rhn.domain.user.User;
 import com.redhat.rhn.frontend.xmlrpc.InvalidChannelLabelException;
 import com.redhat.rhn.manager.EntityExistsException;
 import com.redhat.rhn.manager.EntityNotExistsException;
+import com.redhat.rhn.testing.BaseTestCaseWithUser;
 import com.redhat.rhn.testing.ChannelTestUtils;
-import com.redhat.rhn.testing.JMockBaseTestCaseWithUser;
 import com.redhat.rhn.testing.TestUtils;
 import com.redhat.rhn.testing.UserTestUtils;
 
@@ -88,14 +89,12 @@ import java.util.Set;
 /**
  * Tests for ContentManager
  */
-public class ContentManagerTest extends JMockBaseTestCaseWithUser {
+public class ContentManagerTest extends BaseTestCaseWithUser {
 
     private ContentManager contentManager;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         contentManager = new ContentManager();
         contentManager.setModulemdApi(new MockModulemdApi());
         user.addPermanentRole(ORG_ADMIN);
@@ -831,8 +830,8 @@ public class ContentManagerTest extends JMockBaseTestCaseWithUser {
         assertEquals(2, tgts.size());
         Set<String> tgtLabels = tgts.stream()
                 .map(tgt -> tgt.asSoftwareTarget().get().getChannel().getLabel()).collect(toSet());
-        assertContains(tgtLabels, "cplabel-fst-" + channel.getLabel());
-        assertContains(tgtLabels, "cplabel-fst-" + newChannel.getLabel());
+        TestUtils.assertContains(tgtLabels, "cplabel-fst-" + channel.getLabel());
+        TestUtils.assertContains(tgtLabels, "cplabel-fst-" + newChannel.getLabel());
         Channel base = tgts.stream()
                 .filter(t -> t.asSoftwareTarget().get().getChannel()
                         .getLabel().equals("cplabel-fst-" + channel.getLabel()))
@@ -1060,21 +1059,22 @@ public class ContentManagerTest extends JMockBaseTestCaseWithUser {
 
         // Remove a package from the original channel
         Package existingPackage = channel1.getPackages().iterator().next();
-        assertTrue(channel1.getPackages().remove(existingPackage));
+        channel1.removePackage(existingPackage);
+        assertFalse(channel1.getPackages().contains(existingPackage));
 
         // Add an errata with package to the original channel
         Errata errata = ErrataFactoryTest.createTestErrata(user.getOrg().getId());
         Set<Package> errataPackages = errata.getPackages();
         Package pack = errataPackages.iterator().next();
         channel1.addErrata(errata);
-        channel1.getPackages().addAll(errataPackages);
+        channel1.addPackages(errataPackages);
 
         // add a package to the original channel and a filter for it to the project
         FilterCriteria criteria = new FilterCriteria(FilterCriteria.Matcher.CONTAINS, "name", "filtered-package");
         ContentFilter filter = contentManager.createFilter(
                 "my-filter", Rule.DENY, ContentFilter.EntityType.PACKAGE, criteria, user);
         Package testFilteredPackage = PackageTest.createTestPackage(user.getOrg(), "filtered-package");
-        channel1.getPackages().add(testFilteredPackage);
+        channel1.addPackage(testFilteredPackage);
         ChannelFactory.save(channel1);
         contentManager.attachFilter("cplabel", filter.getId(), user);
 

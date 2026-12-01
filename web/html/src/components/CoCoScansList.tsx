@@ -1,13 +1,25 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { Component } from "react";
 
 import { Messages, MessageType, Utils as MessagesUtils } from "components/messages/messages";
 import { TopPanel } from "components/panels/TopPanel";
 
 import { LocalizedMoment, localizedMoment } from "utils/datetime";
-import Network from "utils/network";
 
 import { ActionChain, ActionSchedule } from "./action-schedule";
 import { AsyncButton, Button } from "./buttons";
+import {
+  type CoCoScheduleRequest,
+  COCO_ATTESTATION_ACTION_TYPE,
+  getGlobalCoCoAttestationsUrl,
+  getSystemCoCoAttestationsUrl,
+  scheduleSystemCoCoAttestation,
+} from "./coco-attestation/api";
 import CoCoAttestationTable from "./coco-attestation/CoCoAttestationTable";
 import CoCoReport from "./coco-attestation/CoCoReport";
 import { AttestationReport } from "./coco-attestation/Utils";
@@ -28,6 +40,7 @@ type State = {
   showReportDetails: boolean;
   earliest: LocalizedMoment;
   actionChain?: ActionChain;
+  actionDescription?: string;
   reportSelected?: AttestationReport;
   activeTab?: string;
 };
@@ -53,13 +66,18 @@ class CoCoScansList extends Component<Props, State> {
   };
 
   onSchedule = () => {
-    const request = {
-      actionType: "coco.attestation",
+    if (this.props.serverId === undefined) {
+      return false;
+    }
+
+    const request: CoCoScheduleRequest = {
+      actionType: COCO_ATTESTATION_ACTION_TYPE,
       earliest: this.state.earliest,
       actionChain: this.state.actionChain ? this.state.actionChain.text : null,
+      actionDescription: this.state.actionDescription,
     };
 
-    Network.post(`/rhn/manager/api/systems/${this.props.serverId}/details/coco/scheduleAction`, request)
+    return scheduleSystemCoCoAttestation(this.props.serverId, request)
       .then((data) => {
         // Notify the successful outcome
         const msg = MessagesUtils.info(
@@ -141,10 +159,12 @@ class CoCoScansList extends Component<Props, State> {
         <ActionSchedule
           earliest={this.state.earliest}
           actionChains={this.props.actionChains}
+          actionDescription={this.state.actionDescription ?? ""}
           onActionChainChanged={this.onActionChainChanged}
           onDateTimeChanged={this.onDateTimeChanged}
+          onActionDescriptionChanged={(desc) => this.setState({ actionDescription: desc })}
           systemIds={[this.props.serverId]}
-          actionType="coco.attestation"
+          actionType={COCO_ATTESTATION_ACTION_TYPE}
         />
       </TopPanel>
     );
@@ -168,9 +188,7 @@ class CoCoScansList extends Component<Props, State> {
         )}
         <CoCoAttestationTable
           dataUrl={
-            this.props.serverId
-              ? `/rhn/manager/api/systems/${this.props.serverId}/details/coco/listAttestations`
-              : "/rhn/manager/api/audit/confidential-computing/listAttestations"
+            this.props.serverId ? getSystemCoCoAttestationsUrl(this.props.serverId) : getGlobalCoCoAttestationsUrl()
           }
           showSystem={this.props.serverId === undefined}
           onReportDetails={this.onDetails}

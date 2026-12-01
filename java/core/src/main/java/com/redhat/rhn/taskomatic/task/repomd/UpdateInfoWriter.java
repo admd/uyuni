@@ -9,6 +9,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -109,7 +111,8 @@ public class UpdateInfoWriter extends RepomdWriter {
      */
     private void addErratum(ErrataOverview erratum, Channel channel) throws SAXException {
         SimpleAttributesImpl attr = new SimpleAttributesImpl();
-        attr.addAttribute("from", erratum.getErrataFrom());
+        String errataFrom = erratum.getErrataFrom();
+        attr.addAttribute("from", errataFrom == null ? "" : errataFrom);
         attr.addAttribute("status", erratum.getAdvisoryStatus().getMetadataValue());
         attr.addAttribute("type", mapAdvisoryType(erratum.getAdvisoryType()));
         attr.addAttribute("version", Long.toString(erratum.getAdvisoryRel()));

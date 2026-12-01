@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -35,10 +37,8 @@ import org.junit.jupiter.api.Test;
 public class KickstartPartitionActionTest extends RhnPostMockStrutsTestCase {
     private KickstartData ksdata;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
 
         this.ksdata = KickstartDataTest.createKickstartWithOptions(user.getOrg());
         ksdata = TestUtils.saveAndFlush(ksdata);
@@ -57,10 +57,11 @@ public class KickstartPartitionActionTest extends RhnPostMockStrutsTestCase {
 
     @Test
     public void testCleanSubmit() {
+        String data = """
+                        part swap --size=1000 --grow --maxsize=3000
+                        logvol swap --fstype swap --name=lvswap --vgname=Volume00 --size=2048
+                        volgroup myvg --fstype swap --level 0 --device 1 raid.05 raid.06 raid.07 raid.08""";
 
-        String data = "part swap --size=1000 --grow --maxsize=3000\n" +
-        "logvol swap --fstype swap --name=lvswap --vgname=Volume00 --size=2048\n" +
-        "volgroup myvg --fstype swap --level 0 --device 1 raid.05 raid.06 raid.07 raid.08";
         setRequestPathInfo("/kickstart/KickstartPartitionEdit");
         addRequestParameter(KickstartPartitionEditAction.SUBMITTED,
                 Boolean.TRUE.toString());
@@ -72,7 +73,7 @@ public class KickstartPartitionActionTest extends RhnPostMockStrutsTestCase {
         assertFalse(formval.isEmpty());
         assertEquals(data, formval);
         String[] keys = {"kickstart.partition.success"};
-        verifyActionMessages(keys);
+        testActionHasMessages(keys);
         assertNotNull(ksdata.getPartitionData());
         assertEquals(data, ksdata.getPartitionData());
 
@@ -81,9 +82,11 @@ public class KickstartPartitionActionTest extends RhnPostMockStrutsTestCase {
     @Test
     public void testMultipleSwapsSubmit() {
 
-        String data = "part swap --size=1000 --grow --maxsize=3000\n" +
-        "partition swap --fstype swap --name=lvswap --vgname=Volume00 --size=2048\n" +
-        "raid swap --fstype swap --level 0 --device 1 raid.05 raid.06 raid.07 raid.08";
+        String data = """
+                    part swap --size=1000 --grow --maxsize=3000
+                    partition swap --fstype swap --name=lvswap --vgname=Volume00 --size=2048
+                    raid swap --fstype swap --level 0 --device 1 raid.05 raid.06 raid.07 raid.08""";
+
         setRequestPathInfo("/kickstart/KickstartPartitionEdit");
         addRequestParameter(KickstartPartitionEditAction.SUBMITTED,
                 Boolean.TRUE.toString());
@@ -98,7 +101,7 @@ public class KickstartPartitionActionTest extends RhnPostMockStrutsTestCase {
         assertEquals(data, ksdata.getPartitionData());
 
         String[] keys = {"kickstart.partition.success"};
-        verifyActionMessages(keys);
+        testActionHasMessages(keys);
     }
 
 }

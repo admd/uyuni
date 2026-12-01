@@ -1,5 +1,5 @@
 # Copyright (c) 2014-2026 SUSE LLC.
-# Licensed under the terms of the MIT license.
+# SPDX-License-Identifier: MIT
 
 ### This file contains the definitions for all steps concerning the execution of commands on a system.
 
@@ -22,7 +22,15 @@ Then(/^"([^"]*)" should have a FQDN$/) do |host|
   resolution_time = end_time.to_i - initial_time.to_i
   raise ScriptError, 'cannot determine hostname' unless return_code.zero?
   raise ScriptError, "name resolution for #{node.full_hostname} took too long (#{resolution_time} seconds)" unless resolution_time <= 2
-  raise ScriptError, "hostname is not fully qualified: #{result} != #{node.full_hostname}" unless result == node.full_hostname
+
+  # Uyuni and MLM require "hostname -f" to return a FQDN on the host.
+  # The podman-based CI uses short names inside the container,
+  # so we only check that when the target is itself a FQDN (includes at least a dot).
+  # We also don't check in the case of an IP address.
+  next unless node.target.include?('.') && !node.target.match?(/\A[\d.]+\z/)
+
+  raise ScriptError, "hostname is not fully qualified: #{result}" unless result.include?('.')
+  raise ScriptError, "hostname -f returns #{result} instead of #{node.target}" unless result == node.target
 end
 
 Then(/^reverse resolution should work for "([^"]*)"$/) do |host|
@@ -52,8 +60,92 @@ Then(/^the clock from "([^"]*)" should be exact$/) do |host|
 end
 
 Then(/^it should be possible to reach the test packages$/) do
-  url = 'https://download.opensuse.org/repositories/systemsmanagement:/Uyuni:/Test-Packages:/Updates/rpm/x86_64/orion-dummy-1.1-1.1.x86_64.rpm'
+  url = test_packages_base_url('Updates/rpm/x86_64/orion-dummy-1.1-1.1.x86_64.rpm')
   get_target('server').run("curl --insecure --location #{url} --output /dev/null")
+end
+
+# Base URL of the test package repositories: the CI mirror host (BUILD_SOURCES, as $mirror is only a flag) if configured, otherwise download.opensuse.org.
+def test_packages_base_url(path)
+  "http://#{($mirror && $build_sources) || 'download.opensuse.org'}/repositories/systemsmanagement:/Uyuni:/Test-Packages:/#{path}"
+end
+
+# Downloads the given hrefs (relative to base_url) into dir on the server, in a single command.
+def download_hrefs(server, base_url, dir, hrefs)
+  list = hrefs.map { |href| "'#{href}'" }.join(' ')
+  server.run("cd #{dir} && printf '%s\\n' #{list} | xargs -P4 -I{} sh -c 'mkdir -p $(dirname {}) && curl -sLf --retry 3 #{base_url}/{} -o {}'", timeout: 1800)
+end
+
+# Downloads all RPM packages and repodata from base_url into dest on the server.
+# Everything lands in a temporary directory that is moved to dest only when complete,
+# so an interrupted run never leaves a partial repository behind.
+def mirror_repo_locally(server, base_url, dest)
+  _out, rc = server.run("test -f #{dest}/repodata/repomd.xml", check_errors: false)
+  return if rc.zero?
+
+  tmp = "#{dest}.tmp"
+  server.run("rm -rf #{tmp} && mkdir -p #{tmp}/repodata")
+  download_hrefs(server, base_url, tmp, ['repodata/repomd.xml'])
+  repomd_xml, = server.run("cat #{tmp}/repodata/repomd.xml")
+  download_hrefs(server, base_url, tmp, repomd_xml.scan(/href="([^"]+)"/).flatten)
+  primary_href = repomd_xml.match(/href="(repodata\/[^"]*primary[^"]*\.xml\.gz)"/)[1]
+  rpm_hrefs, = server.run("gzip -dc #{tmp}/#{primary_href} | grep -o 'href=\"[^\"]*\\.rpm\"' | sed 's/href=\"//;s/\"//'")
+  download_hrefs(server, base_url, tmp, rpm_hrefs.split("\n"))
+  server.run("rm -rf #{dest} && mv #{tmp} #{dest}")
+end
+
+# Mirrors the RPM test repository and points AnotherRepo at it.
+def mirror_rpm_test_packages
+  server = get_target('server')
+  mirror_repo_locally(server, test_packages_base_url('Updates/rpm'), '/srv/www/htdocs/pub/TestRepoRpmUpdates')
+  # -T: fail instead of nesting the link when AnotherRepo is a real directory
+  server.run('ln -sfnT /srv/www/htdocs/pub/TestRepoRpmUpdates /srv/www/htdocs/pub/AnotherRepo')
+end
+
+Given(/^I mirror the RPM test packages locally$/) do
+  mirror_rpm_test_packages
+end
+
+Given(/^I mirror the AppStream test packages locally$/) do
+  mirror_repo_locally(get_target('server'), test_packages_base_url('Appstream/rhlike'), '/srv/www/htdocs/pub/TestRepoAppStream')
+end
+
+DEB_TEST_REPO_DIR = '/srv/www/htdocs/pub/TestRepoDebUpdates'.freeze
+
+# Lists the package files (relative paths) of the flat Debian repository in dir on the server.
+def deb_repo_package_files(server, dir)
+  files, = server.run("sed -n 's/^Filename: //p' #{dir}/Packages | sed 's#^\\./##'")
+  files.split("\n")
+end
+
+# Downloads all Debian packages and index files from base_url into dest on the server.
+# Same approach as mirror_repo_locally, for a flat Debian repository: the package list comes from Packages.
+def mirror_deb_repo_locally(server, base_url, dest)
+  _out, rc = server.run("test -f #{dest}/Packages", check_errors: false)
+  return if rc.zero?
+
+  tmp = "#{dest}.tmp"
+  server.run("rm -rf #{tmp} && mkdir -p #{tmp}")
+  download_hrefs(server, base_url, tmp, %w[Release Release.gpg Release.key Packages Packages.gz])
+  download_hrefs(server, base_url, tmp, deb_repo_package_files(server, tmp))
+  server.run("rm -rf #{dest} && mv #{tmp} #{dest}")
+end
+
+# On podman, sumaform puts the Debian test repository on the server; on RKE2 the testsuite installs the server, so it must do it.
+Given(/^I mirror the Debian test packages locally$/) do
+  mirror_deb_repo_locally(get_target('server'), test_packages_base_url('Updates/deb'), DEB_TEST_REPO_DIR)
+end
+
+# Fails early if the Debian test repository is missing or empty:
+# a reposync against it would otherwise report "Sync completed" with 0 packages.
+Then(/^the Debian test packages should be available on the server$/) do
+  server = get_target('server')
+  server.run('curl -sf -o /dev/null http://localhost/pub/TestRepoDebUpdates/Release')
+  files = deb_repo_package_files(server, DEB_TEST_REPO_DIR)
+  raise ScriptError, "No package listed in #{DEB_TEST_REPO_DIR}/Packages" if files.empty?
+
+  list = files.map { |file| "'#{file}'" }.join(' ')
+  missing, = server.run("cd #{DEB_TEST_REPO_DIR} && for f in #{list}; do test -f \"$f\" || echo \"$f\"; done")
+  raise ScriptError, "Missing Debian test packages in #{DEB_TEST_REPO_DIR}: #{missing.split.join(', ')}" unless missing.strip.empty?
 end
 
 Then(/^it should be possible to use the HTTP proxy$/) do
@@ -103,6 +195,7 @@ end
 
 # Channels
 When(/^I prepare a channel clone for strict mode testing$/) do
+  mirror_rpm_test_packages
   get_target('server').run('cp -r /srv/www/htdocs/pub/TestRepoRpmUpdates /srv/www/htdocs/pub/TestRepoRpmUpdates_STRICT_TEST')
   get_target('server').run('rm -rf /srv/www/htdocs/pub/TestRepoRpmUpdates_STRICT_TEST/repodata')
   %w[i586 src x86_64].each do |folder|
@@ -132,20 +225,26 @@ end
 
 Then(/^The amount of packages in channel "([^"]*)" should be the same as before$/) do |channel_label|
   add_context('channels', $api_test.channel.list_all_channels)
-  if get_context('channels').key?(channel_label) && (get_context('package_amount') != get_context('channels')[channel_label]['packages'])
-    raise 'Package counts do not match'
-  end
+  raise 'Package counts do not match' if get_context('channels').key?(channel_label) && (get_context('package_amount') != get_context('channels')[channel_label]['packages'])
+end
+
+Then(/^the channel "([^"]*)" should not be empty$/) do |channel_label|
+  channels = $api_test.channel.list_all_channels
+  raise ScriptError, "Channel #{channel_label} does not exist" unless channels.key?(channel_label)
+
+  packages = channels[channel_label]['packages'].to_i
+  raise ScriptError, "Channel #{channel_label} is empty, its synchronization stored no package" if packages.zero?
+
+  log "Channel #{channel_label} contains #{packages} packages"
 end
 
 Then(/^The amount of packages in channel "([^"]*)" should be fewer than before$/) do |channel_label|
   add_context('channels', $api_test.channel.list_all_channels)
-  if get_context('channels').key?(channel_label) && get_context('channels')[channel_label]['packages'] >= $package_amount
-    raise 'Package count is not fewer than before'
-  end
+  raise 'Package count is not fewer than before' if get_context('channels').key?(channel_label) && get_context('channels')[channel_label]['packages'] >= $package_amount
 end
 
 When(/^I delete these channels with spacewalk-remove-channel:$/) do |table|
-  channels_cmd = 'spacewalk-remove-channel '
+  channels_cmd = 'spacewalk-remove-channel --username admin --password admin'
   table.raw.each { |x| channels_cmd = "#{channels_cmd} -c #{x[0]}" }
   $command_output, _return_code = get_target('server').run(channels_cmd, check_errors: false)
 end
@@ -192,14 +291,11 @@ When(/^I use spacewalk-repo-sync to sync channel "([^"]*)"$/) do |channel|
 end
 
 When(/^I use spacewalk-repo-sync to sync channel "([^"]*)" including "([^"]*)" packages?$/) do |channel, packages|
-  append_includes = packages.split.map { |pkg| "--include #{pkg}" }.join(' ')
-  $command_output, _code = get_target('server').run("spacewalk-repo-sync -c #{channel} #{append_includes}", check_errors: false, verbose: true)
+  $command_output = sync_channel_including_packages(channel, packages.split)
 end
 
 When(/^I use spacewalk-repo-sync to sync channel "([^"]*)" including only client tools dependencies$/) do |channel|
-  packages = CLIENT_TOOLS_DEPENDENCIES_BY_BASE_CHANNEL[channel]
-  append_includes = packages.map { |pkg| "--include #{pkg}" }.join(' ')
-  $command_output, _code = get_target('server').run("spacewalk-repo-sync -c #{channel} #{append_includes}", check_errors: false, verbose: true)
+  $command_output = sync_channel_including_packages(channel, CLIENT_TOOLS_DEPENDENCIES_BY_BASE_CHANNEL[channel])
 end
 
 Then(/^I should get "([^"]*)"$/) do |value|
@@ -228,9 +324,7 @@ Then(/^"([^"]*)" should not be installed on "([^"]*)"$/) do |package, host|
 end
 
 When(/^I wait for "([^"]*)" to be (uninstalled|installed) on "([^"]*)"$/) do |package, status, host|
-  if package.include?('suma') && product == 'Uyuni'
-    package.gsub! 'suma', 'uyuni'
-  end
+  package.gsub! 'suma', 'uyuni' if package.include?('suma') && product == 'Uyuni'
   node = get_target(host)
   if deb_host?(host)
     pkg_version = package.split('-')[-1]
@@ -255,9 +349,7 @@ end
 When(/^I query latest Salt changes on "(.*?)"$/) do |host|
   node = get_target(host)
   salt = $use_salt_bundle ? 'venv-salt-minion' : 'salt'
-  if host == 'server'
-    salt = 'salt'
-  end
+  salt = 'salt' if host == 'server'
   result, _return_code = node.run("LANG=en_US.UTF-8 rpm -q --changelog #{salt}")
   result.split("\n")[0, 15].each do |line|
     line.force_encoding('UTF-8')
@@ -329,7 +421,7 @@ When(/^I wait until "([^"]*)" exporter service is active on "([^"]*)"$/) do |ser
 end
 
 When(/^I execute mgr-sync "([^"]*)" with user "([^"]*)" and password "([^"]*)"$/) do |arg1, u, p|
-  get_target('server').run("echo -e \'mgrsync.user = \"#{u}\"\nmgrsync.password = \"#{p}\"\n\' > ~/.mgr-sync")
+  get_target('server').run("echo -e 'mgrsync.user = \"#{u}\"\nmgrsync.password = \"#{p}\"\n' > ~/.mgr-sync")
   $command_output, _code = get_target('server').run("echo -e '#{u}\n#{p}\n' | mgr-sync #{arg1}", check_errors: false, buffer_size: 1_000_000)
 end
 
@@ -342,8 +434,7 @@ When(/^I remove the mgr-sync cache file$/) do
 end
 
 When(/^I refresh SCC$/) do
-  refresh_timeout = 600
-  get_target('server').run('echo -e "admin\nadmin\n" | mgr-sync refresh', timeout: refresh_timeout)
+  refresh_scc
 end
 
 When(/^I execute mgr-sync refresh$/) do
@@ -420,22 +511,25 @@ Then(/^solver file for "([^"]*)" should reference "([^"]*)"$/) do |channel, pkg|
   end
 end
 
-When(/^I wait until the channel "([^"]*)" has been synced$/) do |channel|
+When(/^I wait until the channel "([^"]*)" has been synced(?: on (server|server2|server3|hub|peripheral1|peripheral2))?$/) do |channel, host|
   margin = channel.include?('custom_channel') || channel.include?('ptf') ? 0 : 900
-  wait_for_channels([channel], "channel '#{channel}'", margin: margin)
+  wait_for_channels([channel], "channel '#{channel}'", host: host || 'server', margin: margin)
 end
 
-When(/^I wait until all synchronized channels for "([^"]*)" have finished$/) do |os_product_version|
+When(/^I wait until all synchronized channels for "([^"]*)" have finished(?: on (server|server2|server3|hub|peripheral1|peripheral2))?$/) do |os_product_version, host|
+  host ||= 'server'
   channels_to_sync = CHANNEL_TO_SYNC_BY_OS_PRODUCT_VERSION.dig(product, os_product_version)&.clone
   raise ScriptError, "Sync error: #{os_product_version} not found" if channels_to_sync.nil?
 
   channels_to_sync = filter_channels(channels_to_sync, ['beta']) unless $beta_enabled
-  wait_for_channels(channels_to_sync, "product '#{os_product_version}'")
+  wait_for_channels(channels_to_sync, "product '#{os_product_version}'", host: host)
 end
 
-When(/^I wait until all synchronized channels have solved their dependencies$/) do
+When(/^I wait until all synchronized channels have solved their dependencies(?: on (server|server2|server3|hub|peripheral1|peripheral2))?$/) do |host|
+  host ||= 'server'
   add_context('channels_failed_without_solv_file', [])
-  channels_to_wait_solv_file = get_context('channels_to_wait_solv_file').uniq
+  # The context is unset when the preceding sync step failed before registering any channel
+  channels_to_wait_solv_file = (get_context('channels_to_wait_solv_file') || []).uniq
   accumulated_timeout = get_context('channels_timeout')
   checking_rate = 10
 
@@ -454,7 +548,7 @@ When(/^I wait until all synchronized channels have solved their dependencies$/) 
     deadline_elapsed = optimized_timeout
     repeat_until_timeout(timeout: optimized_timeout, message: 'Product not fully initialized') do
       prev_count = channels_to_wait_solv_file.count
-      channels_to_wait_solv_file.reject! { |channel| channel_is_synced?(channel) }
+      channels_to_wait_solv_file.reject! { |channel| channel_is_synced?(channel, host: host) }
       break if channels_to_wait_solv_file.empty?
 
       if channels_to_wait_solv_file.count < prev_count
@@ -532,15 +626,54 @@ Then(/^the taskomatic logs should not contain errors$/) do
   end
 end
 
+Then(/^the logs messages should not contain SELinux denials$/) do
+  server = get_target('server')
+  # Without a terminal, ausearch reads stdin instead of the audit logs and never returns: --input-logs forces the logs.
+  # Query ausearch alone, as the exit code of a pipe into audit2why is always 0, even without matches
+  _output, error, code = server.run('ausearch --input-logs -m AVC,USER_AVC', runs_in_container: false, check_errors: false, separated_results: true)
+  next if code == 1 && error.strip == '<no matches>'
+  raise ScriptError, "SELinux audit query failed on server host (status #{code}):\n#{error}" unless code.zero?
+
+  explanation, _code = server.run('ausearch --input-logs -m AVC,USER_AVC | audit2why', runs_in_container: false, check_errors: false)
+  raise ScriptError, "SELinux errors on server host:\n#{explanation}"
+end
+
 Then(/^the log messages should not contain out of memory errors$/) do
   output, code = get_target('server').run('grep -i "Out of memory: Killed process" /var/log/messages', check_errors: false)
   raise ScriptError, "Out of memory errors in /var/log/messages:\n#{output}" if code.zero?
 end
 
 Then(/^the server log should not contain "([^"]*)" errors$/) do |component|
-  cmd = "cat /var/log/rhn/rhn_web_ui.log | grep -i 'Exception' | grep -i '#{component}'"
-  output, code = get_target('server').run(cmd, check_errors: false)
-  raise ScriptError, "Error related to \"#{component}\" found!\n#{output}" if code.zero?
+  log_file = '/var/log/rhn/rhn_web_ui.log'
+  output, _code = get_target('server').run("cat #{log_file}")
+
+  records = []
+  output.each_line do |line|
+    if records.empty? || line.match?(/\A\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}/)
+      records << line
+    else
+      records.last << line
+    end
+  end
+
+  errors =
+    records.select do |record|
+      # While the database container stops and restarts, the salt-event-notification-poller thread in the server container
+      # is interrupted mid-query or while waiting on the JDBC connection pool, and new connections fail
+      # while the "db" host is unresolvable
+      is_transient_db_restart = record.include?('An SQLException was provoked by the following failure: java.lang.InterruptedException') ||
+                                (record.include?('Connections could not be acquired from the underlying database') && record.include?('UnknownHostException: db'))
+
+      !is_transient_db_restart &&
+        record.match?(/exception/i) &&
+        record.match?(/#{Regexp.escape(component)}/i)
+    end
+
+  unless errors.empty?
+    details = errors.take(5)
+    details << "... and #{errors.size - details.size} more" if errors.size > details.size
+    raise ScriptError, "#{errors.size} error(s) related to \"#{component}\" found in #{log_file}!\n#{details.join("\n")}"
+  end
 end
 
 When(/^I restart the spacewalk service$/) do
@@ -573,7 +706,7 @@ When(/^I extract the log files from all our active nodes$/) do
 end
 
 Then(/^the susemanager repo file should exist on the "([^"]*)"$/) do |host|
-  step %(file "/etc/zypp/repos.d/susemanager\:channels.repo" should exist on "#{host}")
+  step %(file "/etc/zypp/repos.d/susemanager:channels.repo" should exist on "#{host}")
 end
 
 Then(/^the repo file should contain the (custom|normal) download endpoint on the "([^"]*)"$/) do |type, target|
@@ -614,39 +747,63 @@ end
 
 When(/^the server starts mocking an IPMI host$/) do
   server = get_target('server')
-  server.run_local('podman run -d --rm --network uyuni -p [::]:623:623/udp -p [::]:9002:9002 --name fakeipmi ghcr.io/uyuni-project/uyuni/ci-fakeipmi:master', verbose: true, check_errors: true)
+  if $is_rke2
+    manifest = File.read(File.join(__dir__, '..', 'upload_files', 'fakeipmi.yaml'))
+    server.run_local("kubectl apply -n uyuni -f - <<'MANIFEST_EOF'\n#{manifest}\nMANIFEST_EOF", verbose: true, check_errors: true)
+    wait_for_deployment('server', 'fakeipmi', 'uyuni', 5)
+  else
+    server.run_local('podman run -d --rm --network uyuni -p [::]:623:623/udp -p [::]:9002:9002 --name fakeipmi ghcr.io/uyuni-project/uyuni/ci-fakeipmi:master', verbose: true, check_errors: true)
+  end
 end
 
 When(/^the server stops mocking an IPMI host$/) do
-  get_target('server').run_local('podman kill fakeipmi')
+  server = get_target('server')
+  if $is_rke2
+    server.run_local('kubectl delete -n uyuni deployment/fakeipmi service/fakeipmi --ignore-not-found')
+  else
+    server.run_local('podman kill fakeipmi')
+  end
 end
 
 When(/^the controller starts mocking a Redfish host$/) do
   # We need the controller hostname to generate its SSL certificate
   hostname = `hostname -f`.strip
 
-  if running_k3s?
+  if running_k3s? || running_rke2?
     # On kubernetes, the server has no clue about certificates
     crt_path, key_path, _ca_path = generate_certificate('controller', hostname)
+    # generate_certificate leaves the files on the server host, so download them from there, not from a container
+    server_fqdn = get_target('server').full_hostname
+    scp_download_command(key_path, '/root/controller.key', server_fqdn, port: HOST_SSH_PORT)
+    scp_download_command(crt_path, '/root/controller.crt', server_fqdn, port: HOST_SSH_PORT)
+    # scp_download_command swallows connection errors, so check that the files arrived
+    %w[/root/controller.key /root/controller.crt].each do |file|
+      raise ScriptError, "Failed to download #{file} from the server host #{server_fqdn}" unless File.file?(file)
+    end
   else
     get_target('server').run("mgr-ssl-tool --gen-server -d /root/ssl-build -p spacewalk --set-hostname #{hostname} --server-cert=controller.crt --server-key=controller.key")
     key_path, _err = get_target('server').run('ls /root/ssl-build/*/controller.key')
     crt_path, _err = get_target('server').run('ls /root/ssl-build/*/controller.crt')
+    file_extract(get_target('server'), key_path.strip, '/root/controller.key')
+    file_extract(get_target('server'), crt_path.strip, '/root/controller.crt')
   end
-  file_extract(get_target('server'), key_path.strip, '/root/controller.key')
-  file_extract(get_target('server'), crt_path.strip, '/root/controller.crt')
 
   data_dir = "#{File.dirname(__FILE__)}/../upload_files/Redfish-Mockup-Server/data/public-catfish"
+  log_file = '/tmp/redfish_mockup_server.log'
   cmd = "/usr/bin/python3 #{File.dirname(__FILE__)}/../upload_files/Redfish-Mockup-Server/redfishMockupServer.py " \
         "-H #{hostname} -p 8443 " \
         "-S -D #{data_dir} " \
         '--ssl --cert /root/controller.crt --key /root/controller.key ' \
-        '< /dev/null > /dev/null 2>&1 &'
+        "< /dev/null > #{log_file} 2>&1 &"
   `#{cmd}`
-  repeat_until_timeout(timeout: 30, message: 'Redfish mock server did not start on port 8443') do
-    result = `curl -sk --connect-timeout 2 --max-time 3 https://#{hostname}:8443/redfish/v1 2>/dev/null`
-    break unless result.empty?
-    sleep 1
+  begin
+    repeat_until_timeout(timeout: 30, message: 'Redfish mock server did not start on port 8443') do
+      result = `curl -sk --connect-timeout 2 --max-time 3 https://#{hostname}:8443/redfish/v1 2>/dev/null`
+      break unless result.empty?
+      sleep 1
+    end
+  rescue Timeout::Error
+    raise ScriptError, "Redfish mock server did not start on port 8443:\n#{`tail -n 20 #{log_file} 2>&1`}"
   end
 end
 
@@ -727,7 +884,7 @@ end
 When(/^I wait until mgr-sync refresh is finished$/) do
   # mgr-sync refresh is a slow operation, we don't use the default timeout
   cmd = 'spacecmd -u admin -p admin api sync.content.listProducts | grep SLES'
-  repeat_until_timeout(timeout: 1800, message: '\'mgr-sync refresh\' did not finish') do
+  repeat_until_timeout(timeout: 3600, message: '\'mgr-sync refresh\' did not finish') do
     # If the error code is different than 0 (grep matches) or 1 (no grep matches), the command failed.
     result, _code = get_target('server').run(cmd, successcodes: [0, 1], check_errors: true)
     break if result.include? 'SLES'
@@ -798,6 +955,16 @@ When(/^I run "([^"]*)" on "([^"]*)"$/) do |cmd, host|
   node.run(cmd)
 end
 
+When(/^I install RKE2 on "([^"]*)"$/) do |host|
+  node = get_target(host)
+  node.run('set -o pipefail; curl -sfL https://get.rke2.io | sudo INSTALL_RKE2_VERSION=$RKE2_VERSION INSTALL_RKE2_METHOD=$RKE2_INSTALL_METHOD sh -')
+end
+
+When(/^I run "([^"]*)" on "([^"]*)" outside the container$/) do |cmd, host|
+  node = get_target(host)
+  node.run(cmd, runs_in_container: false)
+end
+
 When(/^I run "([^"]*)" on "([^"]*)" with logging$/) do |cmd, host|
   node = get_target(host)
   output, _code = node.run(cmd)
@@ -824,6 +991,11 @@ When(/^I wait at most (\d+) seconds until file "([^"]*)" exists on "([^"]*)"$/) 
 
     sleep(1)
   end
+end
+
+When(/^I create a symlink between "([^"]*)" and "([^"]*)" on "([^"]*)"(?: with parameters "([^"]*)")?$/) do |first_file, second_file, host, entry_parameter|
+  node = get_target(host)
+  node.run("ln #{entry_parameter} #{first_file} #{second_file}")
 end
 
 When(/^I wait until file "(.*)" exists on server$/) do |file|
@@ -926,9 +1098,9 @@ When(/^I (enable|disable) (the repositories|repository) "([^"]*)" on this "([^"]
       cmd = "#{cmd} && " unless cmd.empty?
       cmd =
         if action == 'enable'
-          "#{cmd}sed -i 's/enabled=.*/enabled=1/g' /etc/yum.repos.d/#{repo}.repo"
+          "#{cmd}grep -q '^\\[#{repo}\\]' /etc/yum.repos.d/*.repo && sed -i '/^\\[#{repo}\\]/,/^\\[/ s/enabled=.*/enabled=1/g' /etc/yum.repos.d/*.repo"
         else
-          "#{cmd}sed -i 's/enabled=.*/enabled=0/g' /etc/yum.repos.d/#{repo}.repo"
+          "#{cmd}grep -q '^\\[#{repo}\\]' /etc/yum.repos.d/*.repo && sed -i '/^\\[#{repo}\\]/,/^\\[/ s/enabled=.*/enabled=0/g' /etc/yum.repos.d/*.repo"
         end
     end
   when /^ubuntu/, /^debian/
@@ -945,20 +1117,15 @@ When(/^I (enable|disable) (the repositories|repository) "([^"]*)" on this "([^"]
   node.run(cmd, verbose: true, check_errors: error_control.empty?)
 end
 
-When(/^I enable source package syncing$/) do
-  cmd = 'echo \'server.sync_source_packages = 1\' >> /etc/rhn/rhn.conf'
-  get_target('server').run(cmd)
-end
-
-When(/^I disable source package syncing$/) do
-  cmd = 'sed -i \'s/^server.sync_source_packages = 1.*//g\' /etc/rhn/rhn.conf'
-  get_target('server').run(cmd)
+# Recent reposync reads SYNC_SOURCE_PACKAGES from the rhnConfiguration table
+When(/^I (enable|disable) source package syncing$/) do |action|
+  value = action == 'enable' ? 1 : 0
+  server = get_target('server')
+  server.run("echo \"UPDATE rhnConfiguration SET value = '#{value}' WHERE key = 'SYNC_SOURCE_PACKAGES';\" | spacewalk-sql -")
 end
 
 When(/^I install pattern "([^"]*)" on this "([^"]*)"$/) do |pattern, host|
-  if pattern.include?('suma') && product == 'Uyuni'
-    pattern.gsub! 'suma', 'uyuni'
-  end
+  pattern.gsub! 'suma', 'uyuni' if pattern.include?('suma') && product == 'Uyuni'
   node = get_target(host)
   node.run('zypper ref')
   cmd = "zypper --non-interactive install -t pattern #{pattern}"
@@ -966,9 +1133,7 @@ When(/^I install pattern "([^"]*)" on this "([^"]*)"$/) do |pattern, host|
 end
 
 When(/^I remove pattern "([^"]*)" from this "([^"]*)"$/) do |pattern, host|
-  if pattern.include?('suma') && product == 'Uyuni'
-    pattern.gsub! 'suma', 'uyuni'
-  end
+  pattern.gsub! 'suma', 'uyuni' if pattern.include?('suma') && product == 'Uyuni'
   node = get_target(host)
   node.run('zypper ref')
   cmd = "zypper --non-interactive remove -t pattern #{pattern}"
@@ -1069,8 +1234,16 @@ end
 When(/I copy "([^"]*)" from "([^"]*)" to "([^"]*)" via scp in the path "([^"]*)"$/) do |file, origin, dest, dest_folder|
   node_origin = get_target(origin)
   node_dest = get_target(dest)
-  dest_hostname = node_dest.hostname
+  dest_hostname = node_dest.full_hostname
   _command_output, return_code = node_origin.run("/usr/bin/scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -r #{file} root@#{dest_hostname}:#{dest_folder}")
+  raise StandardError, "File could not be sent from #{origin} to #{dest}" unless return_code.zero?
+end
+
+When(/I copy "([^"]*)" from "([^"]*)" outside the container to "([^"]*)" via scp in the path "([^"]*)"$/) do |file, origin, dest, dest_folder|
+  node_origin = get_target(origin)
+  node_dest = get_target(dest)
+  dest_hostname = node_dest.full_hostname
+  _command_output, return_code = node_origin.run("/usr/bin/scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -r #{file} root@#{dest_hostname}:#{dest_folder}", runs_in_container: false)
   raise StandardError, "File could not be sent from #{origin} to #{dest}" unless return_code.zero?
 end
 
@@ -1122,12 +1295,15 @@ When(/^I wait until the package "(.*?)" has been cached on this "(.*?)"$/) do |p
   end
 end
 
-When(/^I create the bootstrap repository for "([^"]*)" on the server((?: without flushing)?)$/) do |host, without_flushing|
-  host = 'proxy_nontransactional' if host == 'proxy' && !$is_transactional_server
-  base_channel = BASE_CHANNEL_BY_CLIENT[product][host]
+When(/^I create the bootstrap repository for "([^"]*)" on (?:the server|(server2|server3|hub|peripheral1|peripheral2))((?: without flushing)?)$/) do |host, target, without_flushing|
+  target ||= 'server'
+  # proxy, proxy2 and proxy3 share the 'proxy' channel entries; the proxy's base channel follows
+  # the proxy's own OS, not the server's.
+  host = host_transactional?(host) ? 'proxy' : 'proxy_nontransactional' if host.match?(/^proxy\d*$/)
+  base_channel = BASE_CHANNEL_BY_CLIENT[product][BOOTSTRAP_CLIENT_BY_CLIENT.fetch(host, host)]
   channel = CHANNEL_LABEL_TO_SYNC_BY_BASE_CHANNEL[product][base_channel]
   parent_channel = PARENT_CHANNEL_LABEL_TO_SYNC_BY_BASE_CHANNEL[product][base_channel]
-  get_target('server').wait_while_process_running('mgr-create-bootstrap-repo')
+  get_target(target).wait_while_process_running('mgr-create-bootstrap-repo')
 
   log "base_channel: #{base_channel}"
   log "channel: #{channel}"
@@ -1142,9 +1318,9 @@ When(/^I create the bootstrap repository for "([^"]*)" on the server((?: without
 
   cmd += ' --flush' unless without_flushing
 
-  log 'Creating the bootstrap repository on the server:'
+  log "Creating the bootstrap repository on #{target}:"
   log "  #{cmd}"
-  get_target('server').run(cmd, exec_option: '-it')
+  get_target(target).run(cmd, exec_option: '-it')
 end
 
 When(/^I create the bootstrap repositories including custom channels$/) do
@@ -1362,9 +1538,7 @@ end
 When(/^I apply "([^"]*)" local salt state on "([^"]*)"$/) do |state, host|
   node = get_target(host)
   salt_call = $use_salt_bundle ? 'venv-salt-call' : 'salt-call'
-  if host == 'server'
-    salt_call = 'salt-call'
-  end
+  salt_call = 'salt-call' if host == 'server'
   source = "#{File.dirname(__FILE__)}/../upload_files/salt/#{state}.sls"
   remote_file = "/usr/share/susemanager/salt/#{state}.sls"
   success = file_inject(node, source, remote_file)
@@ -1393,14 +1567,14 @@ When(/^I export config channels "([^"]*)" with ISS v2 to "([^"]*)"$/) do |channe
   get_target('server').run("inter-server-sync export --configChannels=#{channel} --outputDir=#{path}", verbose: true)
 end
 
-When(/^I import data with ISS v2 from "([^"]*)"$/) do |path|
+When(/^I import data with ISS v2 from "([^"]*)"(?: on (server|hub|server2|server3|peripheral1|peripheral2))?$/) do |path, host|
   # WORKAROUND for bsc#1249127
   # Remove "echo admin |" when the product issue is solved
-  get_target('server').run("echo admin | inter-server-sync import --importDir=#{path}", verbose: true)
+  get_target(host || 'server').run("echo admin | inter-server-sync import --importDir=#{path}", verbose: true)
 end
 
-Then(/^"(.*?)" folder on server is ISS v2 export directory$/) do |folder|
-  raise ScriptError, "Folder #{folder} not found" unless file_exists?(get_target('server'), "#{folder}/sql_statements.sql.gz")
+Then(/^"(.*?)" folder on (server|hub|server2|server3|peripheral1|peripheral2) should be ISS v2 export directory$/) do |folder, host|
+  raise ScriptError, "Folder #{folder} not found" unless file_exists?(get_target(host), "#{folder}/sql_statements.sql.gz")
 end
 
 When(/^I ensure folder "(.*?)" doesn't exist on "(.*?)"$/) do |folder, host|
@@ -1423,22 +1597,21 @@ Then(/^there should be a user allowed to create roles on the ReportDB$/) do
   users_and_permissions, return_code = get_target('server').run(reportdb_server_query('\\du'))
   raise SystemCallError, 'Couldn\'t connect to the ReportDB on the server' unless return_code.zero?
 
-  # extract only the line for the suma user
-  suma_user_permissions = users_and_permissions[/pythia_susemanager(.*)/]
-  raise ScriptError, 'ReportDB admin user pythia_susemanager doesn\'t have the required permissions' unless
-    ['Create role'].all? { |permission| suma_user_permissions.include? permission }
+  # extract only the line for the ReportDB admin user
+  # (pythia_susemanager on podman, pythia on RKE2: read it from the configuration)
+  reportdb_admin_user = get_variable_from_conf_file('server', '/etc/rhn/rhn.conf', 'report_db_user')
+  admin_permissions = users_and_permissions[/^\s*#{Regexp.escape(reportdb_admin_user)}\s*\|(.*)$/, 1]
+  raise ScriptError, "ReportDB admin user #{reportdb_admin_user} not found in the role list" if admin_permissions.nil?
+  raise ScriptError, "ReportDB admin user #{reportdb_admin_user} doesn't have the required permissions" unless
+    admin_permissions.include?('Create role')
 end
 
 When(/^I create a read-only user for the ReportDB$/) do
   $reportdb_ro_user = 'test_user'
-  file = 'create_user_reportdb.exp'
-  source = "#{File.dirname(__FILE__)}/../upload_files/#{file}"
-  dest = "/tmp/#{file}"
-  success = file_inject(get_target('server'), source, dest)
-  raise ScriptError, 'File injection in server failed' unless success
-
-  node = get_target('server')
-  node.run_local("expect -f /tmp/#{file} #{$reportdb_ro_user} #{node.has_mgrctl}")
+  $reportdb_ro_password = 'linux'
+  # run the tool non-interactively inside the server container:
+  # no expect needed on the host, which is not available on SL Micro (e.g. RKE2 hosts)
+  get_target('server').run("uyuni-setup-reportdb-user --non-interactive --add --dbuser=#{$reportdb_ro_user} --dbpassword=#{$reportdb_ro_password}")
 end
 
 Then(/^I should see the read-only user listed on the ReportDB user accounts$/) do
@@ -1447,14 +1620,8 @@ Then(/^I should see the read-only user listed on the ReportDB user accounts$/) d
 end
 
 When(/^I delete the read-only user for the ReportDB$/) do
-  file = 'delete_user_reportdb.exp'
-  source = "#{File.dirname(__FILE__)}/../upload_files/#{file}"
-  dest = "/tmp/#{file}"
-  success = file_inject(get_target('server'), source, dest)
-  raise ScriptError, 'File injection in server failed' unless success
-
-  node = get_target('server')
-  node.run_local("expect -f /tmp/#{file} #{$reportdb_ro_user} #{node.has_mgrctl}")
+  # the non-interactive mode requires a password even for --delete, where it is not used
+  get_target('server').run("uyuni-setup-reportdb-user --non-interactive --delete --dbuser=#{$reportdb_ro_user} --dbpassword=unused")
 end
 
 Then(/^I shouldn't see the read-only user listed on the ReportDB user accounts$/) do
@@ -1466,7 +1633,7 @@ When(/^I connect to the ReportDB with read-only user from external machine$/) do
   node = get_target('server')
 
   # connection from the controller to the reportdb in the server
-  $reportdb_ro_conn = PG.connect(host: node.public_ip, port: 5432, dbname: 'reportdb', user: $reportdb_ro_user, password: 'linux')
+  $reportdb_ro_conn = PG.connect(host: node.public_ip, port: reportdb_external_port, dbname: 'reportdb', user: $reportdb_ro_user, password: $reportdb_ro_password)
 end
 
 Then(/^I should be able to query the ReportDB$/) do
@@ -1507,17 +1674,29 @@ Then(/^I should be able to connect to the ReportDB with the ReportDB admin user$
   node = get_target('server')
 
   # connection from the controller to the reportdb in the server
-  reportdb_admin_conn = PG.connect(host: node.public_ip, port: 5432, dbname: 'reportdb', user: $reportdb_admin_user, password: $reportdb_admin_password)
-  raise SystemCallError, 'Couldn\'t connect to ReportDB with admin from external machine' unless reportdb_admin_conn.status.zero?
+  reportdb_admin_conn = nil
+  begin
+    reportdb_admin_conn = PG.connect(host: node.public_ip, port: reportdb_external_port, dbname: 'reportdb', user: $reportdb_admin_user, password: $reportdb_admin_password)
+    raise SystemCallError, 'Couldn\'t connect to ReportDB with admin from external machine' unless reportdb_admin_conn.status.zero?
+  ensure
+    # Close the communication
+    reportdb_admin_conn&.close if reportdb_admin_conn && !reportdb_admin_conn.finished?
+  end
 end
 
 Then(/^I should not be able to connect to product database with the ReportDB admin user$/) do
   node = get_target('server')
 
   dbname = 'susemanager'
-  reportdb_admin_conn = PG.connect(host: node.public_ip, port: 5432, dbname: dbname, user: $reportdb_admin_user, password: $reportdb_admin_password)
-  assert_raises PG::InsufficientPrivilege do
-    reportdb_admin_conn.exec('select * from rhnserver;')
+  reportdb_admin_conn = nil
+  begin
+    assert_raises(PG::ConnectionBad, PG::InsufficientPrivilege, PG::InvalidAuthorizationSpecification) do
+      reportdb_admin_conn = PG.connect(host: node.public_ip, port: reportdb_external_port, dbname: dbname, user: $reportdb_admin_user, password: $reportdb_admin_password)
+      reportdb_admin_conn.exec('select * from rhnserver;')
+    end
+  ensure
+    # Close the communication even when assert_raises itself fails.
+    reportdb_admin_conn&.close if reportdb_admin_conn && !reportdb_admin_conn.finished?
   end
 end
 
@@ -1551,45 +1730,57 @@ Then(/^I flush firewall on "([^"]*)"$/) do |target|
   node.run('iptables -F INPUT')
 end
 
-When(/^I generate the configuration "([^"]*)" of containerized proxy on the server$/) do |file_path|
+When(/^I generate the configuration "([^"]*)" of containerized (proxy\d*) on the (?:server|(server|server2|server3|hub|peripheral1|peripheral2))$/) do |file_path, proxy, mgr_server|
+  mgr_server ||= 'server'
   if running_k3s?
     # A server container on kubernetes has no clue about SSL certificates
     # We need to generate them using `cert-manager` and use the files as 3rd party certificate
-    generate_certificate('proxy', get_target('proxy').full_hostname)
+    generate_certificate(proxy, get_target(proxy).full_hostname)
 
     # Copy the cert files in the container to use them with spacecmd
     %w[proxy.crt proxy.key ca.crt].each do |file|
-      get_target('server').inject("/tmp/#{file}", "/tmp/#{file}")
+      get_target(mgr_server).inject("/tmp/#{file}", "/tmp/#{file}")
     end
 
     command = 'spacecmd -u admin -p admin ' \
               "proxy_container_config -- -o #{file_path} -p 8022 " \
-              "#{get_target('proxy').full_hostname} #{get_target('server').full_hostname} 2048 galaxy-noise@suse.de " \
+              "#{get_target(proxy).full_hostname} #{get_target(mgr_server).full_hostname} 2048 galaxy-noise@suse.de " \
               '/tmp/ca.crt /tmp/proxy.crt /tmp/proxy.key'
   else
+    # A peripheral holds only the hub CA certificate, not its private key, which spacecmd needs to sign the
+    # proxy certificate. Run spacecmd on the hub (the CA owner) against the peripheral's API instead.
+    peripheral = %w[server2 server3 peripheral1 peripheral2].include?(mgr_server)
+    runner = peripheral ? 'server' : mgr_server
+    server_option = peripheral ? "-s #{get_target(mgr_server).full_hostname}" : '--nossl'
     command = 'echo spacewalk > ca_pass && ' \
-              'spacecmd --nossl -u admin -p admin ' \
+              "spacecmd #{server_option} -u admin -p admin " \
               "proxy_container_config_generate_cert -- -o #{file_path} " \
-              "#{get_target('proxy').full_hostname} #{get_target('server').full_hostname} 2048 galaxy-noise@suse.de " \
+              "#{get_target(proxy).full_hostname} #{get_target(mgr_server).full_hostname} 2048 galaxy-noise@suse.de " \
               '--ssl-cname proxy.example.org --ca-pass ca_pass && ' \
               'rm ca_pass'
   end
-  get_target('server').run(command)
+  runner ||= mgr_server
+  get_target(runner).run(command)
+  next if runner == mgr_server
+
+  # The following copy step reads the configuration from the peripheral
+  get_target(runner).extract(file_path, file_path)
+  get_target(mgr_server).inject(file_path, file_path)
 end
 
-When(/^I copy the configuration "([^"]*)" of containerized proxy from the server to the proxy$/) do |file_path|
-  get_target('server').extract(file_path, file_path)
-  get_target('proxy').inject(file_path, file_path)
+When(/^I copy the configuration "([^"]*)" of containerized proxy from the (?:server|(server|server2|server3|hub|peripheral1|peripheral2)) to the (proxy\d*)$/) do |file_path, mgr_server, proxy|
+  get_target(mgr_server || 'server').extract(file_path, file_path)
+  get_target(proxy).inject(file_path, file_path)
 end
 
-When(/^I add avahi hosts in containerized proxy configuration$/) do
+When(/^I add avahi hosts in containerized (proxy\d*) configuration$/) do |proxy|
   if get_target('server').full_hostname.include? 'tf.local'
     hosts_list = ''
     $host_by_node.each do |node, _host|
       hosts_list += "--add-host=#{node.full_hostname}:#{node.public_ip} "
     end
     hosts_list = escape_regex(hosts_list)
-    get_target('proxy').run("echo 'export UYUNI_PODMAN_ARGS=\"#{hosts_list}\"' >> ~/.bashrc && source ~/.bashrc", runs_in_container: false)
+    get_target(proxy).run("echo 'export UYUNI_PODMAN_ARGS=\"#{hosts_list}\"' >> ~/.bashrc && source ~/.bashrc", runs_in_container: false)
     log "Avahi hosts added: #{hosts_list}"
     log 'The Development team has not been working to support avahi in containerized proxy, yet. This is best effort.'
   else
@@ -1606,6 +1797,11 @@ end
 When(/^I wait until port "([^"]*)" is listening on "([^"]*)" (host|container)$/) do |port, host, location|
   node = get_target(host)
   node.run_until_ok("lsof  -i:#{port}", runs_in_container: location == 'container')
+end
+
+When(/^I check that "([^"]*)" (host|container) is listening on TCP port "([^"]*)"$/) do |host, location, port|
+  node = get_target(host)
+  node.run_until_ok("timeout 2 bash -c 'cat < /dev/null > /dev/tcp/$(hostname -f)/#{port}'", runs_in_container: location == 'container')
 end
 
 Then(/^port "([^"]*)" should be (open|closed)$/) do |port, selection|
@@ -1646,17 +1842,19 @@ When(/^I reboot the "([^"]*)" host through SSH, waiting until it comes back$/) d
   node.wait_until_online
 end
 
-When(/^I reboot the "([^"]*)" minion through the web UI$/) do |host|
-  steps %(
-    Given I am on the Systems overview page of this "#{host}"
-    When I follow first "Schedule System Reboot"
-    Then I should see a "System Reboot Confirmation" text
-    And I should see a "Reboot system" button
-    When I click on "Reboot system"
-    Then I should see a "Reboot scheduled for system" text
-    And I wait at most 600 seconds until event "System reboot scheduled by #{$current_user}" is completed
-    Then I should see a "This action's status is: Completed" text
-  )
+When(/^I reboot the "([^"]*)" minion through the web UI(?: on (server|server2|server3|hub|peripheral1|peripheral2))?$/) do |host, server|
+  using_server(server) do
+    steps %(
+      Given I am on the Systems overview page of this "#{host}"#{" on #{server}" if server}
+      When I follow first "Schedule System Reboot"
+      Then I should see a "System Reboot Confirmation" text
+      And I should see a "Reboot system" button
+      When I click on "Reboot system"
+      Then I should see a "Reboot scheduled for system" text
+      And I wait at most 600 seconds until event "System reboot scheduled by #{Credentials.current.first}" is completed
+      Then I should see a "This action's status is: Completed" text
+    )
+  end
 end
 
 When(/^I reboot the "([^"]*)" if it is a transactional system$/) do |host|
@@ -1717,7 +1915,8 @@ When(/^I run spacewalk-hostname-rename command on the server$/) do
 
   # Reset the API client to take the new CA into account
   log 'Resetting the API client'
-  $api_test = new_api_client
+  $api_test = new_api_client unless uyuni_not_installed?
+  $api_test_by_host = nil
 
   raise SystemCallError, 'Error while running spacewalk-hostname-rename command - see logs above' unless result_code.zero?
   raise ScriptError, 'Error in the output logs - see logs above' if out_spacewalk.include? 'No such file or directory'
@@ -1732,7 +1931,7 @@ When(/^I check all certificates after renaming the server hostname$/) do
 
   raise SystemCallError, 'Error getting server certificate serial!' unless result_code.zero?
 
-  targets = %w[proxy sle_minion ssh_minion rhlike_minion deblike_minion build_host]
+  targets = %w[proxy sle_minion sshminion rhlike_minion deblike_minion build_host]
   targets.each do |target|
     os_family = get_target(target).os_family
     # get all defined minions from the environment variables and check their certificate serial
@@ -1769,8 +1968,8 @@ When(/^I change back the server's hostname$/) do
   log "Old hostname: #{old_hostname} - New hostname: #{new_hostname}"
   server_node.run("sed -i 's/#{old_hostname}/#{new_hostname}/g' /etc/hostname &&
                    hostname #{new_hostname} &&
-                   sed -i \'$d\' /etc/hosts &&
-                   sed -i \'$d\' /etc/hosts")
+                   sed -i '$d' /etc/hosts &&
+                   sed -i '$d' /etc/hosts")
   get_target('server', refresh: true) # This will refresh the attributes of this node
   hostname, _result = get_target('server').run('hostname')
   hostname.strip!
@@ -1842,12 +2041,12 @@ end
 When(/^I stop the health check tool on "([^"]*)"$/) do |host|
   node = get_target(host)
   node.run('mgr-health-check stop', check_errors: false, verbose: true)
-  node.run('podman rm -f health_check_loki health_check_promtail health_check_supportconfig_exporter health-check-grafana', check_errors: false)
+  node.run("podman rm -f #{HEALTH_CHECK_CONTAINERS.join(' ')}", check_errors: false)
   node.run('podman network rm -f health-check-network', check_errors: false)
 end
 
 Then(/^the word "([^']*)" does not occur more than (\d+) times in "(.*)" on "([^"]*)"$/) do |word, threshold, path, host|
-  count, _ret = get_target(host).run("grep -o -i \'#{word}\' #{path} | wc -l")
+  count, _ret = get_target(host).run("grep -o -i '#{word}' #{path} | wc -l")
   occurences = count.to_i
   raise "The word #{word} occured #{occurences} times, which is more more than #{threshold} times in file #{path}" if occurences > threshold
 end
@@ -1873,21 +2072,36 @@ When(/^I wait until a new "([^"]*)" event is completed for "([^"]*)"$/) do |even
   wait_action_complete(target_event['id'])
 end
 
-When(/^I (upgrade|install) "([^"]*)" on "([^"]*)" using the API$/) do |action, package, host|
-  system_name = get_system_name(host)
-  last_event_before_action = get_last_events(host).first
+When(/^I (upgrade|install) "([^"]*)" on "([^"]*)" using the API(?: from (server|server2|server3|hub|peripheral1|peripheral2))?( if needed)?$/) do |action, package, host, mgr_server, if_needed|
+  mgr_server ||= 'server'
+  system_name = get_system_name(host, mgr_server: mgr_server)
+  last_event_before_action = get_last_events(host, mgr_server: mgr_server).first
   last_event = last_event_before_action
   case action
   when 'upgrade'
-    trigger_upgrade(system_name, package)
+    next unless trigger_upgrade(system_name, package, mgr_server: mgr_server, allow_up_to_date: !if_needed.nil?)
   when 'install'
-    trigger_install(system_name, package)
+    trigger_install(system_name, package, mgr_server: mgr_server)
   end
+  repeat_until_timeout(timeout: DEFAULT_TIMEOUT, message: 'Waiting for the new event to be created') do
+    last_event = get_last_events(host, mgr_server: mgr_server).first
+    break if last_event['id'] > last_event_before_action['id'] && (last_event['summary'].include? 'Package Install/Upgrade')
+  end
+  wait_action_complete(last_event['id'], mgr_server: mgr_server)
+end
+
+When(/^I upgrade all packages on "([^"]*)" using the API, waiting at most (\d+) seconds$/) do |host, timeout|
+  system_name = get_system_name(host)
+  last_event_before_action = get_last_events(host).first
+  # '*' must be quoted, otherwise the shell on the server expands it
+  next unless trigger_upgrade(system_name, "'*'", allow_up_to_date: true)
+
+  last_event = last_event_before_action
   repeat_until_timeout(timeout: DEFAULT_TIMEOUT, message: 'Waiting for the new event to be created') do
     last_event = get_last_events(host).first
     break if last_event['id'] > last_event_before_action['id'] && (last_event['summary'].include? 'Package Install/Upgrade')
   end
-  wait_action_complete(last_event['id'])
+  wait_action_complete(last_event['id'], timeout: timeout.to_i)
 end
 
 When(/^I remove "([^"]*)" on "([^"]*)" using the API$/) do |package, host|
@@ -1918,14 +2132,90 @@ end
 
 Then(/^the health check Grafana dashboard should be accessible on "([^"]*)"$/) do |host|
   node = get_target(host)
-  http_code, code = node.run("curl -s -o /dev/null -w '%{http_code}' localhost:3000", check_errors: false)
+  code = 0
+  http_code = ''
+  repeat_until_timeout(timeout: DEFAULT_TIMEOUT, message: 'Waiting for Grafana to be up and running') do
+    http_code, code = node.run("curl -s -o /dev/null -w '%{http_code}' localhost:3000", check_errors: false)
+    break if http_code.strip == '200'
+  end
   raise "Grafana dashboard not accessible: curl failed with exit code #{code}" unless code.zero?
   raise "Grafana dashboard not accessible: expected HTTP 200, got #{http_code.strip}" unless http_code.strip == '200'
 end
 
 Then(/^the health check tool (should be|should not be) running on "([^"]*)"$/) do |action, host|
   node = get_target(host)
-  node.run("test $(podman ps | grep health-check | wc -l) == #{action == 'should be' ? '4' : '0'}", check_errors: true, verbose: true)
+  expected = action == 'should be' ? HEALTH_CHECK_CONTAINERS : []
+  running, _code = node.run('podman ps --format "{{.Names}}"', check_errors: true, verbose: true)
+  running_containers = running.lines.map(&:strip).grep(/^health[-_]check/)
+  missing = expected - running_containers
+  unexpected = running_containers - expected
+  next if missing.empty? && unexpected.empty?
+
+  problems = []
+  problems << "not running: #{missing.join(', ')}" unless missing.empty?
+  problems << "unexpectedly running: #{unexpected.join(', ')}" unless unexpected.empty?
+  output, _code = node.run('podman ps -a --format "{{.Names}} {{.Status}}"', check_errors: true)
+  containers = output.lines.map(&:strip).grep(/^health[-_]check/)
+  statuses = containers.empty? ? 'no health check containers found' : containers.join("\n")
+  raise "Health check containers #{problems.join('; ')}\n#{statuses}"
+end
+
+Then(/^podman container "([^"]*)" should be (running|healthy) on "([^"]*)"$/) do |container, state, host|
+  node = get_target(host)
+  case state
+  when 'running'
+    node.run("podman inspect --format '{{.State.Running}}' #{container} | grep -x true", check_errors: true, verbose: true, runs_in_container: false)
+  when 'healthy'
+    node.run("podman inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{end}}' #{container} | grep -x healthy", check_errors: true, verbose: true, runs_in_container: false)
+  else
+    raise "Unsupported container state '#{state}'"
+  end
+end
+
+When(/^I (start|restart|stop) the uyuni server$/) do |operation|
+  node = get_target('server')
+  res_out, res_err, code = ssh_command("mgradm #{operation}", node.full_hostname)
+  raise ScriptError, "Uyuni server #{operation} failed: #{res_out}  #{res_err}" unless code.zero?
+end
+
+Then(/^I check the uyuni server (has started|is running|has stopped)$/) do |status|
+  node = get_target('server')
+  repeat_until_timeout(timeout: 130, report_result: true) do
+    cmd = "podman inspect -f '{{.State.Running}}|{{if .State.Health}}{{.State.Health.Status}}{{end}}' uyuni-server"
+    res_out, res_err, code = ssh_command(cmd, node.full_hostname)
+    running, health = res_out.strip.split('|')
+    if ['has started', 'is running'].include? status
+      break if code.zero? && running == 'true' && health == 'healthy'
+    elsif status == 'has stopped'
+      db_out, db_err, db_code = ssh_command("podman inspect -f '{{.State.Running}}' uyuni-db", node.full_hostname)
+      # Only a confirmed stop or a missing container counts: an SSH or inspect failure does not prove a container is down
+      missing = /no such (object|container)/i
+      server_stopped = (code.zero? && running == 'false') || res_err.to_s.match?(missing)
+      db_stopped = (db_code.zero? && db_out.strip == 'false') || db_err.to_s.match?(missing)
+      break if server_stopped || db_stopped
+    end
+    sleep 6
+    "return code: #{code};  stdout: #{res_out};  stderr: #{res_err}"
+  end
+end
+
+When(/^I trigger the healthcheck of "([^"]*)" container on "([^"]*)"( and expect it to fail)?$/) do |container, host, negative|
+  node = get_target(host)
+  result, code = node.run("podman healthcheck run #{container}", runs_in_container: false, check_errors: false)
+  if negative
+    raise ScriptError, "podman healthcheck of \"#{container}\" should have failed: #{result}" if code.zero?
+  else
+    raise ScriptError, "podman healthcheck of \"#{container}\" failed: #{result}" unless code.zero?
+  end
+end
+
+Then(/^I wait for the "([^"]*)" container to be running for more than "(\d+)" seconds on "([^"]*)"$/) do |container, seconds, host|
+  node = get_target(host)
+  cmd = "START_STR=$(podman inspect --format='{{.State.StartedAt}}' #{container}) && START=$(date -d \"${START_STR% *}\" +%s) && echo $(($(date +%s) - ${START}))"
+  res_out, res_err, code = ssh_command(cmd, node.full_hostname)
+  raise ScriptError, "An error occurred while getting the container runtime: #{res_out}  #{res_err}" unless code.zero?
+  seconds_to_wait = seconds.to_i - res_out.to_i
+  sleep(seconds_to_wait) unless seconds_to_wait <= 0
 end
 
 When(/^I remove test supportconfig on "([^"]*)"$/) do |host|

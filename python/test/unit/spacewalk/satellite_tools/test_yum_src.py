@@ -11,6 +11,8 @@
 # along with this software; if not, see
 # http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 #
+# SPDX-License-Identifier: GPL-2.0-only
+#
 # Red Hat trademarks are not licensed under GPLv2. No permission is
 # granted to use or replicate Red Hat trademarks that are incorporated
 # in this software or its documentation.
@@ -51,20 +53,24 @@ class YumSrcTest(unittest.TestCase):
         real_setup_repo = yum_src.ContentSource.setup_repo
 
         # don't read configs
-        patch("spacewalk.common.suseLib.initCFG").start()
+        patch("spacewalk.common.suseLib.cfg_component").start()
         patch("spacewalk.common.suseLib.CFG").start()
         yum_src.initCFG = Mock()
         yum_src.CFG = Mock()
         yum_src.CFG.MOUNT_POINT = ""
-        yum_src.CFG.PREPENDED_DIR = ""
-        yum_src.CFG.REPOSYNC_MINRATE = 1000
-        yum_src.CFG.REPOSYNC_TIMEOUT = 300
         yum_src.fileutils.makedirs = Mock()
         yum_src.os.chmod = Mock()
         yum_src.os.makedirs = Mock()
         yum_src.os.path.isdir = Mock()
 
         yum_src.get_proxy = Mock(return_value=(None, None, None))
+        yum_src.DB_CFG = Mock(
+            HTTP_PROXY=None,
+            REPOSYNC_MINRATE=1000,
+            REPOSYNC_TIMEOUT=300,
+            URLGRABBER_LOGSPEC=None,
+            get_bool=Mock(return_value=False),
+        )
 
         cs = yum_src.ContentSource("http://example.com/fake_path/", "test_repo", org="")
         # pylint: disable-next=invalid-name
@@ -103,7 +109,7 @@ class YumSrcTest(unittest.TestCase):
         self.assertTrue(cs.interactive)
         assert isinstance(cs.repo, yum_src.ZypperRepo)
 
-    @unittest.skip
+    @unittest.skip("temporarily disable old failing unit test file")
     def test_list_packages_empty(self):
         cs = self._make_dummy_cs()
 
@@ -210,7 +216,123 @@ class YumSrcTest(unittest.TestCase):
             1,
         )
 
-    @unittest.skip
+    def test_raw_list_packages_filters_dependencies_before_wrapping(self):
+        cs = self._make_dummy_cs()
+
+        class ChecksumMock:
+            def typestr(self):
+                return "sha256"
+
+            def hex(self):
+                return "deadbeef"
+
+        class SolvableMock:
+            def __init__(self, name, evr, nevra, arch):
+                self.name = name
+                self.evr = evr
+                self.nevra = nevra
+                self.arch = arch
+
+            # pylint: disable-next=unused-argument
+            def lookup_checksum(self, x):
+                return ChecksumMock()
+
+            # pylint: disable-next=unused-argument
+            def lookup_num(self, x):
+                return 123
+
+            def lookup_location(self):
+                return [f"packages/{self.name}.rpm"]
+
+            # pylint: disable-next=unused-argument
+            def lookup_deparray(self, keyname=None):
+                return ["dep"]
+
+            def __str__(self):
+                return self.nevra
+
+        pkg1 = SolvableMock(
+            "pkg1", "1.2.3-xx.0.foobar", "pkg1-1.2.3-xx.0.foobar.x86_64", "x86_64"
+        )
+        pkg2 = SolvableMock("pkg2", "3.2.1-1", "pkg2-3.2.1-1.x86_64", "x86_64")
+
+        # pylint: disable-next=protected-access
+        cs._get_solvable_packages = MagicMock(return_value=[pkg1, pkg2])
+        cs.solv_pool = Mock()
+        cs.solv_pool.whatprovides = Mock(return_value=[])
+
+        raw_packages = cs.raw_list_packages(filters=[("+", ["pkg1"])])
+
+        self.assertEqual(cs.num_packages, 2)
+        self.assertEqual(cs.num_excluded, 1)
+        self.assertEqual(len(raw_packages), 1)
+        self.assertIsInstance(raw_packages[0], yum_src.RawSolvablePackage)
+        self.assertEqual(raw_packages[0].name, "pkg1")
+        cs.solv_pool.whatprovides.assert_called_once_with("dep")
+
+    def test_raw_list_packages_filters_support_nevra_filter(self):
+        cs = self._make_dummy_cs()
+
+        class ChecksumMock:
+            def typestr(self):
+                return "sha256"
+
+            def hex(self):
+                return "feedface"
+
+        class SolvableMock:
+            def __init__(self, name, evr, nevra, arch):
+                self.name = name
+                self.evr = evr
+                self.nevra = nevra
+                self.arch = arch
+
+            # pylint: disable-next=unused-argument
+            def lookup_checksum(self, x):
+                return ChecksumMock()
+
+            # pylint: disable-next=unused-argument
+            def lookup_num(self, x):
+                return 321
+
+            def lookup_location(self):
+                return [f"packages/{self.name}.rpm"]
+
+            # pylint: disable-next=unused-argument
+            def lookup_deparray(self, keyname=None):
+                return []
+
+            def __str__(self):
+                return self.nevra
+
+        # pylint: disable-next=protected-access
+        cs._get_solvable_packages = MagicMock(
+            return_value=[
+                SolvableMock(
+                    "pkg1",
+                    "1.2.3-xx.0.foobar",
+                    "pkg1-1.2.3-xx.0.foobar.x86_64",
+                    "x86_64",
+                ),
+                SolvableMock(
+                    "pkg1",
+                    "1.2.4-xx.0.foobar",
+                    "pkg1-1.2.4-xx.0.foobar.x86_64",
+                    "x86_64",
+                ),
+            ]
+        )
+
+        cs.nevra_filter = True
+        raw_packages = cs.raw_list_packages(
+            filters=[("+", ["pkg1-1.2.3-xx.0.foobar.x86_64"])]
+        )
+
+        self.assertEqual(len(raw_packages), 1)
+        self.assertIsInstance(raw_packages[0], yum_src.RawSolvablePackage)
+        self.assertEqual(raw_packages[0].raw_name, "pkg1-1.2.3-xx.0.foobar.x86_64")
+
+    @unittest.skip("temporarily disable old failing unit test file")
     def test_list_packages_with_pack(self):
 
         cs = self._make_dummy_cs()
@@ -257,7 +379,7 @@ class YumSrcTest(unittest.TestCase):
         self.assertEqual(len(listed_packages), 2)
         for pack, mocked_pack in zip(listed_packages, mocked_packs):
             # listed_packages should return ContentPackages
-            self.assertTrue(isinstance(pack, ContentPackage))
+            self.assertIsInstance(pack, ContentPackage)
 
             # all the attributes should be rightly imported from yum's
             # returnPackages which we've mocked above
@@ -274,7 +396,7 @@ class YumSrcTest(unittest.TestCase):
                 else:
                     self.assertEqual(getattr(pack, attr), getattr(mocked_pack, attr))
 
-    @unittest.skip
+    @unittest.skip("temporarily disable old failing unit test file")
     def test_get_updates_suse_patches(self):
         cs = self._make_dummy_cs()
 
@@ -312,12 +434,7 @@ class YumSrcTest(unittest.TestCase):
     def test_minrate_timeout_config(self):
         # pylint: disable-next=invalid-name
         CFG = Mock()
-        CFG.REPOSYNC_TIMEOUT = 42
-        CFG.REPOSYNC_MINRATE = 42
-        CFG.REPOSYNC_DOWNLOAD_THREADS = 42  # Throws ValueError if not defined
         CFG.MOUNT_POINT = ""
-        CFG.PREPENDED_DIR = ""
-        CFG.http_proxy = False
 
         urlgrabber_spy = Mock()
         urlgrabber_spy.urlread = Mock()
@@ -327,6 +444,15 @@ class YumSrcTest(unittest.TestCase):
             "spacewalk.satellite_tools.repo_plugins.yum_src.MirrorGroup",
             mirror_group_mock,
         ), patch("spacewalk.common.rhnConfig.CFG", CFG), patch(
+            "spacewalk.satellite_tools.repo_plugins.yum_src.DB_CFG",
+            Mock(
+                HTTP_PROXY=None,
+                REPOSYNC_TIMEOUT=42,
+                REPOSYNC_MINRATE=42,
+                URLGRABBER_LOGSPEC=None,
+                get_bool=Mock(return_value=False),
+            ),
+        ), patch(
             "spacewalk.satellite_tools.repo_plugins.yum_src.os.path.isfile",
             Mock(return_value=False),
         ):
@@ -335,6 +461,34 @@ class YumSrcTest(unittest.TestCase):
 
             self.assertEqual(urlgrabber_spy.urlread.call_args[1]["timeout"], 42)
             self.assertEqual(urlgrabber_spy.urlread.call_args[1]["minrate"], 42)
+
+    @patch("spacewalk.common.rhnConfig.initCFG", Mock())
+    @patch("spacewalk.common.rhnLog", Mock())
+    @patch("spacewalk.satellite_tools.repo_plugins.yum_src.fileutils.makedirs", Mock())
+    @patch("spacewalk.satellite_tools.repo_plugins.yum_src.os.chmod", Mock())
+    def test_urlgrabber_logspec_read_once(self):
+        # pylint: disable-next=invalid-name
+        CFG = Mock()
+        CFG.MOUNT_POINT = ""
+        db_cfg = Mock(
+            HTTP_PROXY=None,
+            REPOSYNC_TIMEOUT=42,
+            REPOSYNC_MINRATE=42,
+            URLGRABBER_LOGSPEC="1,-",
+            get_bool=Mock(return_value=False),
+        )
+
+        with patch("spacewalk.common.rhnConfig.CFG", CFG), patch(
+            "spacewalk.satellite_tools.repo_plugins.yum_src.DB_CFG", db_cfg
+        ):
+            cs = yum_src.ContentSource("http://example.com/foo/", "test_repo", org="")
+            # set_download_parameters() is called once per package and must not
+            # read the database again
+            db_cfg.URLGRABBER_LOGSPEC = "changed"
+            for package in ("a.rpm", "b.rpm"):
+                params = {}
+                cs.set_download_parameters(params, package)
+                self.assertEqual(params["urlgrabber_logspec"], "1,-")
 
     @patch("spacewalk.common.rhnConfig.initCFG", Mock())
     @patch("spacewalk.satellite_tools.repo_plugins.yum_src.os.unlink", Mock())

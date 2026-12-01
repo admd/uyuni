@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -21,7 +23,7 @@ import com.redhat.rhn.domain.common.FileList;
 import com.redhat.rhn.domain.common.FileListTest;
 import com.redhat.rhn.frontend.struts.RhnHelper;
 import com.redhat.rhn.testing.ActionHelper;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 
 import org.apache.struts.action.Action;
 import org.apache.struts.action.ActionForward;
@@ -35,10 +37,9 @@ import java.util.List;
 /**
  * PreservationListDeleteSubmitActionTest
  */
-public class PreservationListDeleteSubmitActionTest extends RhnBaseTestCase {
+public class PreservationListDeleteSubmitActionTest extends BaseTestCase {
     private Action action = null;
 
-    @Override
     @BeforeEach
     public void setUp() {
         action = new PreservationListDeleteSubmitAction();

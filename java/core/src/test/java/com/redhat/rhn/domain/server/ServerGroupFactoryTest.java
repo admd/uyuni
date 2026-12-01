@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -37,10 +39,8 @@ import java.util.HashSet;
 public class ServerGroupFactoryTest extends BaseTestCaseWithUser {
     private ManagedServerGroup managedGroup;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         managedGroup = ServerGroupFactory.create(
                             ServerGroupTestUtils.NAME,
                             ServerGroupTestUtils.DESCRIPTION,
@@ -76,7 +76,7 @@ public class ServerGroupFactoryTest extends BaseTestCaseWithUser {
         EntitlementServerGroup sg = ServerGroupFactory.lookupEntitled(user.getOrg(),
                     ServerConstants.getServerGroupTypeEnterpriseEntitled());
         ServerGroupFactory.save(sg);
-        sg = TestUtils.saveAndFlush(sg);
+        TestUtils.saveAndFlush(sg); //reassign variable if still needed
     }
 
     @Test

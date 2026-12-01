@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -22,6 +24,8 @@ import com.redhat.rhn.taskomatic.serializer.TaskoTemplateSerializer;
 import java.util.LinkedList;
 import java.util.List;
 
+import redstone.xmlrpc.XmlRpcCustomSerializer;
+
 
 /**
  * TaskoSerializerFactory
@@ -30,7 +34,7 @@ import java.util.List;
 // it's not possible to override static methods / attributes
 public class TaskoSerializerRegistry {
 
-    private static final List<Class> TASKO_SERIALIZER_CLASSES;
+    private static final List<Class<? extends XmlRpcCustomSerializer>> TASKO_SERIALIZER_CLASSES;
     static {
         TASKO_SERIALIZER_CLASSES = new LinkedList<>();
         TASKO_SERIALIZER_CLASSES.add(TaskoScheduleSerializer.class);
@@ -47,7 +51,7 @@ public class TaskoSerializerRegistry {
      * Returns the list of all available custom XMLRPC serializers.
      * @return List of serializer classes.
      */
-    public static List<Class> getSerializationClasses() {
+    public static List<Class<? extends XmlRpcCustomSerializer>> getSerializationClasses() {
         return TASKO_SERIALIZER_CLASSES;
     }
 }

@@ -9,6 +9,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -30,13 +32,14 @@ import com.redhat.rhn.domain.server.ServerConstants;
 import com.redhat.rhn.domain.server.ServerFactoryTest;
 import com.redhat.rhn.domain.user.legacy.UserImpl;
 import com.redhat.rhn.manager.user.UserManager;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
+import com.redhat.rhn.testing.SaltTestCaseExtension;
 import com.redhat.rhn.testing.TestUtils;
 import com.redhat.rhn.testing.UserTestUtils;
 
-import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -47,13 +50,12 @@ import java.util.TimeZone;
 /**
  * JUnit test case for the User class.
  */
-public class UserFactoryTest extends RhnBaseTestCase {
+@ExtendWith(SaltTestCaseExtension.class)
+public class UserFactoryTest extends BaseTestCase {
     private UserFactory factory;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         factory = UserFactory.getInstance();
     }
 
@@ -134,7 +136,7 @@ public class UserFactoryTest extends RhnBaseTestCase {
         List<User> userList = UserFactory.lookupByIds(idList);
         assertNotNull(userList);
         assertNotNull(userList.get(1).getFirstNames());
-        assertContains(userList.get(1).getLogin(), "testUserSecond");
+        assertTrue(userList.get(1).getLogin().contains("testUserSecond"));
     }
 
     @Test
@@ -298,8 +300,8 @@ public class UserFactoryTest extends RhnBaseTestCase {
 
         assertNotNull(usr.getOrg());
 
-        assertNotNull(usr.getEnterpriseUser().getAddress());
-        Address dbAddr = usr.getEnterpriseUser().getAddress();
+        assertNotNull(usr.getAddress());
+        Address dbAddr = usr.getAddress();
         assertTrue(dbAddr.getId().intValue() > 0);
         assertEquals("444 Castro", dbAddr.getAddress1());
     }
@@ -324,24 +326,9 @@ public class UserFactoryTest extends RhnBaseTestCase {
         assertTrue(usr.getId() > 0);
         assertNotNull(usr.getOrg());
 
-        Address address = usr.getEnterpriseUser().getAddress();
-        assertNotNull(address);
-        // keys
-        assertNotNull(address.getId());
-        assertEquals(usr.getId(), address.getUser().getId());
-        // default values
-        assertEquals(StringUtils.SPACE, address.getAddress1());
-        assertEquals(StringUtils.SPACE, address.getCity());
-        // default is 2 spaces for legacy reasons
-        assertEquals(StringUtils.SPACE + StringUtils.SPACE, address.getCountry());
-        assertEquals("0", address.getIsPoBox());
-        assertEquals(Address.TYPE_MARKETING, address.getType());
-        // null values
-        assertEquals(StringUtils.SPACE, address.getAddress2());
-        assertEquals(StringUtils.SPACE, address.getState());
-        assertEquals(StringUtils.SPACE, address.getZip());
-        assertEquals(StringUtils.SPACE, address.getPhone());
-        assertEquals(StringUtils.SPACE, address.getFax());
+        // No address should be created when none is provided
+        Address address = usr.getAddress();
+        assertNull(address);
 
     }
 
@@ -354,7 +341,7 @@ public class UserFactoryTest extends RhnBaseTestCase {
 
         UserServerPreference usp = new UserServerPreference(user, s, UserServerPreferenceId.RECEIVE_NOTIFICATIONS);
         usp.setValue("0");
-        usp = TestUtils.saveAndFlush(usp);
+        TestUtils.saveAndFlush(usp); //reassign variable if still needed
 
         usp = factory.lookupServerPreferenceByUserServerAndName(user, s,
                                       UserServerPreferenceId.RECEIVE_NOTIFICATIONS);

@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { type FC, type ReactNode, useState } from "react";
 
 import { SubmitButton } from "components/buttons";
@@ -52,11 +58,15 @@ export const SupportData: FC<Props> = ({ serverId, availableRegions, supportProg
   );
 
   function getFormattedProgramName(programName: string): ReactNode {
-    return <code>{programName}</code>;
+    return <code key="program-name">{programName}</code>;
   }
 
   function getActionLink(text: string, actionId: number): ReactNode {
-    return <ActionLink id={actionId}>{text}</ActionLink>;
+    return (
+      <ActionLink key="scheduled-action-link" id={actionId}>
+        {text}
+      </ActionLink>
+    );
   }
 
   function onSubmit(): void {

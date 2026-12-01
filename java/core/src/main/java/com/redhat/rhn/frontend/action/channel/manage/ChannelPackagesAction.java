@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -15,7 +17,6 @@
 package com.redhat.rhn.frontend.action.channel.manage;
 
 import com.redhat.rhn.common.db.datasource.DataResult;
-import com.redhat.rhn.common.localization.LocalizationService;
 import com.redhat.rhn.common.security.PermissionException;
 import com.redhat.rhn.domain.access.AccessGroupFactory;
 import com.redhat.rhn.domain.channel.Channel;
@@ -67,7 +68,7 @@ public class ChannelPackagesAction extends RhnAction {
         Channel chan = ChannelFactory.lookupByIdAndUser(cid, user);
 
         if (!UserManager.verifyChannelAdmin(user, chan)) {
-              throw new PermissionException(AccessGroupFactory.CHANNEL_ADMIN);
+              throw new PermissionException(AccessGroupFactory.getChannelAdmin());
         }
         if (chan.getOrg() == null) {
             throw new PermissionCheckFailureException();
@@ -101,11 +102,10 @@ public class ChannelPackagesAction extends RhnAction {
         request.setAttribute(ListTagHelper.PARENT_URL, request.getRequestURI() + "?" + request.getQueryString());
         request.setAttribute(RequestContext.PAGE_LIST, result);
 
-        String button = LocalizationService.getInstance().getMessage(
-                "channel.jsp.package.removebutton");
+        String confirm = request.getParameter(RhnHelper.CONFIRM_FORWARD);
 
 
-        if (button.equals(request.getParameter(RhnHelper.CONFIRM_FORWARD)) &&
+        if (confirm != null && confirm.equals("removepackages") &&
                 !set.isEmpty()) {
             Map<String, Object> params = new HashMap<>();
             params.put("cid", cid);

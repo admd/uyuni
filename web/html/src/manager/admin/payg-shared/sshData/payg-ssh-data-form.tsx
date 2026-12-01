@@ -1,4 +1,8 @@
-import { Fragment } from "react";
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
 
 import { paygProperties } from "manager/admin/payg/payg";
 
@@ -38,7 +42,7 @@ type PropsFields = {
 export const PaygSshDataFormFields = (props: PropsFields) => {
   const prefix = props.isInstance ? "" : "bastion_";
   return (
-    <Fragment>
+    <>
       {props.editing && (
         <div className="alert alert-info" style={{ marginTop: "0px" }}>
           {t("When editing the SSH connection all needed credentials must be re-provided.")}
@@ -104,6 +108,6 @@ export const PaygSshDataFormFields = (props: PropsFields) => {
           divClass="col-md-10"
         />
       </div>
-    </Fragment>
+    </>
   );
 };

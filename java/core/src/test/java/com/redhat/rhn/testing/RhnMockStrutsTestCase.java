@@ -9,6 +9,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -21,66 +23,55 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.redhat.rhn.common.localization.LocalizationService;
-import com.redhat.rhn.domain.kickstart.KickstartDataTest;
-import com.redhat.rhn.domain.org.OrgFactory;
+import com.redhat.rhn.domain.kickstart.KickstartTestUtils;
 import com.redhat.rhn.domain.role.RoleFactory;
 import com.redhat.rhn.domain.session.WebSession;
 import com.redhat.rhn.domain.user.User;
 import com.redhat.rhn.frontend.context.Context;
-import com.redhat.rhn.frontend.servlets.PxtCookieManager;
 import com.redhat.rhn.frontend.servlets.PxtSessionDelegate;
 import com.redhat.rhn.frontend.servlets.PxtSessionDelegateFactory;
 import com.redhat.rhn.frontend.struts.RequestContext;
 import com.redhat.rhn.frontend.struts.RhnAction;
 
 import org.apache.struts.action.DynaActionForm;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
 
-import jakarta.servlet.http.Cookie;
-import servletunit.HttpServletRequestSimulator;
-import servletunit.ServletContextSimulator;
-import servletunit.struts.MockStrutsTestCase;
-
 /**
  * RhnMockStrutsTestCase - simple base class that adds a User to the test since all our
  * Struts Actions use a User.
  */
-public class RhnMockStrutsTestCase extends MockStrutsTestCase implements SaltTestCaseUtils {
+@ExtendWith(SaltTestCaseExtension.class)
+@ExtendWith(UserForTestCaseExtension.class)
+public class RhnMockStrutsTestCase extends BaseStrutsTestCase {
 
+    @SaltTestRootPath
     protected Path tmpSaltRoot;
+
+    @UserForTest(userName = TestStatics.TEST_USER, orgName = TestStatics.TEST_ORG)
     protected User user;
-    private boolean committed = false;
 
     /**
      * {@inheritDoc}
      */
-    @Override
     @BeforeEach
-    public void setUp() throws Exception {
-        super.setUp();
-
+    public void setUpRhnMockStrutsTestCase() throws Exception {
         RequestContext requestContext = new RequestContext(request);
         Context ctx = Context.getCurrentContext();
         ctx.setLocale(Locale.getDefault());
         ctx.setTimezone(TimeZone.getDefault());
-        PxtCookieManager pxtCookieManager = new PxtCookieManager();
 
         request.setServerName("localhost");
-        request.setMethod(HttpServletRequestSimulator.GET);
-        user = UserTestUtils.createUser(TestStatics.TEST_USER, TestStatics.TEST_ORG);
+        request.setMethod("GET");
         user.addPermanentRole(RoleFactory.ORG_ADMIN);
         addRequestParameter(RequestContext.USER_ID, user.getId().toString());
         WebSession s = requestContext.getWebSession();
-        Cookie[] cookies = new Cookie[1];
-        cookies[0] = pxtCookieManager.createPxtCookie(s.getId(), request, 0);
-        request.setCookies(cookies);
         request.setAttribute("session", s);
         request.setRequestURI("http://localhost.redhat.com");
         request.setRequestURL("http://localhost.redhat.com/");
@@ -91,32 +82,17 @@ public class RhnMockStrutsTestCase extends MockStrutsTestCase implements SaltTes
         PxtSessionDelegate pxtDelegate = pxtDelegateFactory.newPxtSessionDelegate();
 
         pxtDelegate.updateWebUserId(request, response, user.getId());
-        KickstartDataTest.setupTestConfiguration(user);
-
-        tmpSaltRoot = setupSaltConfigurationForTests();
+        KickstartTestUtils.setupTestConfiguration(user);
     }
 
-    /**
-     * Tears down the fixture, and closes the HibernateSession.
-     */
     @Override
-    @AfterEach
-    public void tearDown() throws Exception {
-        super.tearDown();
-        TestCaseHelper.tearDownHelper();
-        if (committed) {
-            OrgFactory.deleteOrg(user.getOrg().getId(), user);
-            TestUtils.commitAndCloseSession();
-        }
-        committed = false;
-        user = null;
-
-        cleanupSaltConfiguration(tmpSaltRoot);
+    protected void cleanupDatabaseCommits() {
+        TestUtils.deleteOrgOfUser(user);
     }
 
-
-    protected ServletContextSimulator getContext() {
-        return this.context;
+    @Override
+    protected void afterCleanupDatabaseCommits() {
+        user = null;
     }
 
     /**
@@ -208,7 +184,7 @@ public class RhnMockStrutsTestCase extends MockStrutsTestCase implements SaltTes
     protected void verifyActionMessage(String key) {
         String[] messageNames = new String[1];
         messageNames[0] = key;
-        verifyActionMessages(messageNames);
+        testActionHasMessages(messageNames);
     }
 
     protected void addSubmitted() {
@@ -229,10 +205,5 @@ public class RhnMockStrutsTestCase extends MockStrutsTestCase implements SaltTes
 
     protected void assertException() {
         assertTrue(getActualForward().indexOf("/errors") > 0);
-    }
-
-    // If we have to commit in mid-test, set up the next transaction correctly
-    protected void commitHappened() {
-        committed = true;
     }
 }

@@ -9,6 +9,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -26,8 +28,8 @@ import com.redhat.rhn.common.db.datasource.Row;
 import com.redhat.rhn.common.hibernate.HibernateFactory;
 import com.redhat.rhn.domain.access.AccessGroupFactory;
 import com.redhat.rhn.domain.action.Action;
-import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.errata.ActionPackageDetails;
 import com.redhat.rhn.domain.action.errata.ErrataAction;
 import com.redhat.rhn.domain.action.server.ServerActionTest;
@@ -122,10 +124,8 @@ public class ServerFactoryTest extends BaseTestCaseWithUser {
             new SystemUnentitler(SALT_API), new SystemEntitler(SALT_API)
     );
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         server = createTestServer(user);
         assertNotNull(server.getId());
     }
@@ -134,7 +134,7 @@ public class ServerFactoryTest extends BaseTestCaseWithUser {
     public void testListConfigEnabledSystems() throws Exception {
         //Only Config Admins can use this manager function.
         //Making the user a config admin will also automatically
-        UserTestUtils.addAccessGroup(user, AccessGroupFactory.CONFIG_ADMIN);
+        UserTestUtils.addAccessGroup(user, AccessGroupFactory.getConfigAdmin());
 
         //That is not enough though, the user must also have a server that is
         //a member of the config channel and have access to the server as well.
@@ -249,7 +249,7 @@ public class ServerFactoryTest extends BaseTestCaseWithUser {
 
         Collection servers = new ArrayList<>();
         servers.add(server);
-        user.addToGroup(AccessGroupFactory.SYSTEM_GROUP_ADMIN);
+        user.addToGroup(AccessGroupFactory.getSystemGroupAdmin());
         ManagedServerGroup sg1 = SERVER_GROUP_MANAGER.create(user, "FooFooFOO", "Foo Description");
         SERVER_GROUP_MANAGER.addServers(sg1, servers, user);
 
@@ -931,7 +931,6 @@ public class ServerFactoryTest extends BaseTestCaseWithUser {
 
         server  = ServerFactory.unsubscribeFromAllChannels(user, serverIn);
         ServerFactory.commitTransaction();
-        commitHappened();
 
         assertEquals(0, server.getChannels().size());
     }
@@ -946,6 +945,30 @@ public class ServerFactoryTest extends BaseTestCaseWithUser {
         List<Server> servers = ServerFactory.listSystemsInSsm(user);
         assertEquals(1, servers.size());
         assertEquals(serverIn, servers.get(0));
+    }
+
+    @Test
+    public void testSetWithMinionHydratesTransactionalMode() {
+        MinionServer minionIn = MinionServerFactoryTest.createTestMinionServer(user);
+        minionIn.setTransactionalMode(TransactionalMode.TRANSACTIONAL);
+        ServerFactory.save(minionIn);
+
+        Long minionId = minionIn.getId();
+        RhnSet set = RhnSetDecl.SYSTEMS.get(user);
+        set.addElement(minionId, null);
+        RhnSetManager.store(set);
+
+        TestUtils.flushAndEvict(minionIn);
+
+        List<Server> servers = ServerFactory.listSystemsInSsm(user);
+        assertEquals(1, servers.size());
+
+        Server hydrated = servers.get(0);
+        assertEquals(minionId, hydrated.getId());
+
+        MinionServer hydratedMinion = hydrated.asMinionServer()
+                .orElseThrow(() -> new AssertionError("SSM query did not hydrate the minion subtype"));
+        assertEquals(TransactionalMode.TRANSACTIONAL, hydratedMinion.getTransactionalMode());
     }
 
     private ServerSnapshot generateSnapshot(Server server2) {
@@ -968,8 +991,8 @@ public class ServerFactoryTest extends BaseTestCaseWithUser {
         snap = TestUtils.saveAndFlush(snap);
         List<ServerSnapshot> list = ServerFactory.listSnapshots(server2.getOrg(),
                 server2, null, null);
-        assertContains(list, snap);
-        assertContains(snap.getGroups(), grp);
+        TestUtils.assertContains(list, snap);
+        TestUtils.assertContains(snap.getGroups(), grp);
     }
 
     @Test
@@ -1012,10 +1035,10 @@ public class ServerFactoryTest extends BaseTestCaseWithUser {
         link.setServer(server2);
         link.setSnapshot(snap);
         link.setTag(tag);
-        link = TestUtils.saveAndFlush(link);
+        TestUtils.saveAndFlush(link); //reassign variable if still needed
 
         List<SnapshotTag> tags = ServerFactory.getSnapshotTags(snap);
-        assertContains(tags, tag);
+        TestUtils.assertContains(tags, tag);
     }
 
     @Test
@@ -1073,7 +1096,7 @@ public class ServerFactoryTest extends BaseTestCaseWithUser {
         Errata e1 = ErrataFactoryTest.createTestErrata(user.getId());
         baseChan.addErrata(e1);
         e1.setAdvisoryName("SUSE-2016-1234");
-        e1.getPackages().add(p1v2);
+        e1.addPackage(p1v2);
 
         ChannelFactory.save(baseChan);
 
@@ -1170,42 +1193,43 @@ public class ServerFactoryTest extends BaseTestCaseWithUser {
         Errata e1 = ErrataFactoryTest.createTestErrata(user.getId());
         errataIds.add(e1.getId());
         baseChan.addErrata(e1);
-        e1.getPackages().add(p1v2);
-        e1.getPackages().add(p2v4);
-        baseChan.getPackages().add(p1v2);
-        baseChan.getPackages().add(p2v4);
+        e1.addPackage(p1v2);
+        e1.addPackage(p2v4);
+        baseChan.addPackage(p1v2);
+        baseChan.addPackage(p2v4);
 
         Errata e2 = ErrataFactoryTest.createTestErrata(user.getId());
         errataIds.add(e2.getId());
         baseChan.addErrata(e2);
-        e2.getPackages().add(p1v3);
-        baseChan.getPackages().add(p1v3);
+        e2.addPackage(p1v3);
+        baseChan.addPackage(p1v3);
 
         Errata e3 = ErrataFactoryTest.createTestErrata(user.getId());
         errataIds.add(e3.getId());
         baseChan.addErrata(e3);
-        e3.getPackages().add(p1v3arch2);
-        baseChan.getPackages().add(p1v3arch2);
+        e3.addPackage(p1v3arch2);
+        baseChan.addPackage(p1v3arch2);
 
         Errata e4 = ErrataFactoryTest.createTestErrata(user.getId());
         errataIds.add(e4.getId());
         childChan.addErrata(e4);
-        e4.getPackages().add(p1v2);
-        childChan.getPackages().add(p1v2);
+        e4.addPackage(p1v2);
+        childChan.addPackage(p1v2);
 
         Errata e5 = ErrataFactoryTest.createTestErrata(user.getId());
         childChan.addErrata(e4);
-        e4.getPackages().add(p1v4);
-        childChan.getPackages().add(p1v4);
+        e4.addPackage(p1v4);
+        childChan.addPackage(p1v4);
 
         ChannelFactory.save(baseChan);
         ChannelFactory.save(childChan);
 
-        e1 = TestUtils.saveAndFlush(e1);
-        e2 = TestUtils.saveAndFlush(e2);
-        e3 = TestUtils.saveAndFlush(e3);
-        e4 = TestUtils.saveAndFlush(e4);
-        e5 = TestUtils.saveAndFlush(e5);
+        //reassign variable(s) if still needed
+        TestUtils.saveAndFlush(e1);
+        TestUtils.saveAndFlush(e2);
+        TestUtils.saveAndFlush(e3);
+        TestUtils.saveAndFlush(e4);
+        TestUtils.saveAndFlush(e5);
 
         Map<Long, Map<String, Tuple2<String, String>>> out =
                 ServerFactory.listNewestPkgsForServerErrata(serverIds, errataIds);
@@ -1242,10 +1266,10 @@ public class ServerFactoryTest extends BaseTestCaseWithUser {
         Map<Long, Map<Long, Set<ErrataInfo>>> out =
                 ServerFactory.listErrataNamesForServers(serverIds, errataIds);
         Set<ErrataInfo> errataName = out.get(srv.getId()).get(e.getId());
-        assertContains(errataName, new ErrataInfo("SUSE-SLE-SERVER-2016-1234", false, false));
+        TestUtils.assertContains(errataName, new ErrataInfo("SUSE-SLE-SERVER-2016-1234", false, false));
 
         errataName = out.get(srv.getId()).get(ce.getId());
-        assertContains(errataName, new ErrataInfo("CL-SUSE-SLE-SERVER-2016-1234", false, false));
+        TestUtils.assertContains(errataName, new ErrataInfo("CL-SUSE-SLE-SERVER-2016-1234", false, false));
     }
 
     @Test
@@ -1276,10 +1300,10 @@ public class ServerFactoryTest extends BaseTestCaseWithUser {
         Map<Long, Map<Long, Set<ErrataInfo>>> out =
                 ServerFactory.listErrataNamesForServers(serverIds, errataIds);
         Set<ErrataInfo> errataName = out.get(srv.getId()).get(e.getId());
-        assertContains(errataName, new ErrataInfo("slessp4-ecryptfs-utils-12379", false, false));
+        TestUtils.assertContains(errataName, new ErrataInfo("slessp4-ecryptfs-utils-12379", false, false));
 
         errataName = out.get(srv.getId()).get(ce.getId());
-        assertContains(errataName,
+        TestUtils.assertContains(errataName,
                 new ErrataInfo("slessp4-CL-ecryptfs-utils-12379", false, false));
     }
 
@@ -1298,7 +1322,7 @@ public class ServerFactoryTest extends BaseTestCaseWithUser {
         TestUtils.flushAndClearSession();
 
         minion = TestUtils.reload(minion);
-        proxy = TestUtils.reload(proxy);
+        TestUtils.reload(proxy); //reassign variable if still needed
 
         Server s = ServerFactory.lookupById(minion.getId());
         assertEquals(serverPaths.stream().findFirst().get(),
@@ -1468,18 +1492,60 @@ public class ServerFactoryTest extends BaseTestCaseWithUser {
     }
 
     @Test
+    public void testFindByFqdnConflictWithPrimary() {
+        // Create server 1 (non-primary)
+        Server s1 = createTestServer(user);
+        s1.addFqdn("duplicate.fqdn.com");
+
+        // Create server 2 (primary)
+        Server s2 = createTestServer(user);
+        ServerFQDN s2Primary = new ServerFQDN(s2, "duplicate.fqdn.com");
+        s2Primary.setPrimary(true);
+        s2.getFqdns().add(s2Primary);
+
+        HibernateFactory.getSession().flush();
+        HibernateFactory.getSession().clear();
+
+        // Looking up by FQDN should return the preferred (primary) server
+        Optional<Server> found = ServerFactory.findByFqdn("duplicate.fqdn.com");
+        assertTrue(found.isPresent());
+        assertEquals(s2.getId(), found.get().getId());
+    }
+
+    @Test
+    public void testFindByAnyFqdnConflictWithPrimary() {
+        // Create server 1 (non-primary)
+        Server s1 = createTestServer(user);
+        s1.addFqdn("duplicate.fqdn.com");
+
+        // Create server 2 (primary)
+        Server s2 = createTestServer(user);
+        ServerFQDN s2Primary = new ServerFQDN(s2, "duplicate.fqdn.com");
+        s2Primary.setPrimary(true);
+        s2.getFqdns().add(s2Primary);
+
+        HibernateFactory.getSession().flush();
+        HibernateFactory.getSession().clear();
+
+        // Looking up by Any FQDN should return the preferred (primary) server
+        Optional<Server> found = ServerFactory.findByAnyFqdn(Set.of("duplicate.fqdn.com", "other.fqdn.com"));
+        assertTrue(found.isPresent());
+        assertEquals(s2.getId(), found.get().getId());
+    }
+
+    @Test
     public void testFilterSystemsWithMaintOnlyActions() throws Exception {
         Server systemWith = MinionServerFactoryTest.createTestMinionServer(user);
         Server systemWithout = MinionServerFactoryTest.createTestMinionServer(user);
 
         // non-offending action
-        Action allowedAction = ActionFactoryTest.createAction(user, ActionFactory.TYPE_HARDWARE_REFRESH_LIST);
+        Action allowedAction = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_HARDWARE_REFRESH_LIST);
         // assign it to both systems
         ServerActionTest.createServerAction(systemWith, allowedAction);
         ServerActionTest.createServerAction(systemWithout, allowedAction);
 
         // offending action
-        Action disallowedAction = ActionFactoryTest.createAction(user, ActionFactory.TYPE_APPLY_STATES);
+        Action disallowedAction = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_APPLY_STATES);
         // assign it to one system only
         ServerActionTest.createServerAction(systemWith, disallowedAction);
 

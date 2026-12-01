@@ -9,6 +9,8 @@
 # along with this software; if not, see
 # http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 #
+# SPDX-License-Identifier: GPL-2.0-only
+#
 # Red Hat trademarks are not licensed under GPLv2. No permission is
 # granted to use or replicate Red Hat trademarks that are incorporated
 # in this software or its documentation.
@@ -32,6 +34,8 @@ from spacewalk.satellite_tools.download import get_proxies
 from spacewalk.satellite_tools.repo_plugins import ContentPackage, CACHE_DIR
 from spacewalk.satellite_tools.syncLib import log2
 from spacewalk.server import rhnSQL
+from spacewalk.server.db_config import DB_CFG
+from spacewalk.server.rhnLib import PACKAGE_DIR
 from spacewalk.common import repo
 
 try:
@@ -177,15 +181,13 @@ class DebRepo:
             if "/" not in suite:
                 if arch is None:
                     rhnSQL.initDB()
-                    h = rhnSQL.prepare(
-                        """
+                    h = rhnSQL.prepare("""
                                        SELECT ca.label AS arch_label
                                        FROM rhnChannel AS c
                                        LEFT JOIN rhnChannelArch AS ca
                                            ON c.channel_arch_id = ca.id
                                        WHERE c.label = :channel_label
-                                       """
-                    )
+                                       """)
                     h.execute(channel_label=channel_label)
                     row = h.fetchone_dict()
                     if row and "arch_label" in row:
@@ -254,7 +256,7 @@ class DebRepo:
         Returns proxies dict for requests with python-requests.
         """
         if self.proxy:
-            (_, netloc, _, _, _) = urlparse.urlsplit(self.proxy)
+            _, netloc, _, _, _ = urlparse.urlsplit(self.proxy)
             proxies = {"http": "http://" + netloc, "https": "http://" + netloc}
             if self.proxy_username and self.proxy_password:
                 proxies = {
@@ -424,7 +426,7 @@ class ContentSource:
 
         # read the proxy configuration in /etc/rhn/rhn.conf
         # pylint: disable-next=invalid-name
-        with cfg_component("server.satellite") as CFG:
+        with cfg_component("server") as CFG:
             self.proxy_addr, self.proxy_user, self.proxy_pass = get_proxy(self.url)
             self.authtoken = None
 
@@ -435,22 +437,20 @@ class ContentSource:
             # configure network connection
             try:
                 # bytes per second
-                self.minrate = int(CFG.REPOSYNC_MINRATE)
-            except ValueError:
+                self.minrate = int(DB_CFG.REPOSYNC_MINRATE)
+            except (TypeError, ValueError):
                 self.minrate = 1000
             try:
                 # seconds
-                self.timeout = int(CFG.REPOSYNC_TIMEOUT)
-            except ValueError:
+                self.timeout = int(DB_CFG.REPOSYNC_TIMEOUT)
+            except (TypeError, ValueError):
                 self.timeout = 300
+            self.urlgrabber_logspec = DB_CFG.URLGRABBER_LOGSPEC
 
-            try:
-                # extended reposync nevra filter enable
-                # this will filter packages based on full nevra
-                # instead of package name only.
-                self.nevra_filter = bool(CFG.REPOSYNC_NEVRA_FILTER)
-            except (AttributeError, ValueError):
-                self.nevra_filter = False
+            # extended reposync nevra filter enable
+            # this will filter packages based on full nevra
+            # instead of package name only.
+            self.nevra_filter = DB_CFG.get_bool("REPOSYNC_NEVRA_FILTER")
 
             # SUSE vendor repositories belongs to org = NULL
             # The repository cache root will be "/var/cache/rhn/reposync/REPOSITORY_LABEL/"
@@ -458,7 +458,7 @@ class ContentSource:
             self.repo = DebRepo(
                 url,
                 root,
-                os.path.join(CFG.MOUNT_POINT, CFG.PREPENDED_DIR, self.org, "stage"),
+                os.path.join(CFG.MOUNT_POINT, PACKAGE_DIR, self.org, "stage"),
                 self.proxy_addr,
                 self.proxy_user,
                 self.proxy_pass,
@@ -474,12 +474,13 @@ class ContentSource:
 
             # keep authtokens for mirroring
             # pylint: disable-next=invalid-name,unused-variable
-            (_scheme, _netloc, _path, query, _fragid) = urlparse.urlsplit(url)
+            _scheme, _netloc, _path, query, _fragid = urlparse.urlsplit(url)
             if query:
                 self.authtoken = query
 
     def get_md_checksum_type(self):
-        pass
+        # all supported Debian OSes should support sha256 already
+        return "sha256"
 
     def get_products(self):
         # No products
@@ -573,7 +574,7 @@ class ContentSource:
 
         for filter_item in filters:
             sense, pkg_list = filter_item
-            regex = fnmatch.translate(pkg_list[0])
+            regex = "|".join(fnmatch.translate(p) for p in pkg_list)
             reobj = re.compile(regex)
             if sense == "+":
                 # include
@@ -644,7 +645,6 @@ class ContentSource:
         params["authtoken"] = self.authtoken
         params["urls"] = self.repo.urls
         params["relative_path"] = relative_path
-        params["authtoken"] = self.authtoken
         params["target_file"] = target_file
         params["ssl_ca_cert"] = self.repo.sslcacert
         params["ssl_client_cert"] = self.repo.sslclientcert
@@ -658,9 +658,7 @@ class ContentSource:
         params["proxies"] = get_proxies(
             self.repo.proxy, self.repo.proxy_username, self.repo.proxy_password
         )
-        # pylint: disable-next=invalid-name
-        with cfg_component("server.satellite") as CFG:
-            params["urlgrabber_logspec"] = CFG.get("urlgrabber_logspec")
+        params["urlgrabber_logspec"] = self.urlgrabber_logspec
 
     @staticmethod
     def get_file(path, local_base=None):

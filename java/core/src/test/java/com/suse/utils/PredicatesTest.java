@@ -7,12 +7,16 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 
 package com.suse.utils;
 
 import static java.util.Objects.nonNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import com.redhat.rhn.testing.BaseTestCase;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -25,7 +29,7 @@ import java.util.HashSet;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-public class PredicatesTest {
+public class PredicatesTest extends BaseTestCase {
 
     private static Stream<Arguments> expressionPredicates() {
         return Stream.of(

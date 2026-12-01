@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -33,8 +35,8 @@ import com.redhat.rhn.domain.server.ServerFactory;
 import com.redhat.rhn.domain.server.ServerGroup;
 import com.redhat.rhn.domain.token.ActivationKey;
 import com.redhat.rhn.domain.user.User;
+import com.redhat.rhn.testing.BaseTestCaseWithUser;
 import com.redhat.rhn.testing.ImageTestUtils;
-import com.redhat.rhn.testing.JMockBaseTestCaseWithUser;
 import com.redhat.rhn.testing.ServerGroupTestUtils;
 import com.redhat.rhn.testing.TestUtils;
 
@@ -56,23 +58,19 @@ import java.util.Map;
 /**
  * Test for {@link SaltbootUtils}.
  */
-public class SaltbootUtilsTest extends JMockBaseTestCaseWithUser {
+public class SaltbootUtilsTest extends BaseTestCaseWithUser {
 
     private CobblerConnection client;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         MockConnection.clear();
         client = new MockConnection("http://localhost", "token");
     }
 
-    @Override
     @AfterEach
     public void tearDown() throws Exception {
         MockConnection.clear();
-        super.tearDown();
     }
 
     static ImageInfo createImageHelper(User user, String label, String version, int revision) throws Exception {

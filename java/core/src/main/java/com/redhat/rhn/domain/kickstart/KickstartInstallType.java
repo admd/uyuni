@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -49,6 +51,7 @@ public class KickstartInstallType extends BaseDomainHelper {
     // distros
     public static final String FEDORA_PREFIX = "fedora";
     public static final String SLES_PREFIX = "sles";
+    public static final String OPENSUSE_PREFIX = "opensuse";
 
     // Cobbler's OS versions
     public static final String GENERIC_OS_VERSION = "virtio26";
@@ -64,6 +67,13 @@ public class KickstartInstallType extends BaseDomainHelper {
     private String label;
     @Column
     private String name;
+
+    /**
+     * @return if this installer type is rhel 10 or greater
+     */
+    public boolean isRhel10OrGreater() {
+        return (isRhel9OrGreater() && !isRhel9());
+    }
 
     /**
      * @return if this installer type is rhel 9 or greater
@@ -153,7 +163,8 @@ public class KickstartInstallType extends BaseDomainHelper {
      */
     public boolean isSUSE() {
         // We could get "suse" from the form
-        return getLabel().startsWith(SLES_PREFIX) || getLabel().equals(SUSE_BREED);
+        return getLabel().startsWith(SLES_PREFIX) || getLabel().equals(SUSE_BREED) ||
+               getLabel().startsWith(OPENSUSE_PREFIX);
     }
 
     /**
@@ -182,6 +193,20 @@ public class KickstartInstallType extends BaseDomainHelper {
      */
     public boolean isSLES12() {
         return isSUSE() && getLabel().startsWith(SLES_PREFIX + "12");
+    }
+
+    /**
+     * @return true if the installer type is SLES 16
+     */
+    public boolean isSLES16() {
+        return isSUSE() && getLabel().startsWith(OPENSUSE_PREFIX + "16");
+    }
+
+    /**
+     * @return if this installer type is SLES 16 or greater (for SLES 16+)
+     */
+    public boolean isSLES16OrGreater() {
+        return isSLES16() || (isSLES15OrGreater() && !isSLES15());
     }
 
     /**

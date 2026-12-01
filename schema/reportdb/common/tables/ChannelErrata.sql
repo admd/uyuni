@@ -8,6 +8,8 @@
 -- along with this software; if not, see
 -- http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 --
+-- SPDX-License-Identifier: GPL-2.0-only
+--
 
 CREATE TABLE ChannelErrata
 (
@@ -15,7 +17,7 @@ CREATE TABLE ChannelErrata
     channel_id                NUMERIC NOT NULL,
     errata_id                 NUMERIC NOT NULL,
     channel_label             VARCHAR(128),
-    advisory_name             VARCHAR(100),
+    advisory_name             VARCHAR(150),
     synced_date               TIMESTAMPTZ DEFAULT (current_timestamp)
 );
 

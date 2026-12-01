@@ -9,6 +9,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -16,7 +18,6 @@
 
 package com.redhat.rhn.domain.user.legacy;
 
-import com.redhat.rhn.common.conf.Config;
 import com.redhat.rhn.common.conf.ConfigDefaults;
 import com.redhat.rhn.common.localization.LocalizationService;
 import com.redhat.rhn.common.util.CryptHelper;
@@ -37,7 +38,6 @@ import com.redhat.rhn.domain.server.Server;
 import com.redhat.rhn.domain.server.ServerGroup;
 import com.redhat.rhn.domain.user.Address;
 import com.redhat.rhn.domain.user.AddressImpl;
-import com.redhat.rhn.domain.user.EnterpriseUser;
 import com.redhat.rhn.domain.user.Pane;
 import com.redhat.rhn.domain.user.RhnTimeZone;
 import com.redhat.rhn.domain.user.StateChange;
@@ -50,7 +50,6 @@ import com.suse.pam.PamReturnValue;
 import com.suse.pam.PamService;
 import com.suse.pam.PamServiceFactory;
 
-import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 import org.apache.logging.log4j.LogManager;
@@ -178,9 +177,6 @@ public class UserImpl extends BaseDomainHelper implements User {
     private Boolean wasOrgAdmin;
 
     @Transient
-    private transient EnterpriseUser euser;
-
-    @Transient
     private transient PamServiceFactory pamServiceFactory = new DefaultPamServiceFactory();
 
     /**
@@ -262,18 +258,8 @@ public class UserImpl extends BaseDomainHelper implements User {
      */
     @Override
     public void setPassword(String passwordIn) {
-        /**
-         * If we're using encrypted passwords, encode the
-         * password before setting it. Otherwise, just
-         * set it.
-         */
-        if (Config.get().getBoolean(ConfigDefaults.WEB_ENCRYPTED_PASSWORDS)) {
-            String hashed = Pbkdf2Sha256Crypt.crypt(passwordIn);
-            this.password = (hashed != null ? hashed : SHA256Crypt.crypt(passwordIn));
-        }
-        else {
-            this.password = passwordIn;
-        }
+        String hashed = Pbkdf2Sha256Crypt.crypt(passwordIn);
+        this.password = (hashed != null ? hashed : SHA256Crypt.crypt(passwordIn));
     }
 
     /**
@@ -390,7 +376,7 @@ public class UserImpl extends BaseDomainHelper implements User {
         addRole(label, false);
 
         if (RoleFactory.ORG_ADMIN.equals(label)) {
-            getAccessGroups().addAll(AccessGroupFactory.DEFAULT_GROUPS);
+            getAccessGroups().addAll(AccessGroupFactory.getDefaultGroups());
         }
     }
 
@@ -464,13 +450,11 @@ public class UserImpl extends BaseDomainHelper implements User {
     /** {@inheritDoc} */
     @Override
     public boolean authenticate(String thePassword) {
-        String pamAuthService = Config.get().getString(ConfigDefaults.WEB_PAM_AUTH_SERVICE);
         boolean result = false;
         /*
-         * If we have a valid pamAuthService and the user uses pam authentication,
-         * authenticate via pam, otherwise, use the db.
+         * If the user uses pam authentication, authenticate via pam, otherwise, use the db.
          */
-        if (!StringUtils.isBlank(pamAuthService) && this.getUsePamAuthentication()) {
+        if (this.getUsePamAuthentication()) {
             if (password.startsWith(CryptHelper.MD5_PREFIX)) {
                 // password field in DB is NOT NULL, so we set a random password
                 // when using PAM authentication. Here the password is still MD5
@@ -478,7 +462,7 @@ public class UserImpl extends BaseDomainHelper implements User {
                 setPassword(CryptHelper.getRandomPasswordForPamAuth());
             }
 
-            PamService pam = pamServiceFactory.getInstance(pamAuthService);
+            PamService pam = pamServiceFactory.getInstance(ConfigDefaults.PAM_AUTH_SERVICE);
             PamReturnValue ret = pam.authenticate(getLogin(), thePassword);
             result = PamReturnValue.PAM_SUCCESS.equals(ret);
             if (!result) {
@@ -486,27 +470,15 @@ public class UserImpl extends BaseDomainHelper implements User {
             }
         }
         else {
-            /*
-             * If we're using encrypted passwords, check
-             * thePassword encrypted, otherwise just do
-             * a straight clear-text comparison.
-             */
-            boolean useEncrPasswds = Config.get().getBoolean(ConfigDefaults.WEB_ENCRYPTED_PASSWORDS);
-            if (useEncrPasswds) {
-                if (password.startsWith(Pbkdf2Sha256Crypt.PREFIX)) {
-                    // user has been migrated to PBKDF2-SHA256 by the Python auth path
-                    result = Pbkdf2Sha256Crypt.verify(thePassword, password);
-                }
-                else if (password.startsWith(CryptHelper.getSHA256Prefix())) {
-                    // legacy SHA-256 crypt(3) password
-                    result = SHA256Crypt.crypt(thePassword, password).equals(password);
-                }
+            if (password.startsWith(Pbkdf2Sha256Crypt.PREFIX)) {
+                // user has been migrated to PBKDF2-SHA256 by the Python auth path
+                result = Pbkdf2Sha256Crypt.verify(thePassword, password);
             }
-            else {
-                result = password.equals(thePassword);
+            else if (password.startsWith(CryptHelper.getSHA256Prefix())) {
+                // legacy SHA-256 crypt(3) password
+                result = SHA256Crypt.crypt(thePassword, password).equals(password);
             }
-            debug(!result, "DB login for user {} {} encrypted passwords failed", this,
-                        useEncrPasswds ? "with" : "without");
+            debug(!result, "DB login for user {} failed", this);
         }
         debug(result, "PAM login for user {} succeeded. ", this);
         return result;
@@ -804,42 +776,6 @@ public class UserImpl extends BaseDomainHelper implements User {
     }
 
     /**
-     * Gets the current value of phone
-     * @return String the current value
-     */
-    @Override
-    public String getPhone() {
-        return getAddress().getPhone();
-    }
-
-    /**
-     * Sets the value of phone to new value
-     * @param phoneIn New value for phone
-     */
-    @Override
-    public void setPhone(String phoneIn) {
-        getAddress().setPhone(phoneIn);
-    }
-
-    /**
-     * Gets the current value of fax
-     * @return String the current value
-     */
-    @Override
-    public String getFax() {
-        return getAddress().getFax();
-    }
-
-    /**
-     * Sets the value of fax to new value
-     * @param faxIn New value for fax
-     */
-    @Override
-    public void setFax(String faxIn) {
-        getAddress().setFax(faxIn);
-    }
-
-    /**
      * Gets the current value of email
      * @return String the current value
      */
@@ -906,144 +842,6 @@ public class UserImpl extends BaseDomainHelper implements User {
     }
 
     /**
-     * Getter for address1
-     * @return Address1
-     */
-    @Override
-    public String getAddress1() {
-        return getAddress().getAddress1();
-    }
-
-    /**
-     * Setter for address1
-     * @param address1In New value for address1
-     */
-    @Override
-    public void setAddress1(String address1In) {
-        getAddress().setAddress1(address1In);
-    }
-
-    /**
-     * Getter for address2
-     * @return Address2
-     */
-    @Override
-    public String getAddress2() {
-        return getAddress().getAddress2();
-    }
-
-    /**
-     * Setter for address2
-     * @param address2In New value for address2
-     */
-    @Override
-    public void setAddress2(String address2In) {
-        getAddress().setAddress2(address2In);
-    }
-
-    /**
-     * Getter for city
-     * @return City
-     */
-    @Override
-    public String getCity() {
-        return getAddress().getCity();
-    }
-
-    /**
-     * Setter for city
-     * @param cityIn New value for city
-     */
-    @Override
-    public void setCity(String cityIn) {
-        getAddress().setCity(cityIn);
-    }
-
-    /**
-     * Getter for state
-     * @return State
-     */
-    @Override
-    public String getState() {
-        return getAddress().getState();
-    }
-
-    /**
-     * Setter for state
-     * @param stateIn New value for state
-     */
-    @Override
-    public void setState(String stateIn) {
-        getAddress().setState(stateIn);
-    }
-
-    /**
-     * Getter for zip
-     * @return Zip
-     */
-    @Override
-    public String getZip() {
-        return getAddress().getZip();
-    }
-
-    /**
-     * Setter for zip
-     * @param zipIn New value for zip
-     */
-    @Override
-    public void setZip(String zipIn) {
-        getAddress().setZip(zipIn);
-    }
-
-    /**
-     * Getter for country
-     * @return Country
-     */
-    @Override
-    public String getCountry() {
-        return getAddress().getCountry();
-    }
-
-    /**
-     * Setter for country
-     * @param countryIn New value for country
-     */
-    @Override
-    public void setCountry(String countryIn) {
-        getAddress().setCountry(countryIn);
-    }
-
-
-    /**
-     * Getter for isPoBox
-     * @return isPoBox
-     */
-    @Override
-    public String getIsPoBox() {
-        return getAddress().getIsPoBox();
-    }
-
-    /**
-     * Setter for isPoBox
-     * @param isPoBoxIn New value for isPoBox
-     */
-    @Override
-    public void setIsPoBox(String isPoBoxIn) {
-        getAddress().setIsPoBox(isPoBoxIn);
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public EnterpriseUser getEnterpriseUser() {
-        if (euser == null) {
-            euser = new EnterpriseUserImpl();
-        }
-        return euser;
-    }
-
-    /**
      * {@inheritDoc}
      */
     @Override
@@ -1059,374 +857,25 @@ public class UserImpl extends BaseDomainHelper implements User {
         hiddenPanes = p;
     }
 
-    protected void setAddress(Address addIn) {
-        addresses.clear();
-        AddressImpl address = (AddressImpl) addIn;
-        address.setUser(this);
-        addresses.add(address);
-    }
-
-    protected Address getAddress() {
-        Address baddr = null;
-        Address addr = null;
-        Address[] addrA = addresses.toArray(new Address[addresses.size()]);
+    @Override
+    public void setAddress(Address addressIn) {
         if (!addresses.isEmpty()) {
-            for (Address addressIn : addrA) {
-                if (addressIn.getType().equals(Address.TYPE_MARKETING)) {
-                    addr = addressIn;
-                }
-                if (addressIn.getType().equals("B")) {
-                    baddr = addressIn;
-                }
-            }
+            AddressImpl current = addresses.iterator().next();
+            current.setUser(null);
+            addresses.clear();
         }
-        if (addr == null) {
-            addr = UserFactory.createAddress();
-            if (baddr != null) {
-                addr.setAddress1(baddr.getAddress1());
-                addr.setAddress2(baddr.getAddress2());
-                addr.setCity(baddr.getCity());
-                addr.setCountry(baddr.getCountry());
-                addr.setFax(baddr.getFax());
-                addr.setIsPoBox(baddr.getIsPoBox());
-                addr.setPhone(baddr.getPhone());
-                addr.setState(baddr.getState());
-                addr.setZip(baddr.getZip());
-            }
-            AddressImpl address = (AddressImpl) addr;
+
+        if (addressIn != null) {
+            AddressImpl address = (AddressImpl) addressIn;
             address.setUser(this);
             addresses.add(address);
         }
-        return addr;
     }
 
-    /**
-     * Set the addresses.
-     * @param s the set
-     */
-    protected void setAddresses(Set<AddressImpl> s) {
-        addresses = s;
-        addresses.forEach(address -> address.setUser(this));
+    public Address getAddress() {
+        return addresses.stream().findFirst().orElse(null);
     }
 
-    /**
-     * Get the addresses
-     * @return Set of addresses
-     */
-    protected Set<AddressImpl> getAddresses() {
-        return addresses;
-    }
-
-    /**
-     * Default POJO imple of EnterpriseUser done as an internal
-     * class to facilitate compatibility between hosted/sat.
-     * EnterpriseUserImpl
-     */
-    class EnterpriseUserImpl extends BaseDomainHelper
-                implements EnterpriseUser {
-
-        /**
-        * Default constructor
-        *
-        */
-        protected EnterpriseUserImpl() {
-        }
-
-        /**
-        * Gets the current value of id
-        * @return long the current value
-        */
-        @Override
-        public Long getId() {
-            return id;
-        }
-
-        /**
-        * Sets the value of id to new value
-        * @param idIn New value for id
-        */
-        @Override
-        public void setId(Long idIn) {
-            id = idIn;
-        }
-
-        /**
-        * Gets the current value of login
-        * @return String the current value
-        */
-        @Override
-        public String getLogin() {
-            return login;
-        }
-
-        /**
-        * Sets the value of login to new value
-        * @param loginIn New value for login
-        */
-        @Override
-        public void setLogin(String loginIn) {
-            login = loginIn;
-        }
-
-        /**
-        * Gets the current value of password
-        * @return String the current value
-        */
-        @Override
-        public String getPassword() {
-            return password;
-        }
-
-        /**
-        * Sets the value of password to new value
-        * @param passwordIn New value for password
-        */
-        @Override
-        public void setPassword(String passwordIn) {
-            /**
-            * If we're using encrypted passwords, encode the
-            * password before setting it. Otherwise, just
-            * set it.
-            */
-            if (Config.get().getBoolean(ConfigDefaults.WEB_ENCRYPTED_PASSWORDS)) {
-                String hashed = Pbkdf2Sha256Crypt.crypt(passwordIn);
-                password = (hashed != null ? hashed : SHA256Crypt.crypt(passwordIn));
-            }
-            else {
-                password = passwordIn;
-            }
-        }
-
-        /**
-        * Gets the current value of prefix
-        * @return String the current value
-        */
-        @Override
-        public String getPrefix() {
-            return personalInfo.getPrefix();
-        }
-
-        /**
-        * Sets the value of prefix to new value
-        * @param prefixIn New value for prefix
-        */
-        @Override
-        public void setPrefix(String prefixIn) {
-            personalInfo.setPrefix(prefixIn);
-        }
-
-        /**
-        * Gets the current value of firstNames
-        * @return String the current value
-        */
-        @Override
-        public String getFirstNames() {
-            return personalInfo.getFirstNames();
-        }
-
-        /**
-        * Sets the value of firstNames to new value
-        * @param firstNamesIn New value for firstNames
-        */
-        @Override
-        public void setFirstNames(String firstNamesIn) {
-            personalInfo.setFirstNames(firstNamesIn);
-        }
-
-        /**
-        * Gets the current value of lastName
-        * @return String the current value
-        */
-        @Override
-        public String getLastName() {
-            return personalInfo.getLastName();
-        }
-
-        /**
-        * Sets the value of lastName to new value
-        * @param lastNameIn New value for lastName
-        */
-        @Override
-        public void setLastName(String lastNameIn) {
-            personalInfo.setLastName(lastNameIn);
-        }
-
-        /**
-        * Gets the current value of title
-        * @return String the current value
-        */
-        @Override
-        public String getTitle() {
-            return personalInfo.getTitle();
-        }
-
-        /**
-        * Sets the value of title to new value
-        * @param titleIn New value for title
-        */
-        @Override
-        public void setTitle(String titleIn) {
-            personalInfo.setTitle(titleIn);
-        }
-
-        /**
-        * Gets the current value of email
-        * @return String the current value
-        */
-        @Override
-        public String getEmail() {
-            return personalInfo.getEmail();
-        }
-
-        /**
-        * Sets the value of email to new value
-        * @param emailIn New value for email
-        */
-        @Override
-        public void setEmail(String emailIn) {
-            personalInfo.setEmail(emailIn);
-        }
-
-        /**
-        * Getter for lastLoggedIn
-        * @return lastLoggedIn
-        */
-        @Override
-        public Date getLastLoggedIn() {
-            return userInfo.getLastLoggedIn();
-        }
-
-        /**
-        * Setter for lastLoggedIn
-        * @param lastLoggedInIn New value for lastLoggedIn
-        */
-        @Override
-        public void setLastLoggedIn(Date lastLoggedInIn) {
-            userInfo.setLastLoggedIn(lastLoggedInIn);
-        }
-
-        /**
-        * @inheritDoc
-        * @param modifiedIn the modified date
-        */
-        @Override
-        public void setModified(Date modifiedIn) {
-            // Not implemented
-        }
-
-        /**
-        * @inheritDoc
-        * @return date modified
-        */
-        @Override
-        public Date getModified() {
-            return null;
-        }
-
-        /**
-        * @inheritDoc
-        * @param createdIn date created in
-        */
-        @Override
-        public void setCreated(Date createdIn) {
-            // Not implemented
-        }
-
-        /**
-        * @inheritDoc
-        * @return date was created
-        */
-        @Override
-        public Date getCreated() {
-            return null;
-        }
-
-        /**
-        * @return Returns the timeZone.
-        */
-        @Override
-        public RhnTimeZone getTimeZone() {
-            return userInfo.getTimeZone();
-        }
-        /**
-        * @param timeZoneIn The timeZone to set.
-        */
-        @Override
-        public void setTimeZone(RhnTimeZone timeZoneIn) {
-            userInfo.setTimeZone(timeZoneIn);
-        }
-
-        /**
-        * Set the address of this enterprise user.
-        * @param addressIn the address to set
-        */
-        @Override
-        public void setAddress(Address addressIn) {
-            addresses.clear();
-            AddressImpl address = (AddressImpl) addressIn;
-            address.setUser(UserImpl.this);
-            addresses.add(address);
-        }
-
-        /**
-        *
-        * @return returns the address info
-        */
-        @Override
-        public Address getAddress() {
-            Address baddr = null;
-            Address addr = null;
-            Address[] addrA = addresses.toArray(new Address[addresses.size()]);
-            if (!addresses.isEmpty()) {
-                for (Address addressIn : addrA) {
-                    if (addressIn.getType().equals(Address.TYPE_MARKETING)) {
-                        addr = addressIn;
-                    }
-                    if (addressIn.getType().equals("B")) {
-                        baddr = addressIn;
-                    }
-                }
-            }
-            if (addr == null) {
-                addr = UserFactory.createAddress();
-                if (baddr != null) {
-                    addr.setAddress1(baddr.getAddress1());
-                    addr.setAddress2(baddr.getAddress2());
-                    addr.setCity(baddr.getCity());
-                    addr.setCountry(baddr.getCountry());
-                    addr.setFax(baddr.getFax());
-                    addr.setIsPoBox(baddr.getIsPoBox());
-                    addr.setPhone(baddr.getPhone());
-                    addr.setState(baddr.getState());
-                    addr.setZip(baddr.getZip());
-                }
-                AddressImpl address = (AddressImpl) addr;
-                address.setUser(UserImpl.this);
-                addresses.add(address);
-            }
-            return addr;
-        }
-
-
-
-        /**
-        *
-        * @param companyIn the company value
-        */
-        @Override
-        public void setCompany(String companyIn) {
-            personalInfo.setCompany(companyIn);
-        }
-
-        /**
-        *
-        * @return returns the company value
-        */
-        @Override
-        public String getCompany() {
-            return personalInfo.getCompany();
-        }
-    }
 
     /** {@inheritDoc} */
     @Override

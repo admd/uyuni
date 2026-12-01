@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -159,7 +161,7 @@ public class PackageSearchHelper {
                                           String mode,
                                           List<String> arches) {
 
-        if (!BaseSearchAction.OPT_FREE_FORM.equals(mode) && searchstring.indexOf(':') > 0) {
+        if (!BaseSearchAction.OPT_FREE_FORM.equals(mode) && searchstring.indexOf(':') >= 1) {
             throw new ValidatorException("Can't use free form and field search.");
         }
 

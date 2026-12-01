@@ -9,6 +9,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -107,8 +109,17 @@ public abstract class DocWriter {
      * @throws IOException e
      */
     public String generateHandler(Handler handler, String templateDir) throws IOException {
+        if (handler.getDesc() != null) {
+            handler.setDesc(renderMacro(templateDir, handler.getDesc(),
+                    "handler:" + handler.getName()));
+        }
+
         for (ApiCall call : handler.getCalls()) {
             log(String.format("Generating handler call %s.%s", handler.getName(), call.getName()));
+            if (call.getDoc() != null) {
+                call.setDoc(renderMacro(templateDir, call.getDoc(),
+                        "doc:" + handler.getName() + "." + call.getName()));
+            }
             call.setReturnDoc(renderMacro(templateDir, call.getReturnDoc(),
                     call.getName()));
             List<String> params = new ArrayList<>();

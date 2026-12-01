@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import type Bootstrap from "bootstrap";
 
 import type { tType } from "core/intl";
@@ -52,7 +58,7 @@ declare global {
   var d3: d3;
 
   // Defined in spacewalk-essentials.js
-  var handleSst: (...args: any[]) => any;
+  var handleSst: () => void;
   var spacewalkContentObserver: MutationObserver;
   var registerSpacewalkContentObservers: (...args: any[]) => any | undefined;
 

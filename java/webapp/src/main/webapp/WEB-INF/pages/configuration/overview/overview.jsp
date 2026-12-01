@@ -1,3 +1,10 @@
+<%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
 <%@ taglib uri="http://rhn.redhat.com/rhn" prefix="rhn" %>
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="http://struts.apache.org/tags-html" prefix="html" %>
@@ -22,7 +29,7 @@
   <!-- TODO: fix these first two tables when the new list constructs come out. -->
 
   <!-- simple summary table -->
-  <div class="row-0">
+  <div class="row">
     <div class="col-md-6">
       <div class="panel panel-default">
         <%@ include file="/WEB-INF/pages/common/fragments/configuration/overview/summary.jspf" %>

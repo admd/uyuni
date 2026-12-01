@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 SUSE LLC
+#
+# SPDX-License-Identifier: MIT
+
 # This file describes the order of features in a normal testsuite run.
 #
 # If you create new features, please see conventions about naming of the
@@ -13,6 +17,7 @@
 - features/core/srv_disable_local_repos_off.feature
 - features/core/srv_organization_credentials.feature
 - features/core/srv_user_preferences.feature
+- features/core/srv_disable_scheduled_config_comparison.feature
 - features/core/srv_osimage.feature
 - features/core/srv_docker.feature
 

@@ -1,5 +1,5 @@
 # Copyright (c) 2024-2026 SUSE LLC
-# Licensed under the terms of the MIT license.
+# SPDX-License-Identifier: MIT
 #
 # The scenarios in this feature are skipped if:
 # * there is no proxy ($proxy is nil)
@@ -40,6 +40,18 @@ Feature: Setup containerized proxy
   Scenario: Reboot the proxy host
     When I reboot the "proxy" host through SSH, waiting until it comes back
 
+@transactional_proxy
+  Scenario: Reboot the proxy host again to activate the registration states
+    When I wait at most 600 seconds until "proxy" is registered and its refreshes are completed
+    And I wait until I see "There is a pending transaction for this system, please reboot it to activate the changes." text, refreshing the page
+    And I wait until no Salt job is running on "proxy"
+    And I reboot the "proxy" host through SSH, waiting until it comes back
+
+@transactional_proxy
+  Scenario: Wait until the registration states are applied on the proxy
+    When I wait until the registration states are applied on "proxy"
+
+@skip_if_transactional_proxy
   Scenario: Wait until the proxy host appears
     When I wait until onboarding is completed for "proxy"
 
@@ -67,10 +79,17 @@ Feature: Setup containerized proxy
     And I wait until "uyuni-proxy-squid" service is active on "proxy"
     And I wait until "uyuni-proxy-ssh" service is active on "proxy"
     And I wait until "uyuni-proxy-tftpd" service is active on "proxy"
-    And I wait until port "8022" is listening on "proxy" container
-    And I wait until port "80" is listening on "proxy" container
-    And I wait until port "443" is listening on "proxy" container
+    And I check that "proxy" host is listening on TCP port "8022"
+    And I check that "proxy" host is listening on TCP port "80"
+    And I check that "proxy" host is listening on TCP port "443"
     And I visit "Proxy" endpoint of this "proxy"
+
+  Scenario: Podman containers are running on the proxy
+    Then podman container "uyuni-proxy-httpd" should be running on "proxy"
+    And podman container "uyuni-proxy-salt-broker" should be running on "proxy"
+    And podman container "uyuni-proxy-squid" should be running on "proxy"
+    And podman container "uyuni-proxy-ssh" should be running on "proxy"
+    And podman container "uyuni-proxy-tftpd" should be running on "proxy"
 
   Scenario: The containerized proxy should be registered automatically
     When I follow the left menu "Systems"

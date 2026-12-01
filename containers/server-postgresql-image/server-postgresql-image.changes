@@ -1,4 +1,50 @@
 -------------------------------------------------------------------
+Tue Nov 24 13:49:18 CET 2026 - antonio.garofalo@suse.com
+
+- version 5.3.3
+  * Add DISKCHECKALERT_FREE_MB and DISKTHRESHOLD_FREE_MB environment
+    variables to define the disk check thresholds as available
+    space in MB
+  * Read the disk check thresholds at runtime in
+    get_pgsql_disk_severity()
+
+-------------------------------------------------------------------
+Thu Oct 08 01:10:07 CEST 2026 - marina.latini@suse.com
+
+- version 5.3.2
+  * Avoid reverse lookups from postgresql (bsc#1270038)
+  * Use the POD_NETWORK variable as the CIDR for plain connections
+  * Increase start-period and timeout (bsc#1271124)
+  * Check disk space on startup
+  * Add sanity ownership check to the entrypoint
+  * Add missing BuildName tag
+  * Autodetect database name based on database user
+    (bsc#1272960)
+
+-------------------------------------------------------------------
+Wed Aug 05 13:35:21 CEST 2026 - antonio.garofalo@suse.com
+
+- version 5.3.1
+  * Automatically set the log timezone for TZ env (bsc#1267871)
+  * Add a README file for artifacthub to display
+  * Add missing executable bit on timezone entrypoint script
+  * Bump version to 5.3.0
+
+-------------------------------------------------------------------
+Fri Jun 26 14:42:55 CEST 2026 - michael.calmer@suse.com
+
+- version 5.2.12
+  * Do not report db container ready during upgrade
+    (bsc#1263823)
+  * Grant access to uyuni-server-attestation container (bsc#1269267)
+
+-------------------------------------------------------------------
+Wed Jun 17 14:50:41 CEST 2026 - michael.calmer@suse.com
+
+- version 5.2.11
+  * Edit pg_hba only in one script (bsc#1267980).
+
+-------------------------------------------------------------------
 Fri May 29 18:46:34 CEST 2026 - michael.calmer@suse.com
 
 - version 5.2.10

@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { Button } from "components/buttons";
 
 import { AppStreamModule, Channel } from "./appstreams.type";
@@ -49,7 +55,7 @@ export const ChannelAppStreams = ({
               </Button>
             </td>
             <td>
-              <div className="form-group">
+              <div className="row">
                 <input
                   id={stream + "-cbox"}
                   type="checkbox"

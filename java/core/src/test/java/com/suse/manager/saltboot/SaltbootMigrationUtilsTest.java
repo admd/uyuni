@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -20,10 +22,11 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import com.redhat.rhn.domain.image.ImageInfo;
+import com.redhat.rhn.domain.kickstart.KickstartTestUtils;
 import com.redhat.rhn.domain.server.MinionServer;
 import com.redhat.rhn.domain.server.MinionServerFactoryTest;
 import com.redhat.rhn.domain.server.ServerGroup;
-import com.redhat.rhn.testing.JMockBaseTestCaseWithUser;
+import com.redhat.rhn.testing.BaseTestCaseWithUser;
 
 import org.cobbler.CobblerConnection;
 import org.cobbler.Distro;
@@ -39,23 +42,20 @@ import java.util.List;
 /**
  * Test for {@link SaltbootMigrationUtils}.
  */
-public class SaltbootMigrationUtilsTest extends JMockBaseTestCaseWithUser {
+public class SaltbootMigrationUtilsTest extends BaseTestCaseWithUser {
 
     private CobblerConnection client;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
+        KickstartTestUtils.setupTestConfiguration(user);
         MockConnection.clear();
         client = new MockConnection("http://localhost", "token");
     }
 
-    @Override
     @AfterEach
     public void tearDown() throws Exception {
         MockConnection.clear();
-        super.tearDown();
     }
 
     @Test

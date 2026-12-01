@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 package com.redhat.rhn.frontend.action.systems;
 
@@ -26,18 +28,20 @@ import com.redhat.rhn.domain.user.User;
 import com.redhat.rhn.frontend.context.Context;
 import com.redhat.rhn.frontend.struts.RequestContext;
 import com.redhat.rhn.manager.user.UserManager;
+import com.redhat.rhn.testing.BaseTestCase;
 import com.redhat.rhn.testing.ChannelTestUtils;
 import com.redhat.rhn.testing.RhnMockDynaActionForm;
 import com.redhat.rhn.testing.RhnMockHttpServletRequest;
 import com.redhat.rhn.testing.RhnMockHttpServletResponse;
-import com.redhat.rhn.testing.SaltTestCaseUtils;
+import com.redhat.rhn.testing.SaltTestCaseExtension;
+import com.redhat.rhn.testing.SaltTestRootPath;
 import com.redhat.rhn.testing.TestUtils;
 
 import org.apache.struts.action.ActionForward;
 import org.apache.struts.action.ActionMapping;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.nio.file.Path;
 import java.util.Collections;
@@ -48,7 +52,8 @@ import java.util.TimeZone;
 /**
  * Unit test for {@link SPMigrationAction}
  */
-public class SPMigrationActionTest implements SaltTestCaseUtils {
+@ExtendWith(SaltTestCaseExtension.class)
+public class SPMigrationActionTest extends BaseTestCase {
 
     private Server server;
     private RhnMockHttpServletRequest request;
@@ -57,11 +62,12 @@ public class SPMigrationActionTest implements SaltTestCaseUtils {
     private SUSEProduct addonProduct;
     private RhnMockDynaActionForm form;
     private Channel baseChannel;
+
+    @SaltTestRootPath
     protected Path tmpSaltRoot;
 
     @BeforeEach
     public void setUp() throws Exception {
-        tmpSaltRoot = setupSaltConfigurationForTests();
         Context.getCurrentContext().setTimezone(TimeZone.getDefault());
         request = TestUtils.getRequestWithSessionAndUser();
         requestContext = new RequestContext(request);
@@ -81,11 +87,6 @@ public class SPMigrationActionTest implements SaltTestCaseUtils {
         form.set("baseChannel", baseChannel.getId());
 
         server.setInstalledProducts(Set.of(SUSEProductTestUtils.getInstalledProduct(baseProduct)));
-    }
-
-    @AfterEach
-    public void tearDown() throws Exception {
-        cleanupSaltConfiguration(tmpSaltRoot);
     }
 
     @Test

@@ -8,16 +8,16 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
  */
 package com.redhat.rhn.frontend.events;
 
-import com.redhat.rhn.common.conf.Config;
 import com.redhat.rhn.common.messaging.EventMessage;
 import com.redhat.rhn.common.messaging.Mail;
-import com.redhat.rhn.common.messaging.SmtpMail;
 import com.redhat.rhn.domain.user.User;
 
 import com.suse.manager.utils.MailHelper;
@@ -52,18 +52,7 @@ public abstract class BaseMailAction {
      * @return the mailer associated with this class
      */
     protected Mail getMail() {
-        String clazz = Config.get().getString("web.mailer_class");
-        if (clazz == null) {
-            return new SmtpMail();
-        }
-        try {
-            Class<? extends Mail> cobj = Class.forName(clazz).asSubclass(Mail.class);
-            return cobj.getDeclaredConstructor().newInstance();
-        }
-        catch (Exception | LinkageError e) {
-            getLogger().error("An exception was thrown while initializing custom mailer class", e);
-            return new SmtpMail();
-        }
+        return MailHelper.createMailFromConfig();
     }
 
     /**

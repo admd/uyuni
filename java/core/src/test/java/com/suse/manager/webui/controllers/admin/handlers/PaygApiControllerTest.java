@@ -8,13 +8,14 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
  */
 package com.suse.manager.webui.controllers.admin.handlers;
 
-import static com.redhat.rhn.testing.RhnBaseTestCase.assertContains;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -32,6 +33,7 @@ import com.redhat.rhn.domain.user.User;
 import com.redhat.rhn.taskomatic.TaskomaticApi;
 import com.redhat.rhn.taskomatic.TaskomaticApiException;
 import com.redhat.rhn.testing.TestStatics;
+import com.redhat.rhn.testing.TestUtils;
 import com.redhat.rhn.testing.UserTestUtils;
 
 import com.suse.manager.admin.PaygAdminManager;
@@ -61,10 +63,8 @@ public class PaygApiControllerTest extends BaseControllerTestCase {
     private PaygApiContoller paygApiContoller;
     private User satAdmin;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         clearDb();
 
         satAdmin = UserTestUtils.createUser(TestStatics.TEST_SAT_USER, user.getOrg().getId());
@@ -75,10 +75,8 @@ public class PaygApiControllerTest extends BaseControllerTestCase {
         paygApiContoller = new PaygApiContoller(new PaygAdminManager(taskomaticMock));
     }
 
-    @Override
-    @AfterEach
+        @AfterEach
     public void tearDown() throws Exception {
-        super.tearDown();
         clearDb();
     }
 
@@ -125,7 +123,7 @@ public class PaygApiControllerTest extends BaseControllerTestCase {
         ResultJson resultJson = GSON.fromJson(json, ResultJson.class);
         assertTrue(resultJson.isSuccess());
         assertEquals(resultJson.getMessages().size(), 1);
-        assertContains(resultJson.getMessages().get(0).toString(), "success");
+        TestUtils.assertContains(resultJson.getMessages().get(0).toString(), "success");
         assertNull(resultJson.getErrors());
     }
 
@@ -194,7 +192,7 @@ public class PaygApiControllerTest extends BaseControllerTestCase {
         assertEquals("", returnData.getData().getProperties().getBastionKey());
         assertEquals("", returnData.getData().getProperties().getBastionKeyPassword());
 
-        //FIXME check data in the database
+        //OLDTODO check data in the database
 
         context.assertIsSatisfied();
     }

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -35,8 +37,8 @@ import com.redhat.rhn.domain.rhnpackage.PackageProvides;
 import com.redhat.rhn.domain.rhnpackage.PackageTest;
 import com.redhat.rhn.domain.rhnpackage.PackageType;
 import com.redhat.rhn.manager.contentmgmt.ContentManager;
+import com.redhat.rhn.testing.BaseTestCaseWithUser;
 import com.redhat.rhn.testing.ErrataTestUtils;
-import com.redhat.rhn.testing.JMockBaseTestCaseWithUser;
 import com.redhat.rhn.testing.TestUtils;
 import com.redhat.rhn.testing.UserTestUtils;
 
@@ -54,14 +56,12 @@ import java.util.TimeZone;
 /**
  * Tests for {@link ContentFilter}
  */
-public class ContentFilterTest extends JMockBaseTestCaseWithUser {
+public class ContentFilterTest extends BaseTestCaseWithUser {
 
     private ContentManager contentManager;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         contentManager = new ContentManager();
         UserTestUtils.addUserRole(user, ORG_ADMIN);
     }
@@ -307,7 +307,7 @@ public class ContentFilterTest extends JMockBaseTestCaseWithUser {
         packageProvides.setCapability(capability);
         packageProvides.setPack(pack);
         packageProvides.setSense(0L);
-        packageProvides = TestUtils.saveAndFlush(packageProvides);
+        TestUtils.saveAndFlush(packageProvides); //reassign variable if still needed
 
         pack = TestUtils.saveAndReload(pack);
         String packageName = pack.getPackageName().getName();
@@ -670,7 +670,7 @@ public class ContentFilterTest extends JMockBaseTestCaseWithUser {
         packageProvides.setCapability(capability);
         packageProvides.setPack(pack);
         packageProvides.setSense(0L);
-        packageProvides = TestUtils.saveAndFlush(packageProvides);
+        TestUtils.saveAndFlush(packageProvides); //reassign variable if still needed
 
         pack = TestUtils.saveAndReload(pack);
 

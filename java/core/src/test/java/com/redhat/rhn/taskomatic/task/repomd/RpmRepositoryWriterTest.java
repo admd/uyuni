@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -60,10 +62,8 @@ public class RpmRepositoryWriterTest extends JMockBaseTestCaseWithUser {
     private Path metadataPath;
     private Channel channel;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         mountPointDir = Files.createTempDirectory("rpmrepotest");
 
         channel = ChannelFactoryTest.createTestChannel(user);
@@ -104,15 +104,12 @@ public class RpmRepositoryWriterTest extends JMockBaseTestCaseWithUser {
         PackageManager.createRepoEntrys(channel.getId());
         TestUtils.flushAndClearSession();
 
-        boolean cfgDefaultSignMetadata = Config.get().getBoolean(ConfigDefaults.SIGN_METADATA);
         Config.get().setBoolean(ConfigDefaults.SIGN_METADATA, "true");
 
         writer.writeRepomdFiles(channel);
 
         assertTrue(metadataPath.resolve("repomd.xml.asc").toFile().exists());
         assertTrue(metadataPath.resolve("repomd.xml.key").toFile().exists());
-
-        Config.get().setBoolean(ConfigDefaults.SIGN_METADATA, Boolean.toString(cfgDefaultSignMetadata));
     }
 
     @Test
@@ -277,10 +274,8 @@ public class RpmRepositoryWriterTest extends JMockBaseTestCaseWithUser {
         return ret;
     }
 
-    @Override
-    @AfterEach
+        @AfterEach
     public void tearDown() throws Exception {
-        super.tearDown();
         FileUtils.deleteDirectory(mountPointDir.toFile());
     }
 }

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -18,6 +20,7 @@ import com.redhat.rhn.GlobalInstanceHolder;
 import com.redhat.rhn.common.localization.LocalizationService;
 import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionFactory;
+import com.redhat.rhn.domain.action.server.ServerActionFactory;
 import com.redhat.rhn.domain.user.User;
 import com.redhat.rhn.domain.user.UserFactory;
 import com.redhat.rhn.taskomatic.TaskoQuartzHelper;
@@ -26,14 +29,18 @@ import com.suse.cloud.CloudPaygManager;
 import com.suse.manager.webui.services.SaltServerActionService;
 
 import org.apache.commons.collections.CollectionUtils;
+import org.quartz.JobDataMap;
 import org.quartz.JobExecutionContext;
 import org.quartz.SchedulerException;
 
 import java.time.Duration;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Execute SUSE Manager actions via Salt.
@@ -41,6 +48,8 @@ import java.util.Optional;
 public class MinionActionExecutor extends RhnJavaJob {
 
     public static final int MAX_RETRIES = 25;
+    public static final int REBOOT_RETRY_INTERVAL = 30; // seconds
+    private static final String REBOOT_WAIT_SERVER_IDS = "reboot_wait_server_ids";
     public static final long MAXIMUM_TIMEDELTA_FOR_SCHEDULED_ACTIONS = 24; // hours
     private static final LocalizationService LOCALIZATION = LocalizationService.getInstance();
 
@@ -108,27 +117,54 @@ public class MinionActionExecutor extends RhnJavaJob {
         }
 
         Action action = ActionFactory.lookupById(actionId);
+        long queuedServerActionsNumber = countQueuedServerActions(action);
 
         if (log.isDebugEnabled()) {
-            log.debug("Number of Queued Server Actions for {}: {}", actionId, countQueuedServerActions(action));
+            log.debug("Number of Queued Server Actions for {}: {}", actionId, queuedServerActionsNumber);
         }
 
         // HACK: it is possible that this Taskomatic task triggered before the corresponding Action was really
         // COMMITted in the database. If it is the case, reschedule the Job.
+        // Also: the Action could not be ready for execution yet. If this is the case, reschedule the Job as well
         int retryCount = (Integer) context.getTrigger().getJobDataMap().getOrDefault("retryCount", 1);
+        boolean failedNoServerActionsYet = (0 == queuedServerActionsNumber);
+        boolean failedNotReadyToRun = ((null != action) && (!action.isReadyToRun()));
 
-        if (retryCount <= MAX_RETRIES && countQueuedServerActions(action) == 0) {
-            log.debug("Couldn't find queued actions for action {}, scheduling retry {} of {}",
-                actionId, retryCount, MAX_RETRIES
-            );
+        if ((retryCount <= MAX_RETRIES) && (failedNoServerActionsYet || failedNotReadyToRun)) {
+            if (failedNoServerActionsYet) {
+                log.debug("Couldn't find queued actions for action {}, scheduling retry {} of {}",
+                        actionId, retryCount, MAX_RETRIES);
+            }
+            else {
+                log.debug("Action {} is not yet ready to run, scheduling retry {} of {}",
+                        actionId, retryCount, MAX_RETRIES);
+            }
             try {
                 // The retry interval gradually increases based on the number of retries.
+                // With 25 max retries, it can be rescheduled at max 1+2+3+...+25 seconds, that is 5 min 25 s
                 TaskoQuartzHelper.rescheduleJob(context, retryCount, retryCount);
                 return;
             }
             catch (SchedulerException e) {
                 log.error("Error scheduling retry job for action {}.", actionId, e);
             }
+        }
+
+        if (failedNotReadyToRun) {
+            log.debug("Action {} is not yet ready to run after {} retries, marking it as failed",
+                    actionId, MAX_RETRIES);
+
+            // although this null check is already included in failedNotReadyToRun,
+            // it's an indirect check, so we leave it as a redundancy safety net
+            if (null != action) {
+                action.getServerActions().forEach(
+                        sa -> {
+                            sa.setStatusFailed();
+                            sa.setResultMsg("Action is not yet ready to run after %d retries".formatted(MAX_RETRIES));
+                            sa.setResultCode(-1L);
+                        });
+            }
+            return;
         }
 
         if (action == null) {
@@ -151,7 +187,7 @@ public class MinionActionExecutor extends RhnJavaJob {
             log.warn("Scheduled action {} was scheduled to be executed more than {} hours ago. Skipping it.",
                     action.getId(), MAXIMUM_TIMEDELTA_FOR_SCHEDULED_ACTIONS);
 
-            ActionFactory.rejectScheduledActions(List.of(actionId),
+            ServerActionFactory.rejectScheduledActions(List.of(actionId),
                 LOCALIZATION.getMessage("task.action.rejection.reason", MAXIMUM_TIMEDELTA_FOR_SCHEDULED_ACTIONS));
 
             return;
@@ -159,7 +195,7 @@ public class MinionActionExecutor extends RhnJavaJob {
         if (!cloudPaygManager.isCompliant()) {
             log.error("This action was not executed because SUSE Multi-Linux Manager Server PAYG is unable to send " +
                     "accounting data to the cloud provider.");
-            ActionFactory.rejectScheduledActions(List.of(actionId),
+            ServerActionFactory.rejectScheduledActions(List.of(actionId),
                     LOCALIZATION.getMessage("task.action.rejection.notcompliant"));
             return;
         }
@@ -170,14 +206,35 @@ public class MinionActionExecutor extends RhnJavaJob {
             if (!cloudPaygManager.hasSCCCredentials()) {
                 if (action.rejectScheduleActionIfByos()) {
                     return;
-                    }
                 }
             }
+        }
 
         log.info("Executing action: {}", actionId);
 
-        saltServerActionService.execute(action, forcePackageListRefresh,
-                isStagingJob, Optional.ofNullable(stagingJobMinionServerId));
+        // A retry after waiting for a reboot only executes the action for the servers that were skipped,
+        // otherwise salt-ssh minions with a still pending execution job would be scheduled again
+        JobDataMap triggerData = context.getTrigger().getJobDataMap();
+        Optional<Set<Long>> retryServerIds = Optional.ofNullable(triggerData.get(REBOOT_WAIT_SERVER_IDS))
+                .map(ids -> Arrays.stream(ids.toString().split(","))
+                        .map(Long::valueOf)
+                        .collect(Collectors.toSet()));
+
+        Set<Long> waitingServerIds = saltServerActionService.execute(action, forcePackageListRefresh,
+                isStagingJob, Optional.ofNullable(stagingJobMinionServerId), retryServerIds);
+
+        if (!waitingServerIds.isEmpty()) {
+            log.info("Action {} waits for a reboot to finish, retrying in {} seconds", actionId,
+                    REBOOT_RETRY_INTERVAL);
+            triggerData.put(REBOOT_WAIT_SERVER_IDS,
+                    waitingServerIds.stream().map(String::valueOf).collect(Collectors.joining(",")));
+            try {
+                TaskoQuartzHelper.rescheduleJob(context, retryCount, REBOOT_RETRY_INTERVAL);
+            }
+            catch (SchedulerException e) {
+                log.error("Error scheduling retry job for action {}.", actionId, e);
+            }
+        }
 
         if (log.isDebugEnabled()) {
             long duration = System.currentTimeMillis() - start;

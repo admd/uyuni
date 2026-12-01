@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2016--2025 SUSE LLC
+ * Copyright (c) 2016--2026 SUSE LLC
  * Copyright (c) 2009--2015 Red Hat, Inc.
  *
  * This software is licensed to you under the GNU General Public License,
@@ -8,6 +8,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
@@ -217,14 +219,20 @@ public class Server extends BaseDomainHelper implements Identifiable {
     @OneToMany(mappedBy = "server", fetch = FetchType.LAZY, cascade = CascadeType.ALL)
     private Set<CustomDataValue> customDataValues;
 
-    @ManyToMany(fetch = FetchType.LAZY, cascade = CascadeType.ALL)
+    @ManyToMany(
+        fetch = FetchType.LAZY,
+        cascade = {CascadeType.MERGE, CascadeType.PERSIST, CascadeType.DETACH, CascadeType.REFRESH}
+    )
     @JoinTable(
         name = "rhnServerChannel",
         joinColumns = @JoinColumn(name = "server_id"),
         inverseJoinColumns = @JoinColumn(name = "channel_id"))
     private Set<Channel> channels = new HashSet<>();
 
-    @ManyToMany(fetch = FetchType.LAZY, cascade = CascadeType.ALL)
+    @ManyToMany(
+            fetch = FetchType.LAZY,
+            cascade = {CascadeType.MERGE, CascadeType.PERSIST, CascadeType.DETACH, CascadeType.REFRESH}
+    )
     @OrderColumn(name = "position")
     @SQLJoinTableRestriction(value = "(position > 0)")
     @JoinTable(
@@ -238,7 +246,10 @@ public class Server extends BaseDomainHelper implements Identifiable {
     )
     private List<ConfigChannel> configChannels = new ArrayList<>();
 
-    @ManyToMany(fetch = FetchType.LAZY, cascade = CascadeType.ALL)
+    @ManyToMany(
+            fetch = FetchType.LAZY,
+            cascade = {CascadeType.MERGE, CascadeType.PERSIST, CascadeType.DETACH, CascadeType.REFRESH}
+    )
     @SQLJoinTableRestriction(value = "(position is null)")
     @JoinTable(
             name = "rhnServerConfigChannel",
@@ -288,7 +299,10 @@ public class Server extends BaseDomainHelper implements Identifiable {
     @OneToMany(mappedBy = "server", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     private Set<ClientCapability> capabilities = new HashSet<>();
 
-    @ManyToMany(fetch = FetchType.LAZY, cascade = CascadeType.ALL)
+    @ManyToMany(
+            fetch = FetchType.LAZY,
+            cascade = {CascadeType.MERGE, CascadeType.PERSIST, CascadeType.DETACH, CascadeType.REFRESH}
+    )
     @JoinTable(
             name = "suseServerInstalledProduct",
             joinColumns = @JoinColumn(name = "rhn_server_id"),
@@ -476,7 +490,7 @@ public class Server extends BaseDomainHelper implements Identifiable {
         //if we didn't find one, we just haven't created it yet.
         ConfigChannel channel = ConfigurationFactory.createNewLocalChannel(this, cct);
 
-        //TODO: Adding the new channel to the set of local channels should
+        //OLDTODO: Adding the new channel to the set of local channels should
         //happen in the createNewLocalChannel method.  However, the way things
         //are currently set up, I have to work with the member variable, because using
         //accessors and mutators would create an infinite loop.  Fix this setup.
@@ -2056,7 +2070,7 @@ public class Server extends BaseDomainHelper implements Identifiable {
         Date lastCheckin = this.getLastCheckin();
         long millisInDay = (1000 * 60 * 60 * 24);
         RhnConfigurationFactory factory = RhnConfigurationFactory.getSingleton();
-        long threshold = factory.getLongConfiguration(RhnConfiguration.KEYS.SYSTEM_CHECKIN_THRESHOLD).getValue();
+        long threshold = factory.getLong(RhnConfiguration.KEYS.SYSTEM_CHECKIN_THRESHOLD);
         Date yesterday = new Timestamp(System.currentTimeMillis() -
                 (millisInDay * threshold));
         return lastCheckin.before(yesterday);
@@ -2575,13 +2589,12 @@ public class Server extends BaseDomainHelper implements Identifiable {
     }
 
     /**
-     * Return <code>true</code> if OS on this system supports Transactional Update,
-     * <code>false</code> otherwise.
+     * Return the effective transactional classification of this system.
      *
-     * @return <code>true</code> if OS supports Transactional Update
+     * @return <code>true</code> if the system has to be treated as transactional
      */
-    public boolean doesOsSupportsTransactionalUpdate() {
-        return isSLEMicro() || isLeapMicro() || isopenSUSEMicroOS();
+    public boolean isTransactionalUpdate() {
+        return ServerConstants.isTransactionalByOsName(getOs());
     }
 
     /**

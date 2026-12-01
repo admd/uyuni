@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -32,7 +34,7 @@ import java.util.Map;
  * have been moved out to the AutoErrataTask, so it just is basically a gatekeeper
  * that ensures that the yum metadata has been regenerated and that the errata cache
  * has already been updated before scheduling the errata notifications.
- * TODO: consolidate this job with Errata Mailer.
+ * OLDTODO: consolidate this job with Errata Mailer.
  * ErrataQueueWorker
  */
 class ErrataQueueWorker implements QueueWorker {

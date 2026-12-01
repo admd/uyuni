@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -23,7 +25,7 @@ import com.redhat.rhn.domain.user.User;
 import com.redhat.rhn.frontend.xmlrpc.InvalidChannelLabelException;
 import com.redhat.rhn.frontend.xmlrpc.InvalidChannelNameException;
 import com.redhat.rhn.frontend.xmlrpc.InvalidParentChannelException;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 import com.redhat.rhn.testing.UserTestUtils;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -32,13 +34,12 @@ import org.junit.jupiter.api.Test;
 /**
  * CreateCommandTest
  */
-public class CreateCommandTest extends RhnBaseTestCase {
+public class CreateCommandTest extends BaseTestCase {
 
     private CreateChannelCommand ccc = null;
     private int labelCount = 0;
     private User user = null;
 
-    @Override
     @BeforeEach
     public void setUp() {
         ccc = new CreateChannelCommand();

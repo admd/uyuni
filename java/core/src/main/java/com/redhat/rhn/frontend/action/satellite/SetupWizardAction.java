@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -23,8 +25,6 @@ import com.redhat.rhn.taskomatic.domain.TaskoRun;
 
 import com.suse.manager.model.hub.HubFactory;
 
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 import org.apache.struts.action.ActionForm;
 import org.apache.struts.action.ActionForward;
 import org.apache.struts.action.ActionMapping;
@@ -36,16 +36,11 @@ import jakarta.servlet.http.HttpServletResponse;
  * This is for now just a generic RhnAction used for all pages of the wizard.
  */
 public class SetupWizardAction extends RhnAction {
-    /** Tab menu XML. */
-    private static final String NAVIGATION_XML_PATH = "/WEB-INF/nav/setup_wizard.xml";
 
     // page attributes
     private static final String REFRESH_NEEDED = "refreshNeeded";
     private static final String ISS_MASTER = "issMaster";
     private static final String REFRESH_RUNNING = "refreshRunning";
-
-    // Logger for this class
-    private static Logger logger = LogManager.getLogger(SetupWizardAction.class);
 
     /**
       * {@inheritDoc}

@@ -1,3 +1,10 @@
+<%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
 <%@ taglib uri="http://rhn.redhat.com/rhn" prefix="rhn" %>
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="http://struts.apache.org/tags-html" prefix="html" %>
@@ -27,7 +34,7 @@
                         </html:submit>
                     </div>
                 </div>
-                <div class="form-group">
+                <div class="row">
                     <div class="col-md-offset-3 offset-md-3 col-md-6">
                         <span class="help-block">
                             <bean:message key="applyerrata.disclaimer" />

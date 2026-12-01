@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -647,7 +649,11 @@ public class ListTagUtil {
         sb.append("<div class=\"input-group\">");
 
         String placeHolder = StringUtils.defaultString(ls.getMessage("message.filterby", fields.get(0)));
-        sb.append(String.format("<input autofocus=\"autofocus\" type=\"text\" " +
+        sb.append("<input ");
+        if (!Boolean.parseBoolean(request.getHeader("x-pjax"))) {
+            sb.append("autofocus=\"autofocus\" ");
+        }
+        sb.append(String.format("type=\"text\" " +
                 "name=\"%s\" value=\"%s\" class=\"form-control\" placeholder=\"%s\" " +
                 "onkeypress=\"return enterKeyHandler(event, jQuery('button[name=%s]'))\"/>",
                                 filterValueKey,

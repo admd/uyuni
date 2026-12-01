@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -82,8 +84,8 @@ public class SnapshotHandlerTest extends BaseHandlerTestCase {
 
         snap = TestUtils.saveAndFlush(snap);
         List<ServerSnapshot> list = handler.listSnapshots(admin, server.getId().intValue(), new HashMap<>());
-        assertContains(list, snap);
-        assertContains(snap.getGroups(), grp);
+        TestUtils.assertContains(list, snap);
+        TestUtils.assertContains(snap.getGroups(), grp);
 
     }
 
@@ -101,7 +103,7 @@ public class SnapshotHandlerTest extends BaseHandlerTestCase {
         snap = TestUtils.saveAndFlush(snap);
         Set<PackageNevra> list = handler.listSnapshotPackages(admin,
                 snap.getId().intValue());
-         assertContains(list, packN);
+         TestUtils.assertContains(list, packN);
     }
 
     @Test
@@ -124,7 +126,7 @@ public class SnapshotHandlerTest extends BaseHandlerTestCase {
         generateSnapshot(server);
         generateSnapshot(server);
         generateSnapshot(server);
-        snap = TestUtils.saveAndFlush(snap);
+        TestUtils.saveAndFlush(snap); //reassign variable if still needed
 
         handler.deleteSnapshots(admin, server.getId().intValue(), new HashMap<>());
         List<ServerSnapshot> list = handler.listSnapshots(admin, server.getId().intValue(), new HashMap<>());

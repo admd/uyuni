@@ -8,12 +8,15 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
  */
 package com.suse.manager.webui.controllers;
 
+import static com.redhat.rhn.domain.role.RoleFactory.ORG_ADMIN;
 import static com.suse.manager.webui.utils.SparkApplicationHelper.asJson;
 import static com.suse.manager.webui.utils.SparkApplicationHelper.withUser;
 import static spark.Spark.get;
@@ -30,6 +33,8 @@ import com.redhat.rhn.domain.org.Org;
 import com.redhat.rhn.domain.org.OrgFactory;
 import com.redhat.rhn.domain.rhnpackage.PackageArch;
 import com.redhat.rhn.domain.rhnpackage.PackageEvr;
+import com.redhat.rhn.domain.rhnpackage.PackageEvrFactory;
+import com.redhat.rhn.domain.rhnpackage.PackageFactory;
 import com.redhat.rhn.domain.rhnpackage.PackageType;
 import com.redhat.rhn.domain.server.MinionServer;
 import com.redhat.rhn.domain.server.MinionServerFactory;
@@ -43,7 +48,7 @@ import com.redhat.rhn.domain.state.StateFactory;
 import com.redhat.rhn.domain.state.StateRevision;
 import com.redhat.rhn.domain.state.VersionConstraints;
 import com.redhat.rhn.domain.user.User;
-import com.redhat.rhn.frontend.context.Context;
+import com.redhat.rhn.frontend.xmlrpc.NoSuchSystemException;
 import com.redhat.rhn.manager.action.ActionChainManager;
 import com.redhat.rhn.manager.action.ActionManager;
 import com.redhat.rhn.manager.configuration.ConfigurationManager;
@@ -64,6 +69,7 @@ import com.suse.manager.webui.services.SaltStateGeneratorService;
 import com.suse.manager.webui.services.StateRevisionService;
 import com.suse.manager.webui.services.StateSourceService;
 import com.suse.manager.webui.services.iface.SaltApi;
+import com.suse.manager.webui.utils.MinionActionUtils;
 import com.suse.manager.webui.utils.SaltInclude;
 import com.suse.manager.webui.utils.SaltPkgInstalled;
 import com.suse.manager.webui.utils.SaltPkgLatest;
@@ -95,20 +101,16 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TimeZone;
-import java.util.function.Function;
+import java.util.function.LongFunction;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -159,11 +161,11 @@ public class StatesAPI {
         post("/manager/api/states/applyall", asJson(withUser(this::applyHighstate)));
         get("/manager/api/states/match", asJson(withUser(this::matchStates)));
         post("/manager/api/states/save", asJson(withUser(this::saveConfigChannels)));
-        get("/manager/api/states/packages", asJson(this::packages));
+        get("/manager/api/states/packages", asJson(withUser(this::packages)));
         post("/manager/api/states/packages/save", asJson(withUser(this::savePackages)));
-        get("/manager/api/states/packages/match", asJson(this::matchPackages));
-        get("/manager/api/states/highstate", this::showHighstate);
-        get("/manager/api/states/summary", asJson(this::listSummary));
+        get("/manager/api/states/packages/match", asJson(withUser(this::matchPackages)));
+        get("/manager/api/states/highstate", withUser(this::showHighstate));
+        get("/manager/api/states/summary", asJson(withUser(this::listSummary)));
         get("/manager/api/states/:channelId/content", withUser(this::stateContent));
     }
 
@@ -172,11 +174,13 @@ public class StatesAPI {
      *
      * @param request the request object
      * @param response the response object
+     * @param user the current user
      * @return JSON result of the API call
      */
-    public String packages(Request request, Response response) {
+    public String packages(Request request, Response response, User user) throws NoSuchSystemException {
         String serverId = request.queryParams("sid");
         MinionServer server = getEntityIfExists(MinionServerFactory.lookupById(Long.valueOf(serverId)));
+        checkUserHasPermissionsOnServer(server, user);
         return GSON.toJson(latestPackageStatesJSON(server));
     }
 
@@ -201,16 +205,18 @@ public class StatesAPI {
      *
      * @param request the request object
      * @param response the response object
+     * @param user the current user
      * @return JSON result of the API call
      */
-    public String matchPackages(Request request, Response response) {
+    public String matchPackages(Request request, Response response, User user) {
         String target = request.queryParams("target");
         String targetLowerCase = target.toLowerCase();
         String serverId = request.queryParams("sid");
-        // TODO add org,group support
+        // OLDTODO add org,group support
 
         // Find matches among this server's current packages states
         MinionServer server = getEntityIfExists(MinionServerFactory.lookupById(Long.valueOf(serverId)));
+        checkUserHasPermissionsOnServer(server, user);
         Set<PackageStateJson> matching = latestPackageStatesJSON(server).stream()
                 .filter(p -> p.getName().toLowerCase().contains(targetLowerCase))
                 .collect(Collectors.toSet());
@@ -246,6 +252,7 @@ public class StatesAPI {
         List<ConfigChannel> assignedStates = handleTarget(type, id,
                 (serverId) -> {
                     MinionServer server = getEntityIfExists(MinionServerFactory.lookupById(id));
+                    checkUserHasPermissionsOnServer(server, user);
                     return StateFactory.latestConfigChannels(server);
                 },
                 (groupId) -> {
@@ -307,7 +314,7 @@ public class StatesAPI {
                 },
                 (orgId) -> {
                         Org org = getEntityIfExists(OrgFactory.lookupById(json.getTargetId()));
-                        checkUserHasPermissionsOnOrg(org);
+                        checkUserHasPermissionsOnOrg(org, user);
                         return org;
                 }
             );
@@ -317,8 +324,8 @@ public class StatesAPI {
             return SparkApplicationHelper.json(response, ConfigChannelJson.listOrdered(revision.getConfigChannels()),
                     new TypeToken<>() { });
         }
-        catch (Throwable t) {
-            LOG.error(t.getMessage(), t);
+        catch (Exception e) {
+            LOG.error(e.getMessage(), e);
             response.status(500);
             return "{}";
         }
@@ -368,8 +375,10 @@ public class StatesAPI {
         }
     }
 
-    private void checkUserHasPermissionsOnOrg(Org org) {
-        // TODO
+    private void checkUserHasPermissionsOnOrg(Org org, User user) {
+        if (!user.getOrg().equals(org) || !user.hasRole(ORG_ADMIN)) {
+            Spark.halt(HttpStatus.SC_FORBIDDEN);
+        }
     }
 
     /**
@@ -396,7 +405,7 @@ public class StatesAPI {
 
         // Add only valid states to the new revision, unmanaged packages will be skipped
         json.getPackageStates().forEach(pkgState ->
-                pkgState.convertToPackageState(server.getPackageType()).ifPresent(s -> {
+                convertToPackageState(pkgState, server.getPackageType()).ifPresent(s -> {
                     s.setStateRevision(state);
                     state.addPackageState(s);
                 })
@@ -406,7 +415,7 @@ public class StatesAPI {
             generateServerPackageState(server);
             return GSON.toJson(convertToJSON(state.getPackageStates()));
         }
-        catch (Throwable t) {
+        catch (Exception e) {
             response.status(HttpStatus.SC_INTERNAL_SERVER_ERROR);
             return "{}";
         }
@@ -443,7 +452,7 @@ public class StatesAPI {
                     .orElse(null);
 
             Set<Action> actions = ActionChainManager.scheduleApplyStates(user, minionIds,
-                    Optional.of(json.isTest()), getScheduleDate(json), actionChain);
+                    Optional.of(json.isTest()), MinionActionUtils.getScheduleDate(json), actionChain);
 
             if (actionChain != null) {
                 return GSON.toJson(actionChain.getId());
@@ -486,7 +495,12 @@ public class StatesAPI {
                         checkUserHasPermissionsOnServer(server, user);
                         return ActionManager.scheduleApplyStates(user,
                                 Arrays.asList(json.getTargetId()), json.getStates(),
-                                getScheduleDate(json));
+                                Optional.empty(),
+                                MinionActionUtils.getScheduleDate(json),
+                                Optional.empty(),
+                                false,
+                                false,
+                                json.isUseTransactionalUpdate());
                     },
                     (groupId) -> {
                         ServerGroup group = getEntityIfExists(
@@ -506,19 +520,30 @@ public class StatesAPI {
 
                         return ActionManager.scheduleApplyStates(user,
                                 minionServerIds, states,
-                                getScheduleDate(json));
+                                Optional.empty(),
+                                MinionActionUtils.getScheduleDate(json),
+                                Optional.empty(),
+                                false,
+                                false,
+                                json.isUseTransactionalUpdate());
 
                     },
                     (orgId) -> {
                         Org org = getEntityIfExists(OrgFactory.lookupById(json.getTargetId()));
-                        checkUserHasPermissionsOnOrg(org);
+                        checkUserHasPermissionsOnOrg(org, user);
                         List<Long> minionServerIds = MinionServerFactory
                                 .lookupByOrg(org).stream()
                                 .map(MinionServer::getId)
                                 .collect(Collectors.toList());
 
                         return ActionManager.scheduleApplyStates(user,
-                                minionServerIds, json.getStates(), getScheduleDate(json));
+                                minionServerIds, json.getStates(),
+                                Optional.empty(),
+                                MinionActionUtils.getScheduleDate(json),
+                                Optional.empty(),
+                                false,
+                                false,
+                                json.isUseTransactionalUpdate());
                     }
             );
 
@@ -532,27 +557,10 @@ public class StatesAPI {
         }
     }
 
-    private Date getScheduleDate(ServerApplyStatesJson json) {
-        ZoneId zoneId = Optional.ofNullable(Context.getCurrentContext().getTimezone())
-                .orElse(TimeZone.getDefault()).toZoneId();
-        return Date.from(
-            json.getEarliest().map(t -> t.atZone(zoneId).toInstant())
-                .orElseGet(Instant::now)
-        );
-    }
-
-    private Date getScheduleDate(ServerApplyHighstateJson json) {
-        ZoneId zoneId = Optional.ofNullable(Context.getCurrentContext().getTimezone())
-                .orElse(TimeZone.getDefault()).toZoneId();
-        return Date.from(
-            json.getEarliest().orElseGet(LocalDateTime::now).atZone(zoneId).toInstant()
-        );
-    }
-
     private <R> R handleTarget(StateTargetType targetType, long targetId,
-                                      Function<Long, R> serverHandler,
-                                      Function<Long, R> groupHandler,
-                                      Function<Long, R> orgHandler) {
+                               LongFunction<R> serverHandler,
+                               LongFunction<R> groupHandler,
+                               LongFunction<R> orgHandler) {
         switch (targetType) {
             case SERVER:
                 return serverHandler.apply(targetId);
@@ -576,6 +584,51 @@ public class StatesAPI {
     private Set<PackageStateJson> latestPackageStatesJSON(MinionServer server) {
         return convertToJSON(StateFactory.latestPackageStates(server)
                 .orElse(Collections.emptySet()));
+    }
+
+    /**
+     * Convert a {@link PackageStateJson} into a {@link PackageState} object to be persisted.
+     * shortcut: lookups and the version constraint rule belong in a Manager, move them there
+     * together with the rest of savePackages when this controller is refactored.
+     * @param json the package state coming from the UI
+     * @param type the package type (RPM or DEB)
+     * @return the PackageState, or empty if the state is not valid
+     */
+    private static Optional<PackageState> convertToPackageState(PackageStateJson json, PackageType type) {
+        Optional<PackageStates> state = json.getPackageStateId().flatMap(PackageStates::byId);
+
+        // Create the return object only if we have a valid state
+        return state.flatMap(ps -> {
+            PackageState packageState = new PackageState();
+            packageState.setPackageState(ps);
+            packageState.setName(PackageManager.lookupPackageName(json.getName()));
+            packageState.setArch(PackageFactory.lookupPackageArchByLabel(json.getArch()));
+
+            // Some package states *require* a version constraint
+            Optional<VersionConstraints> versionConstraint = json.getVersionConstraintId()
+                    .flatMap(VersionConstraints::byId);
+
+            if (PackageStates.requiresVersionConstraint(ps)) {
+                if (versionConstraint.isPresent()) {
+                    VersionConstraints vc = versionConstraint.get();
+                    if (!Arrays.asList(VersionConstraints.LATEST, VersionConstraints.ANY)
+                            .contains(vc)) {
+                        packageState.setEvr(PackageEvrFactory.lookupOrCreatePackageEvr(
+                                json.getEpoch(), json.getVersion(), json.getRelease(), type));
+                    }
+                    packageState.setVersionConstraint(vc);
+                }
+                else {
+                    LOG.error("Version constraint required for {}: {}", ps, packageState.getName());
+                    return Optional.empty();
+                }
+            }
+            else {
+               packageState.setVersionConstraint(
+                       versionConstraint.orElse(VersionConstraints.LATEST));
+            }
+            return Optional.of(packageState);
+        });
     }
 
     /**
@@ -711,14 +764,16 @@ public class StatesAPI {
      *
      * @param request the request object
      * @param response the response object
+     * @param user the current user
      * @return JSON result of state.show_highstate
      */
-    public String showHighstate(Request request, Response response) {
+    public String showHighstate(Request request, Response response, User user) {
         response.type("text/yaml");
         return MinionServerFactory
                 .lookupById(Long.valueOf(request.queryParams("sid")))
                 .map(minion -> {
                     final String minionId = minion.getMinionId();
+                    checkUserHasPermissionsOnServer(minion, user);
                     try {
                         MinionList minions = new MinionList(minionId);
                         // sync to minion before showing highstate
@@ -752,12 +807,16 @@ public class StatesAPI {
      *
      * @param request the request object
      * @param response the response object
+     * @param user the current user
      * @return JSON array of state origin objects
      */
-    public String listSummary(Request request, Response response) {
+    public String listSummary(Request request, Response response, User user) {
         return MinionServerFactory
                 .lookupById(Long.valueOf(request.queryParams("sid")))
-                .map(StateSourceService::getSystemStateSources)
+                .map(minion -> {
+                    checkUserHasPermissionsOnServer(minion, user);
+                    return StateSourceService.getSystemStateSources(minion);
+                })
                 .map(stateSources -> SparkApplicationHelper.json(response, stateSources, new TypeToken<>() { }))
                 .orElse("Server not found.");
     }

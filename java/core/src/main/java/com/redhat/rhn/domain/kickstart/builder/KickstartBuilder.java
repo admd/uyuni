@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -121,14 +123,19 @@ public class KickstartBuilder {
 
         boolean isReallyKickstartProfile = false;
         for (String currentLine : lines) {
-            if (currentLine.startsWith("#") || currentLine.equals("")) {
+            if (currentLine.startsWith("#") || currentLine.isEmpty()) {
                 continue;
             }
+            // Skip autoyast and json files
             if (!isReallyKickstartProfile &&
                     (currentLine.trim().startsWith("<?xml") ||
                      currentLine.trim().startsWith("<!DOCTYPE") ||
                      currentLine.trim().startsWith("<!--") ||
-                     currentLine.trim().startsWith("<profile"))) {
+                     currentLine.trim().startsWith("<profile") ||
+                     currentLine.trim().startsWith("{") ||
+                     currentLine.trim().startsWith("[") ||
+                     currentLine.trim().startsWith("local ") ||
+                     currentLine.trim().startsWith("//"))) {
                 break;
             }
 
@@ -162,7 +169,7 @@ public class KickstartBuilder {
             // Note: this may in fact never happen. See above, authconfig
             // is an alias to auth.
             if (!commandNames.containsKey(firstWord)) {
-                log.warn("Unable to parse kickstart command: {}", firstWord);
+                log.warn("Unable to parse kickstart command for Kickstart profile {}", ksData.getLabel());
                 continue;
             }
 
@@ -172,9 +179,7 @@ public class KickstartBuilder {
                 isReallyKickstartProfile = true;
                 firstWord = "url";
                 restOfLine = tree.getDefaultDownloadLocation();
-                log.warn("Using default kickstartable tree URL:");
-                log.warn("   Replaced: {}", currentLine);
-                log.warn("   With: {} {}", firstWord, restOfLine);
+                log.warn("Using default kickstartable tree URL for Kickstart profile {}", ksData.getLabel());
             }
 
             KickstartCommand kc = new KickstartCommand();
@@ -593,7 +598,9 @@ public class KickstartBuilder {
     }
 
     private void setAuth(KickstartWizardHelper cmd, KickstartData ksdata) {
-        cmd.createCommand("auth", "--enableshadow --passalgo=sha256", ksdata);
+        if (!ksdata.isRhel10OrGreater()) {
+            cmd.createCommand("auth", "--enableshadow --passalgo=sha256", ksdata);
+        }
     }
 
     private void setNetwork(KickstartWizardHelper cmd, KickstartData ksdata) {

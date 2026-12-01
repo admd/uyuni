@@ -1,4 +1,5 @@
 /*
+ * Copyright (c) 2026 SUSE LLC
  * Copyright (c) 2009--2010 Red Hat, Inc.
  *
  * This software is licensed to you under the GNU General Public License,
@@ -7,6 +8,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
@@ -25,7 +28,7 @@ import com.redhat.rhn.domain.errata.ErrataFactory;
 import com.redhat.rhn.domain.errata.ErrataFactoryTest;
 import com.redhat.rhn.frontend.context.Context;
 import com.redhat.rhn.testing.ActionHelper;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 
 import com.suse.manager.errata.advisorymap.ErrataAdvisoryMapManager;
 
@@ -42,12 +45,11 @@ import java.util.Locale;
 /**
  * ErrataDetailsSetupActionTest
  */
-public class ErrataDetailsSetupActionTest extends RhnBaseTestCase {
+public class ErrataDetailsSetupActionTest extends BaseTestCase {
 
     @BeforeEach
-    @Override
     public void setUp() throws Exception {
-        super.setUp();
+
 
         // Set the locale explicitly to check the dates in an known format
         Context.getCurrentContext().setLocale(Locale.US);
@@ -86,7 +88,7 @@ public class ErrataDetailsSetupActionTest extends RhnBaseTestCase {
         errata.addKeyword("test");
         Channel ch = ChannelFactoryTest.createTestChannel(sah.getUser().getOrg());
         ch.setUpdateTag("SLE-Module-Basesystem");
-        errata.addChannel(ch);
+        ch.addErrata(errata);
 
         ErrataFactory.save(errata);
 

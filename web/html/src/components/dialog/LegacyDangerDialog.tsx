@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { AsyncButton, Button } from "../buttons";
 import { Dialog, DialogProps } from "./LegacyDialog";
 
@@ -35,9 +41,9 @@ export function DangerDialog(props: Props) {
           title={props.submitText}
           icon={props.submitIcon}
           defaultType={btnClass}
-          action={() => {
-            props.onConfirmAsync?.(true);
+          action={async () => {
             jQuery("#" + props.id).modal("hide");
+            return await props.onConfirmAsync?.(true);
           }}
         />
       ) : null}

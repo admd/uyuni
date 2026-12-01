@@ -1,4 +1,10 @@
+<!--
+SPDX-FileCopyrightText: 2026 SUSE LLC
+
+SPDX-License-Identifier: MIT
+-->
+
 <multibuild>
-  <package>sles15sp7</package>
-  <package>leap160</package>
+  <package>uyuni</package>
+  <package>mlm</package>
 </multibuild>

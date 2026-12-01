@@ -1,3 +1,10 @@
+<%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="http://rhn.redhat.com/rhn" prefix="rhn" %>
 <%@ taglib uri="http://struts.apache.org/tags-bean" prefix="bean" %>
@@ -14,7 +21,7 @@
 
         <html:form method="post" styleClass="form-horizontal" action="/kickstart/KickstartPartitionEdit.do">
             <rhn:csrf />
-            <div class="form-group">
+            <div class="row">
                 <label class="col-md-3 control-label">
                     <rhn:required-field key="kickstart.partition.jsp.partitiondetails"/>:
                 </label>
@@ -22,7 +29,7 @@
                     <html:textarea styleClass="form-control" rows="6" cols="80" property="partitions"/>
                 </div>
             </div>
-            <div class="form-group">
+            <div class="row">
                 <div class="col-md-offset-3 offset-md-3 col-md-6">
                     <html:submit styleClass="btn btn-primary">
                         <bean:message key="kickstart.partition.jsp.update"/>

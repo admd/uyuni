@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -40,6 +42,7 @@ import com.redhat.rhn.domain.errata.AdvisoryStatus;
 import com.redhat.rhn.domain.errata.Errata;
 import com.redhat.rhn.domain.errata.ErrataFactory;
 import com.redhat.rhn.domain.errata.ErrataFactoryTest;
+import com.redhat.rhn.domain.kickstart.KickstartTestUtils;
 import com.redhat.rhn.domain.org.Org;
 import com.redhat.rhn.domain.org.OrgFactory;
 import com.redhat.rhn.domain.product.SUSEProduct;
@@ -88,6 +91,7 @@ import org.jmock.Mockery;
 import org.jmock.imposters.ByteBuddyClassImposteriser;
 import org.jmock.junit5.JUnit5Mockery;
 import org.jmock.lib.concurrent.Synchroniser;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -114,6 +118,11 @@ public class ChannelManagerTest extends BaseTestCaseWithUser {
         setThreadingPolicy(new Synchroniser());
         setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
     }};
+
+    @BeforeEach
+    public void setUp() throws Exception {
+        KickstartTestUtils.setupTestConfiguration(user);
+    }
 
     private static TaskomaticApi taskomaticApi;
 
@@ -167,7 +176,7 @@ public class ChannelManagerTest extends BaseTestCaseWithUser {
         OrgFactory.save(user.getOrg());
         ChannelFactory.save(channel);
         DataResult<ChannelTreeNode> dr = ChannelManager.vendorChannelTree(user, null);
-        assertNotEmpty(dr);
+        TestUtils.assertNotEmpty(dr);
     }
 
     @Test
@@ -179,7 +188,7 @@ public class ChannelManagerTest extends BaseTestCaseWithUser {
         OrgFactory.save(user.getOrg());
         ChannelFactory.save(channel);
         DataResult<ChannelTreeNode> dr = ChannelManager.myChannelTree(user, null);
-        assertNotEmpty(dr);
+        TestUtils.assertNotEmpty(dr);
     }
 
 
@@ -214,7 +223,7 @@ public class ChannelManagerTest extends BaseTestCaseWithUser {
         OrgFactory.save(user.getOrg());
         ChannelFactory.save(channel);
         DataResult<ChannelTreeNode> dr = ChannelManager.allChannelTree(user, null);
-        assertNotEmpty(dr);
+        TestUtils.assertNotEmpty(dr);
     }
 
     @Test
@@ -233,13 +242,13 @@ public class ChannelManagerTest extends BaseTestCaseWithUser {
         TestUtils.flushAndClearSession();
 
         DataResult<ChannelTreeNode> dr = ChannelManager.allChannelTree(user, null);
-        assertNotEmpty(dr);
+        TestUtils.assertNotEmpty(dr);
     }
 
     @Test
     public void testOwnedChannelsTree() {
         assertTrue(ChannelManager.ownedChannelsTree(UserTestUtils.createUser()).isEmpty());
-        assertNotEmpty(ChannelManager.ownedChannelsTree(user));
+        TestUtils.assertNotEmpty(ChannelManager.ownedChannelsTree(user));
     }
 
     @Test
@@ -253,7 +262,7 @@ public class ChannelManagerTest extends BaseTestCaseWithUser {
         ChannelFactory.save(channel);
 
         DataResult<ChannelTreeNode> dr = ChannelManager.retiredChannelTree(user, null);
-        assertNotEmpty(dr);
+        TestUtils.assertNotEmpty(dr);
     }
 
     @Test
@@ -261,7 +270,7 @@ public class ChannelManagerTest extends BaseTestCaseWithUser {
         Channel parent = ChannelFactoryTest.createBaseChannel(user);
         Channel child = ChannelFactoryTest.createTestChannel(user);
         child.setParentChannel(parent);
-        child = TestUtils.saveAndFlush(child);
+        TestUtils.saveAndFlush(child); //reassign variable if still needed
         parent = TestUtils.saveAndFlush(parent);
 
         List<Channel> dr =
@@ -305,7 +314,7 @@ public class ChannelManagerTest extends BaseTestCaseWithUser {
     public void testDeleteChannel() throws Exception {
         // thanks mmccune for the tip
         user.getOrg().addRole(RoleFactory.CHANNEL_ADMIN);
-        user.addToGroup(AccessGroupFactory.CHANNEL_ADMIN);
+        user.addToGroup(AccessGroupFactory.getChannelAdmin());
         user = TestUtils.saveAndFlush(user);
 
         Channel c = ChannelFactoryTest.createTestChannel(user);
@@ -317,7 +326,7 @@ public class ChannelManagerTest extends BaseTestCaseWithUser {
     @Test
     public void testDeleteClonedChannel() throws Exception {
         user.getOrg().addRole(RoleFactory.CHANNEL_ADMIN);
-        user.addToGroup(AccessGroupFactory.CHANNEL_ADMIN);
+        user.addToGroup(AccessGroupFactory.getChannelAdmin());
         user = TestUtils.saveAndFlush(user);
 
         Channel c = ChannelFactoryTest.createTestChannel(user);
@@ -333,7 +342,7 @@ public class ChannelManagerTest extends BaseTestCaseWithUser {
     @Test
     public void testDeleteChannelWithClones() throws Exception {
         user.getOrg().addRole(RoleFactory.CHANNEL_ADMIN);
-        user.addToGroup(AccessGroupFactory.CHANNEL_ADMIN);
+        user.addToGroup(AccessGroupFactory.getChannelAdmin());
         user = TestUtils.saveAndFlush(user);
 
         Channel c = ChannelFactoryTest.createTestChannel(user);
@@ -435,13 +444,13 @@ public class ChannelManagerTest extends BaseTestCaseWithUser {
 
         Channel c = ChannelTestUtils.createTestChannel(user);
         c.setName("A Channel");
-        c = TestUtils.saveAndReload(c);
+        TestUtils.saveAndReload(c); //reassign variable if still needed
         c = ChannelTestUtils.createTestChannel(user);
         c.setName("C Channel");
-        c = TestUtils.saveAndReload(c);
+        TestUtils.saveAndReload(c); //reassign variable if still needed
         c = ChannelTestUtils.createTestChannel(user);
         c.setName("B Channel");
-        c = TestUtils.saveAndReload(c);
+        TestUtils.saveAndReload(c); //reassign variable if still needed
 
         List<String> channelNames = ChannelManager.listBaseChannelsForSystem(user, s).stream()
                 .map(EssentialChannelDto::getName).toList();
@@ -816,7 +825,6 @@ public class ChannelManagerTest extends BaseTestCaseWithUser {
         clearSsm();
         SsmManager.addServersToSsm(user, new String[] {s.getId().toString()});
         ChannelFactory.commitTransaction();
-        commitHappened();
 
         // Ask for channels compatible with the new server's base
         List<EssentialChannelDto> compatibles = ChannelManager.listCompatibleBaseChannelsForChannel(user, c);
@@ -868,7 +876,7 @@ public class ChannelManagerTest extends BaseTestCaseWithUser {
         Map<Channel, Channel> children = ChannelManager.
                                 findCompatibleChildren(parent, parent1, user);
 
-        assertNotEmpty(children.keySet());
+        TestUtils.assertNotEmpty(children.keySet());
         assertEquals(child, children.keySet().iterator().next());
 
         // look for a a clone of a cloned channel
@@ -883,7 +891,7 @@ public class ChannelManagerTest extends BaseTestCaseWithUser {
         children = ChannelManager.
                 findCompatibleChildren(parent, parent2, user);
 
-        assertNotEmpty(children.keySet());
+        TestUtils.assertNotEmpty(children.keySet());
         assertEquals(child, children.keySet().iterator().next());
         assertEquals(child2, children.values().iterator().next());
     }
@@ -913,7 +921,7 @@ public class ChannelManagerTest extends BaseTestCaseWithUser {
 
         Map<Channel, Channel> children = ChannelManager.findCompatibleChildren(parent, parent1, user);
 
-        assertNotEmpty(children.keySet());
+        TestUtils.assertNotEmpty(children.keySet());
         assertEquals(child, children.keySet().iterator().next());
         assertEquals(child1, children.values().iterator().next());
 
@@ -982,11 +990,7 @@ public class ChannelManagerTest extends BaseTestCaseWithUser {
 
         c.addErrata(e);
 
-        c = TestUtils.saveAndReload(c);
-        e = TestUtils.saveAndReload(e);
-
-        bothP = TestUtils.saveAndReload(bothP);
-
+        TestUtils.flushAndClearSession();
 
         List<PackageDto> list = ChannelManager.listErrataPackages(c, e);
         assertEquals(list.size(), 1);
@@ -998,7 +1002,7 @@ public class ChannelManagerTest extends BaseTestCaseWithUser {
     @Test
     public void testListErrataNeedingResync() throws Exception {
 
-        user.addToGroup(AccessGroupFactory.CHANNEL_ADMIN);
+        user.addToGroup(AccessGroupFactory.getChannelAdmin());
         UserFactory.save(user);
 
         Channel ochan = ChannelFactoryTest.createTestChannel(user);
@@ -1030,7 +1034,7 @@ public class ChannelManagerTest extends BaseTestCaseWithUser {
      */
     @Test
     public void testListErrataNeedingResyncRetracted() throws Exception {
-        user.addToGroup(AccessGroupFactory.CHANNEL_ADMIN);
+        user.addToGroup(AccessGroupFactory.getChannelAdmin());
         UserFactory.save(user);
 
         Channel ochan = ChannelFactoryTest.createTestChannel(user);
@@ -1058,7 +1062,7 @@ public class ChannelManagerTest extends BaseTestCaseWithUser {
     @Test
     public void testListErrataPackagesForResync() throws Exception {
 
-        user.addToGroup(AccessGroupFactory.CHANNEL_ADMIN);
+        user.addToGroup(AccessGroupFactory.getChannelAdmin());
 
         Channel ochan = ChannelFactoryTest.createTestChannel(user);
         Channel cchan = ChannelFactoryTest.createTestClonedChannel(ochan, user);
@@ -1091,7 +1095,7 @@ public class ChannelManagerTest extends BaseTestCaseWithUser {
 
     @Test
     public void ensureForceBecomingCloneOfWorksOnClonedChannels() throws Exception {
-        user.addToGroup(AccessGroupFactory.CHANNEL_ADMIN);
+        user.addToGroup(AccessGroupFactory.getChannelAdmin());
         Channel origCh = ChannelFactoryTest.createTestChannel(user);
         Channel clonedCh = ChannelFactoryTest.createTestClonedChannel(origCh, user);
 
@@ -1107,7 +1111,7 @@ public class ChannelManagerTest extends BaseTestCaseWithUser {
 
     @Test
     public void ensureForceBecomingCloneOfWorksOnRegularChannels() throws Exception {
-        user.addToGroup(AccessGroupFactory.CHANNEL_ADMIN);
+        user.addToGroup(AccessGroupFactory.getChannelAdmin());
         Channel regularCh = ChannelFactoryTest.createTestChannel(user);
 
         assertFalse(regularCh.asCloned().isPresent());
@@ -1141,7 +1145,7 @@ public class ChannelManagerTest extends BaseTestCaseWithUser {
         child1.setOriginal(damagedChild2);
 
         child1 = TestUtils.saveAndFlush(child1);
-        parent1 = TestUtils.saveAndFlush(parent1);
+        TestUtils.saveAndFlush(parent1); //reassign variable if still needed
         damagedChild2 = TestUtils.saveAndFlush(damagedChild2);
         TestUtils.flushAndEvict(child1);
 

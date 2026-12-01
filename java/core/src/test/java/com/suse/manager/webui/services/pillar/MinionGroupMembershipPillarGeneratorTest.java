@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -43,10 +45,8 @@ public class MinionGroupMembershipPillarGeneratorTest extends BaseTestCaseWithUs
     protected MinionPillarGenerator minionGroupMembershipPillarGenerator =
             new MinionGroupMembershipPillarGenerator();
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         Config.get().setString("server.secret_key",
                 DigestUtils.sha256Hex(TestUtils.randomString()));
     }
@@ -65,7 +65,7 @@ public class MinionGroupMembershipPillarGeneratorTest extends BaseTestCaseWithUs
 
         assertTrue(map.containsKey("group_ids"));
         List<Long> groups = Arrays.asList((Long[]) map.get("group_ids"));
-        assertContains(groups, group.getId());
+        TestUtils.assertContains(groups, group.getId());
 
         assertTrue(map.containsKey("addon_group_types"));
         List<String> addonGroupTypes = Arrays.asList((String[]) map.get("addon_group_types"));
@@ -74,7 +74,7 @@ public class MinionGroupMembershipPillarGeneratorTest extends BaseTestCaseWithUs
                 minion.getAddOnEntitlements().stream().map(Entitlement::getLabel).toList();
 
         assertTrue(addonGroupTypes.containsAll(minionAddonEntitlements));
-        assertContains(addonGroupTypes, minion.getBaseEntitlement().getLabel());
+        TestUtils.assertContains(addonGroupTypes, minion.getBaseEntitlement().getLabel());
     }
 
 }

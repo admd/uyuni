@@ -1,3 +1,10 @@
+<!--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: 2026 SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+-->
+
 <project name="build-props">
   <property name="rhn-home" location="." />
 
@@ -98,9 +105,9 @@
             value="commons-beanutils commons-cli commons-codec commons-collections commons-digester commons-discovery
               commons-fileupload2-core commons-fileupload2-jakarta-servlet6 commons-io ${commons-lang}
               apache-commons-text/commons-text commons-logging ${commons-validator} ${hibernatedeps}
-              ${commons-compress} ${javamail} smtp jdom ${log4j-jars} oro redstone-xmlrpc-client redstone-xmlrpc
+              ${commons-compress} ${javamail} smtp jdom ${log4j-jars} redstone-xmlrpc-client redstone-xmlrpc
               ${struts-jars} ${tomcat-jars} ${postgresql-jdbc} quartz slf4j-api
-              velocity-engine-core simple-core" />
+              velocity-engine-core" />
 
   <!-- deps needed for testing, but required to build -->
   <property name="test.build.jar.dependencies" value="junit ${log4j-jars} regexp postgresql-jdbc" />
@@ -126,7 +133,7 @@
   <property name="suse-common-jars" value="jade4j jose4j salt-netapi-client spark-core spark-template-jade httpasyncclient prometheus-metrics-java/prometheus-metrics-exporter-common prometheus-metrics-java/prometheus-metrics-core prometheus-metrics-java/prometheus-metrics-config prometheus-metrics-java/prometheus-metrics-model prometheus-metrics-java/prometheus-metrics-exporter-servlet-jakarta prometheus-metrics-java/prometheus-metrics-exporter-httpserver prometheus-metrics-java/prometheus-metrics-exposition-textformats java-saml java-saml-core woodstox-core xmlsec stax2-api ${commons-jexl} ical4j ${product-common-jars} ${jaxb} ${jstl}" />
 
   <!-- SUSE extra dependencies: runtime only -->
-  <property name="suse-runtime-jars" value="${commons-lang} apache-commons-text/commons-text concurrentlinkedhashmap-lru slf4j/api ${product-runtime-jars} jctools/jctools-core" />
+  <property name="suse-runtime-jars" value="${commons-lang} apache-commons-text/commons-text concurrentlinkedhashmap-lru slf4j/api ${product-runtime-jars}" />
 
   <property name="install.build.jar.dependencies"
             value="ant ant/ant-junit ${ant-contrib.path} antlr4/antlr4-runtime ${jasper-jars} ${test.build.jar.dependencies}
@@ -139,8 +146,8 @@
             value="commons-beanutils commons-cli commons-codec commons-collections commons-digester commons-discovery
               commons-fileupload2-core commons-fileupload2-jakarta-servlet6 commons-io ${commons-lang}
               apache-commons-text/commons-text commons-logging ${commons-validator} ${hibernatedeps} ${commons-compress}
-              ${tomcat-jars} ${javamail} jdom jsch ${log4j-jars} oro redstone-xmlrpc-client redstone-xmlrpc
-              ${struts-jars} ${postgresql-jdbc} quartz ${suse-common-jars} velocity-engine-core simple-core snakeyaml
+              ${tomcat-jars} ${javamail} jdom jsch ${log4j-jars} redstone-xmlrpc-client redstone-xmlrpc
+              ${struts-jars} ${postgresql-jdbc} quartz ${suse-common-jars} velocity-engine-core snakeyaml
               ${commons-jexl}" />
 
   <property name="dist.jar.dependencies"
@@ -148,9 +155,9 @@
               commons-digester commons-discovery commons-fileupload2-core commons-fileupload2-jakarta-servlet6
               commons-io ${commons-lang} apache-commons-text/commons-text commons-logging ${commons-compress}
               ${commons-validator} ${hibernatedeps} ${jta} ${jaf} ${jasper-jars} ${javamail} ${jaxb} ${jstl} jdom
-              ${tomcat-jars} ${log4j-jars} redstone-xmlrpc-client redstone-xmlrpc oro quartz sitemesh ${struts-jars}
+              ${tomcat-jars} ${log4j-jars} redstone-xmlrpc-client redstone-xmlrpc quartz sitemesh ${struts-jars}
               ${postgresql-jdbc} snakeyaml ${suse-common-jars} ${suse-runtime-jars}
-              simple-core ${jcache} ${other-jars}" />
+              ${jcache} ${other-jars}" />
 
   <property name="taskomatic.jar.dependencies" value="${dist.jar.dependencies} jsch" />
 

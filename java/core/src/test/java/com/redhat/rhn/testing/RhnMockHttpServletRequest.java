@@ -9,6 +9,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -66,7 +68,7 @@ public class RhnMockHttpServletRequest implements HttpServletRequest {
     private int contentLength = -1;
     private Map<String, Object> attributes;
     private Map<String, String> headers;
-    private Map<String, String[]> parameters;
+    protected Map<String, String[]> parameters;
     private List<Locale> locales;
     private int port;
     private boolean secure;
@@ -606,6 +608,14 @@ public class RhnMockHttpServletRequest implements HttpServletRequest {
     @Override
     public String getContentType() {
         return contentType;
+    }
+
+    public void setContentType(String s) {
+        contentType = s;
+    }
+
+    public void setContentLength(int len) {
+        contentLength = len;
     }
 
     @Override

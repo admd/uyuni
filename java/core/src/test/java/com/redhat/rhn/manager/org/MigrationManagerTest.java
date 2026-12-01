@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -82,10 +84,8 @@ public class MigrationManagerTest extends BaseTestCaseWithUser {
     );
     private final MigrationManager migrationManager = new MigrationManager(serverGroupManager);
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
 
         // Create 2 orgs, each with multiple org admins
         origOrgAdmins.add(
@@ -265,7 +265,7 @@ public class MigrationManagerTest extends BaseTestCaseWithUser {
     public void testMigrateBootstrapServer() {
         User origOrgAdmin = origOrgAdmins.iterator().next();
         Server bootstrapServer = ServerFactoryTest.createUnentitledTestServer(origOrgAdmin,
-            true, ServerFactoryTest.TYPE_SERVER_NORMAL, getNow());
+            true, ServerFactoryTest.TYPE_SERVER_NORMAL, TestUtils.getNow());
         systemEntitlementManager.addEntitlementToServer(bootstrapServer, EntitlementManager.BOOTSTRAP);
 
         assertEquals(1, bootstrapServer.getEntitlements().size());

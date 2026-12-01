@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 package com.suse.manager.webui.menu;
 
@@ -44,6 +46,8 @@ import spark.utils.SparkUtils;
 public class MenuTree {
 
     private final AclFactory aclFactory;
+    // Reserved for future beta features - use with .withVisibility(betaEnabled) on menu items
+    @SuppressWarnings("unused")
     private boolean betaEnabled;
 
 
@@ -393,7 +397,10 @@ public class MenuTree {
                     .withDir("/rhn/manager/contentmanagement/project"))
             .addChild(new MenuItem("contentmanagement.nav.filters")
                     .withPrimaryUrl("/rhn/manager/contentmanagement/filters")
-                    .withDir("/rhn/manager/contentmanagement/filter"));
+                    .withDir("/rhn/manager/contentmanagement/filter"))
+            .addChild(new MenuItem("contentmanagement.nav.recurring")
+                    .withPrimaryUrl("/rhn/manager/contentmanagement/recurring")
+                    .withDir("/rhn/manager/contentmanagement/recurring"));
     }
 
     private MenuItem getAuditNode(User user, Map<String, Boolean> adminRoles) {
@@ -407,20 +414,14 @@ public class MenuTree {
                         .addChild(new MenuItem("SCAP Policies")
                                 .withPrimaryUrl("/rhn/manager/audit/scap/policies")
                                 .withDir("/rhn/manager/audit/scap/policies")
-                                .withDir("/rhn/manager/audit/scap/policy")
-                                .withBeta(true)
-                                .withVisibility(betaEnabled))
+                                .withDir("/rhn/manager/audit/scap/policy"))
                         .addChild(new MenuItem("SCAP Content")
                                 .withPrimaryUrl("/rhn/manager/audit/scap/content")
-                                .withDir("/rhn/manager/audit/scap/content")
-                                .withBeta(true)
-                                .withVisibility(betaEnabled))
+                                .withDir("/rhn/manager/audit/scap/content"))
                         .addChild(new MenuItem("Tailoring Files")
                                 .withPrimaryUrl("/rhn/manager/audit/scap/tailoring-files")
                                 .withDir("/rhn/manager/audit/scap/tailoring-files")
-                                .withDir("/rhn/manager/audit/scap/tailoring-file")
-                                .withBeta(true)
-                                .withVisibility(betaEnabled))
+                                .withDir("/rhn/manager/audit/scap/tailoring-file"))
                         .addChild(new MenuItem("XCCDF Diff").withPrimaryUrl("/rhn/audit/scap/Diff.do")
                                         .withAltUrl("/rhn/audit/scap/DiffSubmit.do"))
                         .addChild(new MenuItem("Advanced Search").withPrimaryUrl("/rhn/audit/scap/Search.do"))
@@ -544,6 +545,9 @@ public class MenuTree {
                             .withVisibility(adminRoles.get("satellite")))
                     .addChild(new MenuItem("Password Policy")
                             .withPrimaryUrl("/rhn/manager/admin/config/password-policy")
+                            .withVisibility(adminRoles.get("satellite")))
+                    .addChild(new MenuItem("Server Settings")
+                            .withPrimaryUrl("/rhn/manager/admin/config/server-settings")
                             .withVisibility(adminRoles.get("satellite"))))
             .addChild(new MenuItem("Hub Configuration")
                     .withVisibility(adminRoles.get("satellite"))

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -20,6 +22,7 @@ import org.apache.commons.lang3.builder.ToStringBuilder;
 
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 
 /**
@@ -57,5 +60,29 @@ public class ColumnFilter extends BaseListFilter {
     public String toString() {
         return new ToStringBuilder(this).append("Column Key", key).
                             append("Attribute", attr).toString();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        if (obj == null || getClass() != obj.getClass()) {
+            return false;
+        }
+        ColumnFilter other = (ColumnFilter) obj;
+        return Objects.equals(key, other.key) &&
+               Objects.equals(attr, other.attr);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(key, attr);
     }
 }

@@ -1,4 +1,10 @@
-import { Fragment, memo } from "react";
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
+import { memo } from "react";
 
 import _isEmpty from "lodash/isEmpty";
 
@@ -34,7 +40,7 @@ const environmentStatusEnum: EnvironmentStatusEnumType = {
 
 const EnvironmentView = memo((props: Props) => {
   return (
-    <Fragment>
+    <>
       <dl className="row">
         <dt className="col-3">{t("Label")}:</dt>
         <dd className="col-9">{props.environment.label}</dd>
@@ -70,7 +76,7 @@ const EnvironmentView = memo((props: Props) => {
           <dd className="col-9">{props.environment.builtTime}</dd>
         </dl>
       ) : null}
-    </Fragment>
+    </>
   );
 });
 

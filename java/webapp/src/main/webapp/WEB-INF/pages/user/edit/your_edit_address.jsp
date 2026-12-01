@@ -1,3 +1,10 @@
+<%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
 <%@ taglib uri="http://rhn.redhat.com/rhn" prefix="rhn" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib uri="http://struts.apache.org/tags-html" prefix="html" %>
@@ -24,7 +31,7 @@
                 <html:form action="/account/EditAddressSubmit" styleClass="form-horizontal">
                     <rhn:csrf />
                     <%@ include file="/WEB-INF/pages/common/fragments/user/edit_address_form.jspf" %>
-                    <div class="form-group">
+                    <div class="row">
                         <div class="col-sm-offset-3 offset-sm-3 col-sm-6">
                             <button type="submit" class="btn btn-primary">
                                 <bean:message key="button.update"/>
@@ -32,7 +39,6 @@
                         </div>
                     </div>
                     <html:hidden property="uid" value="${param.uid}"/>
-                    <html:hidden property="type"/>
                 </html:form>
             </div>
         </div>

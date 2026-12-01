@@ -1,3 +1,10 @@
+<%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
 <%@ taglib uri="http://rhn.redhat.com/rhn" prefix="rhn" %>
 <%@ taglib uri="http://rhn.redhat.com/tags/list" prefix="rl" %>
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
@@ -19,6 +26,16 @@
 <p><bean:message key="errata.all.jsp.summary"/></p>
 
 <c:set var="emptyListKey" value="erratalist.jsp.noerrata"/>
+<c:choose>
+  <c:when test="${displayCves}">
+    <c:set var="errataExportColumns"
+           value="errataAdvisoryType,advisoryName,advisorySynopsis,affectedSystemCount,updateDate,cveNames"/>
+  </c:when>
+  <c:otherwise>
+    <c:set var="errataExportColumns"
+           value="errataAdvisoryType,advisoryName,advisorySynopsis,affectedSystemCount,updateDate"/>
+  </c:otherwise>
+</c:choose>
 <%@ include file="/WEB-INF/pages/common/fragments/errata/relevant-errata-list.jspf" %>
 
 </body>

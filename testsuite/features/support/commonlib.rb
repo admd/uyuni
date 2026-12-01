@@ -1,5 +1,5 @@
 # Copyright (c) 2013-2026 SUSE LLC.
-# Licensed under the terms of the MIT license.
+# SPDX-License-Identifier: MIT
 
 require 'tempfile'
 require 'yaml'
@@ -9,6 +9,42 @@ require 'rubygems'
 require_relative 'kubernetes'
 require_relative 'constants'
 require_relative 'api_test'
+
+# Persistently switch the active Capybara session and app_host to a different
+# server. Unlike using_server, this does NOT revert automatically - it stays in
+# effect until the next switch_to_server/using_server call, or until a new feature
+# file begins (see the feature-scope Before hook in env.rb, which resets it back to
+# the hub). Capybara caches named sessions internally, so switching back to a host
+# that was already logged into reuses the same browser session (cookies, login
+# state) for free.
+def switch_to_server(host)
+  effective_host = host.nil? || host == 'server' ? 'server' : host
+  Capybara.session_name = effective_host == 'server' ? :default : effective_host
+  Capybara.app_host = "https://#{get_target(effective_host).full_hostname}"
+  $current_ui_host = effective_host
+end
+
+# Switch the active Capybara session and app_host to a different server for the
+# duration of the block, then restore the previous session, app_host, and host
+# tracking. Each server gets its own isolated browser session (separate
+# cookies, history), so two servers can be logged into simultaneously.
+#
+# Usage:
+#   using_server('server2') do
+#     visit('/rhn/YourRhn.do')
+#   end
+#   # previously-active session/app_host is restored after the block
+def using_server(host)
+  previous_session_name = Capybara.session_name
+  previous_app_host = Capybara.app_host
+  previous_ui_host = $current_ui_host
+  switch_to_server(host)
+  yield
+ensure
+  Capybara.session_name = previous_session_name
+  Capybara.app_host = previous_app_host
+  $current_ui_host = previous_ui_host
+end
 
 # Returns the current URL of the driver.
 #
@@ -28,12 +64,41 @@ def count_table_items
   items_label.split('of ')[1].strip
 end
 
+# Tells whether the run happens before the server has been deployed.
+#
+# @return [Boolean] True if the UYUNI_NOT_INSTALLED environment variable is set to 'true'.
+def uyuni_not_installed?
+  ENV['UYUNI_NOT_INSTALLED'] == 'true'
+end
+
+# Returns the protocol prefix used to reach the servers ('http://' in debug mode).
+def server_protocol
+  $debug_mode ? 'http://' : 'https://'
+end
+
+# Determines the product type (Uyuni or SUSE Manager), caching it in a file so that parallel runs against
+# the same server do not each open an SSH connection to detect it.
+#
+# @return [String, nil] The product name, or nil when UYUNI_NOT_INSTALLED is set.
+def product
+  return $product unless $product.nil?
+  return if uyuni_not_installed?
+
+  cache_file = "/tmp/product_#{get_target('server').full_hostname}"
+  cached = File.read(cache_file).strip if File.exist?(cache_file)
+  return $product = cached if ['Uyuni', 'SUSE Manager'].include?(cached)
+
+  $product = detect_product
+  # Write to a temp file and rename, so a concurrent process never reads a partial file
+  File.write("#{cache_file}.#{Process.pid}", $product)
+  File.rename("#{cache_file}.#{Process.pid}", cache_file)
+  $product
+end
+
 # Determines the product type (Uyuni or SUSE Manager) based on installed patterns, raises error if undetermined.
 #
 # @return [String] The product name.
-def product
-  return $product unless $product.nil?
-
+def detect_product
   patterns = { 'patterns-uyuni_server' => 'Uyuni', 'patterns-suma_server' => 'SUSE Manager' }
   server = get_target('server')
 
@@ -42,14 +107,14 @@ def product
     pod = get_pod_name('server', 'server')
     patterns.each do |pattern, name|
       _out, code = server.run_local("kubectl exec -n uyuni #{pod} -- rpm -q #{pattern}", check_errors: false)
-      return $product = name if code.zero?
+      return name if code.zero?
     end
   end
 
   # Check on the host or using traditional containerization (mgrctl)
   patterns.each do |pattern, name|
     _out, code = server.run("rpm -q #{pattern}", check_errors: false)
-    return $product = name if code.zero?
+    return name if code.zero?
   end
 
   raise NotImplementedError, 'Could not determine product'
@@ -75,6 +140,24 @@ def get_reverse_net(net)
   "#{a[2]}.#{a[1]}.#{a[0]}.in-addr.arpa"
 end
 
+# Returns true if a RepoMDError line timestamped at or after start_time (a "YYYY-MM-DD HH:MM:SS"
+# string from the target node's own clock) exists in the taskomatic log. The log lines carry
+# only an "HH:MM:SS" prefix (an optional leading date is ignored), so only the time of day is compared.
+# A line time more than 12 hours before the start time of day is taken as past midnight, which is
+# fine as long as the wait is much shorter than 12 hours. Comparing against a recorded start time
+# -- rather than tailing a fixed number of lines or lines after a line-count marker -- avoids
+# both stale matches from earlier in the log and missed matches if the log grows faster than a
+# fixed window can capture.
+def recent_taskomatic_repomd_error?(node, start_time)
+  to_seconds = ->(time) { time.split(':').map(&:to_i).then { |h, m, s| (h * 3600) + (m * 60) + s } }
+  start_seconds = to_seconds.call(start_time[/\d{2}:\d{2}:\d{2}\z/])
+  output, _code = node.run("grep RepoMDError #{TASKOMATIC_LOG_PATH} | tail -5", check_errors: false, exec_option: '--')
+  output.lines.any? do |line|
+    time = line[/\A(?:\d{4}-\d{2}-\d{2}[ T])?(\d{2}:\d{2}:\d{2})/, 1]
+    time && (diff = to_seconds.call(time) - start_seconds) && (diff >= 0 || diff < -43_200)
+  end
+end
+
 # Repeatedly executes a block raising an exception in case it is not finished within timeout seconds
 # or retries attempts, whichever comes first.
 # Exception will optionally contain the specified message and the result from the last block execution, if any, in case
@@ -86,6 +169,8 @@ def repeat_until_timeout(timeout: DEFAULT_TIMEOUT, retries: nil, message: nil, r
     last_result = nil
     # When we run the code coverage tracking tool together with our server, its performance decreases.
     timeout *= 2 if $code_coverage_mode
+    # Do not wait past the whole-run deadline: the run has to fail by itself, with its report, before it is killed
+    timeout = [run_time_left, 1].max.clamp(..timeout) if defined?(RUN_HARD_LIMIT) && RUN_HARD_LIMIT.positive?
     Timeout.timeout(timeout) do
       # HACK: Timeout.timeout might not raise Timeout::Error depending on the yielded code block
       # Pitfalls with this method have been long known according to the following articles:
@@ -94,9 +179,9 @@ def repeat_until_timeout(timeout: DEFAULT_TIMEOUT, retries: nil, message: nil, r
       # At the time of writing some of the problems described have been addressed.
       # However, at least https://bugs.ruby-lang.org/issues/15886 remains reproducible and code below
       # works around it by adding an additional check between loops
-      start = Time.new
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
       attempts = 0
-      while (Time.new - start <= timeout) && (retries.nil? || attempts < retries)
+      while Process.clock_gettime(Process::CLOCK_MONOTONIC) <= deadline && (retries.nil? || attempts < retries)
         last_result = yield
         attempts += 1
       end
@@ -119,31 +204,28 @@ end
 #
 # @param text1 [String] The first text to check for visibility.
 # @param text2 [String, nil] The second text to check for visibility (optional).
+# @param stopper [String, nil] Text that aborts the wait and makes the check fail if it shows up first (optional).
 # @param timeout [Integer] The maximum time to wait for the text to become visible (default: Capybara.default_max_wait_time).
 # @return [Boolean] Returns true if the text is visible, false otherwise.
-def check_text?(text1, text2: nil, timeout: Capybara.default_max_wait_time)
-  # WORKAROUND: Chrome 134+ raises Capybara::ElementNotFound, StaleElementReferenceError, or
-  # NoMethodError (CDP response type mismatch) during page navigation, bypassing Capybara's
-  # synchronize() retry mechanism. All three are caught and retried. All other exceptions still
-  # propagate. When text is stably absent, return false immediately so the page remains in a
-  # settled state (allowing screenshots on failure).
-  repeat_until_timeout(timeout: timeout) do
-    begin
-      return true if has_text?(text1, wait: timeout)
-      return true if !text2.nil? && has_text?(text2, wait: timeout)
+def check_text?(text1, text2: nil, stopper: nil, timeout: Capybara.default_max_wait_time)
+  # Rely on Capybara's (Playwright-backed) native auto-waiting instead of a hand-rolled
+  # polling loop: has_text? already polls the page until the text appears or `wait` elapses.
+  # When two candidates are given, OR them into a single Regexp so the whole `timeout` budget
+  # is shared across both instead of being spent sequentially on each one (the old loop waited
+  # 1s on text1 before ever looking at text2). Capybara.default_normalize_ws collapses
+  # whitespace for us. Regexp.union escapes both strings, so regex metacharacters stay literal.
+  wanted = text2.nil? ? text1 : Regexp.union(text1, text2)
+  return has_text?(wanted, wait: timeout) if stopper.nil?
 
-      return false # text not found, page was stable - exit without looping
-    rescue Capybara::ElementNotFound,
-           Selenium::WebDriver::Error::StaleElementReferenceError,
-           Selenium::WebDriver::Error::NoSuchElementError,
-           NoMethodError
+  # A stopper is the opposite of text2: it must NOT appear. Race it against the wanted text in a
+  # single Regexp so the timeout stays a shared budget and we give up as soon as the stopper shows
+  # up, instead of burning the whole timeout waiting for a text that will never come.
+  return false unless has_text?(Regexp.union(wanted, stopper), wait: timeout)
 
-      # page mid-navigation, let it settle and retry
-      sleep 2
-    end
-  end
-  false
-rescue Timeout::Error
+  # Both may be on the page by now; the wanted text wins, as in the pre-Playwright loop.
+  has_text?(wanted, wait: 0)
+rescue Capybara::ElementNotFound, NoMethodError
+  # Page was mid-navigation / driver transiently unusable: treat as "not found".
   false
 end
 
@@ -161,12 +243,34 @@ end
 
 # This Ruby function refreshes the current page and handles any modal not found errors.
 def refresh_page
+  # A bare reload usually fires no JS prompt, so bound the wait: the Playwright driver passes
+  # this straight to the modal future and value!(nil) would otherwise block forever.
+  accept_prompt(wait: REFRESH_DIALOG_WAIT) do
+    execute_script 'window.location.reload()'
+  end
+rescue Capybara::ModalNotFound
+  # no beforeunload dialog appeared - page reloaded normally
+end
+
+#
+# Waits for any page transition triggered by a preceding click to complete.
+# Handles both Senna SPA transitions (.senna-loading) and hard navigations.
+#
+def wait_for_page_transition
+  # Grace period: both the Senna loading class and a hard navigation are set up
+  # asynchronously after the click (e.g. React fires an API call before bouncing
+  # window.location). Without this, both checks below pass vacuously against the
+  # old, already-loaded page.
+  sleep 0.3
   begin
-    accept_prompt do
-      execute_script 'window.location.reload()'
-    end
-  rescue Capybara::ModalNotFound
-    # ignored
+    warn 'Timeout: Waiting AJAX transition' unless has_no_css?('.senna-loading', wait: 20)
+  rescue StandardError => e
+    $stdout.puts e.message # context may be destroyed mid-check by a hard navigation
+  end
+  begin
+    page.driver.with_playwright_page { |pw_page| pw_page.wait_for_load_state(state: 'load', timeout: 30_000) }
+  rescue Playwright::Error
+    # No navigation occurred, or the page is already loaded -- acceptable
   end
 end
 
@@ -176,26 +280,40 @@ end
 # @param locator [String] (optional) The locator for the button element.
 # @param options [Hash] (optional) Additional options for the click_button method.
 def click_button_and_wait(locator = nil, **options)
-  click_button(locator, **options)
   begin
-    warn 'Timeout: Waiting AJAX transition (click link)' unless has_no_css?('.senna-loading', wait: 20)
-  rescue StandardError => e
-    $stdout.puts e.message # Skip errors related to .senna-loading element
+    click_button(locator, **options)
+  rescue Playwright::Error => e
+    raise unless e.message.include?('Timeout') && locator
+
+    warn "click_button_and_wait: Playwright action timeout for '#{locator}' -- waiting for page load to complete"
+    page.driver.with_playwright_page { |pw_page| pw_page.wait_for_load_state(state: 'load', timeout: 60_000) }
   end
+  wait_for_page_transition
 end
 
 #
 # Clicks on a link and waits for any AJAX transition to complete.
 #
 # @param locator [String, nil] The locator for the link to click.
+# @param force [Boolean] When true, uses Playwright force-click (bypasses overlay/actionability
+#   checks). Useful for <a> elements styled as buttons where the standard click is intercepted.
 # @param options [Hash] Additional options for the click action.
-def click_link_and_wait(locator = nil, **options)
-  click_link(locator, **options)
-  begin
-    warn 'Timeout: Waiting AJAX transition (click link)' unless has_no_css?('.senna-loading', wait: 20)
-  rescue StandardError => e
-    $stdout.puts e.message # Skip errors related to .senna-loading element
+def click_link_and_wait(locator = nil, force: false, **options)
+  if force && locator
+    page.driver.with_playwright_page do |pw_page|
+      pw_page.get_by_role('link', name: locator, exact: false).first.click(force: true)
+    end
+  else
+    begin
+      click_link(locator, **options)
+    rescue Playwright::Error => e
+      # The element was re-rendered (e.g. a React tab) between lookup and click: look it up again, once
+      raise unless e.message.include?('not attached to the DOM')
+
+      click_link(locator, **options)
+    end
   end
+  wait_for_page_transition
 end
 
 #
@@ -212,14 +330,19 @@ def click_link_or_button_and_wait(locator = nil, **options)
   end
 end
 
-# Capybara Node Element extension to override click method, clicking and then waiting for ajax transition
+# Capybara Node Element extension to override click method,
+# clicking and then waiting for the Senna SPA transition to complete
 module CapybaraNodeElementExtension
   def click
     super
+    # Senna adds .senna-loading asynchronously after the click.
+    # Wait a short moment for it to appear (it may legitimately never
+    # appear for non-navigating clicks), then wait for it to be gone.
+    has_css?('.senna-loading', wait: 1)
     begin
       warn 'Timeout: Waiting AJAX transition (click link)' unless has_no_css?('.senna-loading', wait: 20)
     rescue StandardError => e
-      $stdout.puts e.message # Skip errors related to .senna-loading element
+      $stdout.puts e.message
     end
   end
 end
@@ -257,7 +380,7 @@ end
 def suse_host?(name, runs_in_container: true)
   node = get_target(name)
   os_family = runs_in_container ? node.os_family : node.local_os_family
-  %w[sles opensuse opensuse-tumbleweed opensuse-leap sle-micro suse-microos opensuse-leap-micro].include? os_family
+  %w[sles opensuse opensuse-tumbleweed opensuse-leap sle-micro sl-micro suse-microos opensuse-leap-micro].include? os_family
 end
 
 # Determines if the given host name is a SLE/SL Micro host.
@@ -289,11 +412,20 @@ def transactional_system?(name, runs_in_container: true)
   slemicro_host?(name, runs_in_container: runs_in_container) || leapmicro_host?(name, runs_in_container: runs_in_container)
 end
 
+# Checks if the given host is a transactional system, guarding for hosts that
+# may not be configured in the current topology.
+#
+# @param host [String] host role to check (e.g. 'server', 'server2', 'proxy2')
+# @return [Boolean] Returns true if the host is transactional
+def host_transactional?(host)
+  ENV_VAR_BY_HOST.key?(host) && ENV.key?(ENV_VAR_BY_HOST[host]) && transactional_system?(host, runs_in_container: false)
+end
+
 # Checks if the 'proxy' host is a transactional system
 #
 # @return [Boolean] Returns true if the proxy is transactional
 def suse_proxy_transactional?
-  ENV.key?(ENV_VAR_BY_HOST['proxy']) && transactional_system?('proxy', runs_in_container: false)
+  host_transactional?('proxy')
 end
 
 # Checks if the 'proxy' host is a is non-transactional
@@ -321,6 +453,41 @@ def deb_host?(name)
   %w[debian ubuntu].include? os_family
 end
 
+# Extracts a file from a host and attaches it to a file upload field of the current page.
+# The temporary directory is removed in the After hook.
+#
+# @param remote_file [String] the path of the file on the host
+# @param host [String] the host name
+# @param field [String] the locator of the file upload field
+def attach_remote_file(remote_file, host, field)
+  attach_dir = Dir.mktmpdir('attach')
+  (@attach_dirs ||= []) << attach_dir
+  local_file = File.join(attach_dir, File.basename(remote_file))
+  raise ScriptError, "Extraction of #{remote_file} from #{host} failed" unless file_extract(get_target(host), remote_file, local_file)
+
+  attach_file(field, local_file)
+end
+
+# Determines the major version of the operating system of a given host name.
+#
+# @param name [String] the host name to check
+# @return [Integer] the major version, for example 10 for Rocky Linux 10.0
+# @raise [ScriptError] if the OS version of the host is unknown
+def os_major_version(name)
+  major = get_target(name).os_version.to_s[/\A\d+/]
+  raise ScriptError, "Cannot determine the OS major version of #{name}" if major.nil?
+
+  major.to_i
+end
+
+# Determines if the Red Hat-like minion is deployed and runs the given major version or a newer one.
+#
+# @param ver [Integer] the minimum major version, for example 10 for Rocky Linux 10
+# @return [Boolean] true if the Red Hat-like minion runs that major version or a newer one
+def rhlike_minion_version_equals_or_higher?(ver = 10)
+  ENV.key?(get_env_var_with_fallback('rhlike_minion')) && os_major_version('rhlike_minion') >= ver.to_i
+end
+
 # Checks if a repository exists.
 #
 # @param repo [String] The name of the repository to check.
@@ -344,10 +511,20 @@ def generate_repository_name(repo_url)
   repo_name.sub!(%r{http://(download.suse.de|download.opensuse.org|minima-mirror-ci-bv.mgr.*|.*compute.internal)/ibs/Devel:/Galaxy:/Manager:/}, '')
   repo_name.sub!(%r{http://(download.suse.de|download.opensuse.org|minima-mirror-ci-bv.mgr.*|.*compute.internal)/SUSE:/Maintenance:/}, '')
   repo_name.sub!(%r{http://(download.suse.de|download.opensuse.org|minima-mirror-ci-bv.mgr.*|.*compute.internal)/ibs/SUSE:/SLE-15:/Update:/Products:/MultiLinuxManagerTools/images/repo/}, '')
+  repo_name.sub!(%r{http://(download.suse.de|download.opensuse.org|minima-mirror-ci-bv.mgr.*|.*compute.internal)/ibs/SUSE:/SLFO:/Products:/MultiLinuxManagerTools:/PullRequest:/}, 'PR')
+  repo_name.sub!(%r{http://(download.suse.de|download.opensuse.org|minima-mirror-ci-bv.mgr.*|.*compute.internal)/ibs/SUSE:/SLFO:/Products:/MultiLinuxManagerTools:/}, '')
   repo_name.sub!(%r{http://(download.suse.de|download.opensuse.org|minima-mirror-ci-bv.mgr.*|.*compute.internal)/ibs/SUSE:/}, '')
   repo_name.gsub!('/', '_')
   repo_name.gsub!(':', '_')
   repo_name[0...64] # HACK: Due to the 64 characters size limit of a repository label
+end
+
+# Get the channel a spacewalk-repo-sync process is synchronizing
+#
+# @param process [String] A line of the output of "ps axo pid,cmd"
+# @return [String, nil] The label of the channel, or nil if the line synchronizes no channel
+def reposync_channel(process)
+  process[/\s(?:--channel|-c)[ =](\S+)/, 1]
 end
 
 # Kill spacewalk-repo-sync execution for a given channel
@@ -356,23 +533,136 @@ end
 def kill_reposync_for_channel(channel)
   time_spent = 0
   checking_rate = 5
+  node = get_target('server')
+  killed_pid = nil
   repeat_until_timeout(timeout: 60, message: 'Some reposync processes were not killed properly', dont_raise: true) do
-    command_output, _code = get_target('server').run('ps axo pid,cmd | grep spacewalk-repo-sync | grep -v grep', verbose: true, check_errors: false)
-    process = command_output.split("\n")[0]
-    channel_synchronizing = process.split[5].strip
+    command_output, _code = node.run('ps axo pid,cmd | grep spacewalk-repo-sync | grep -v grep', verbose: true, check_errors: false)
+    processes = command_output.split("\n").reject { |line| line.strip.empty? }
+    process = processes.find { |line| reposync_channel(line) == channel }
     if process.nil?
+      other_channels = processes.map { |line| reposync_channel(line) }.compact
+      log "Warning: Repo-sync processes running for the channels #{other_channels.join(', ')}." unless other_channels.empty?
       log "#{time_spent / 60} minutes waiting for '#{channel}' channel to start its repo-sync processes." if ((time_spent += checking_rate) % 60).zero?
       sleep checking_rate
       next
-    elsif channel_synchronizing == channel
-      pid = process.split[0]
-      get_target('server').run("kill #{pid}", verbose: true, check_errors: false)
-      log "Reposync of channel #{channel} killed"
-      break
-    else
-      log "Warning: Repo-sync process for channel '#{channel_synchronizing}' running."
     end
+
+    killed_pid = process.split[0]
+    node.run("kill #{killed_pid}", verbose: true, check_errors: false)
+    break
   end
+  return if killed_pid.nil?
+
+  # The wait is done outside of the loop above on purpose: that loop swallows any error,
+  # while a zypp lock that is never released has to fail the scenario
+  wait_for_reposync_termination(node, killed_pid)
+  log "Reposync of channel #{channel} killed"
+end
+
+# Wait until a killed spacewalk-repo-sync and the zypper it spawned are really gone
+#
+# Killing spacewalk-repo-sync only signals the Python process: the zypper it spawned to
+# refresh the metadata keeps running for some moments and keeps the zypp lock. A new
+# spacewalk-repo-sync started while that lock is held dies immediately with
+# "RepoMDError: Cannot access repository", which leaves the channel empty.
+#
+# @param node [RemoteNode] The server node
+# @param pid [String] The PID of the spacewalk-repo-sync process that was killed
+def wait_for_reposync_termination(node, pid)
+  repeat_until_timeout(timeout: 120, message: "The spacewalk-repo-sync process #{pid} is still running after being killed") do
+    _output, code = node.run("kill -0 #{pid}", check_errors: false)
+    break if code.nonzero?
+
+    sleep 2
+  end
+  wait_for_zypp_lock_release(node)
+end
+
+# Wait until no zypper is running on a node and the zypp lock is free
+#
+# The zypper spawned by a reposync can still be starting up when we look, so the node has
+# to come back idle several times in a row before we conclude the lock is free.
+#
+# @param node [RemoteNode] The node to check
+def wait_for_zypp_lock_release(node)
+  settled_checks = 0
+  repeat_until_timeout(timeout: 300, message: 'The zypp lock is still held, a new reposync would fail immediately') do
+    settled_checks = zypp_locked?(node) ? 0 : settled_checks + 1
+    break if settled_checks >= 3
+
+    sleep 2
+  end
+end
+
+# Check whether zypper is running on a node, or the zypp lock is held by a process still alive
+#
+# The reposync uses its own zypper root, so its lock file is not the system one.
+#
+# @param node [RemoteNode] The node to check
+# @return [Boolean] Whether the zypp lock is taken
+def zypp_locked?(node)
+  _output, code = node.run('pgrep -x zypper > /dev/null', check_errors: false)
+  return true if code.zero?
+
+  ZYPP_LOCK_FILES.any? { |lock_file| zypp_lock_file_held?(node, lock_file) }
+end
+
+# Check whether a zypp lock file holds the PID of a process that is still alive
+#
+# A lock file left behind holds a PID that is already gone, and its first line is not
+# necessarily a PID at all, so its content is validated before being used. Zero is rejected
+# along with the rest: "kill -0 0" signals our own process group and would always succeed.
+#
+# @param node [RemoteNode] The node to check
+# @param lock_file [String] The path of the zypp lock file
+# @return [Boolean] Whether the lock file is held
+def zypp_lock_file_held?(node, lock_file)
+  content, code = node.run("head -n 1 #{lock_file}", check_errors: false)
+  pid = content.to_s.strip
+  return false unless code.zero? && pid.match?(/\A[1-9]\d*\z/)
+
+  _output, alive = node.run("kill -0 #{pid}", check_errors: false)
+  alive.zero?
+end
+
+# Check whether a failed synchronization was blocked by the zypp lock
+#
+# The lock is the reason to retry, so the lock state is what decides. The output is only
+# looked at as well to cover the window where the lock is released between the failure and
+# the check.
+#
+# @param node [RemoteNode] The node the synchronization ran on
+# @param output [String] The output of the failed synchronization
+# @return [Boolean] Whether the synchronization is worth retrying
+def blocked_by_zypp_lock?(node, output)
+  zypp_locked?(node) || ZYPP_LOCK_FAILURE_MARKERS.any? { |marker| output.to_s.include?(marker) }
+end
+
+# Synchronize a channel with spacewalk-repo-sync, restricted to a list of packages
+#
+# A synchronization blocked by the zypp lock fails in no time, so it is worth retrying.
+# Any other failure is raised: a channel that stays empty makes every scenario using its
+# packages fail much later, with a symptom that says nothing about the synchronization.
+#
+# @param channel [String] The label of the channel to synchronize
+# @param packages [Array<String>] The packages to include in the synchronization
+# @return [String] The output of the synchronization
+def sync_channel_including_packages(channel, packages)
+  raise ScriptError, "No package to include in the synchronization of channel #{channel}" if packages.nil? || packages.empty?
+
+  node = get_target('server')
+  append_includes = packages.map { |pkg| "--include #{pkg}" }.join(' ')
+  output = nil
+  3.times do |attempt|
+    output, code = node.run("spacewalk-repo-sync -c #{channel} #{append_includes}", check_errors: false, verbose: true)
+    return output if code.zero?
+
+    raise ScriptError, "Synchronization of channel #{channel} failed:\n#{output}" unless blocked_by_zypp_lock?(node, output)
+
+    log "Attempt #{attempt + 1} to synchronize #{channel} found the zypp lock held, waiting for it to be released"
+    wait_for_zypp_lock_release(node)
+  end
+  raise ScriptError, "Synchronization of channel #{channel} lost the race for the zypp lock on every attempt:\n#{output}"
 end
 
 # Update the URL for a given repository
@@ -422,7 +712,7 @@ def extract_logs_from_node(node, host)
     raise ScriptError, 'Download log archive failed' unless success
   rescue Errno::ECONNRESET
     $stdout.puts "⚠️ WARN: Skipping log extraction for node #{host} due to connection reset."
-  rescue RuntimeError => e
+  rescue RuntimeError, ScriptError => e
     $stdout.puts e.message
   end
 end
@@ -433,6 +723,19 @@ end
 # @return [String] The result from the SQL query.
 def reportdb_server_query(query)
   "echo \"#{query}\" | spacewalk-sql --reportdb --select-mode -"
+end
+
+# Runs a single-value query (no double quotes in it) against the reportdb of a server.
+#
+# @param query [String] The SQL query, returning one row with one column.
+# @param host [String] The server to query.
+# @return [String] The value, stripped ('' when the query returned no row).
+def reportdb_value(query, host: 'server')
+  output, _code = get_target(host).run("#{reportdb_server_query(query)} 2>/dev/null", check_errors: false)
+  lines = output.lines.map(&:strip)
+  separator = lines.index { |line| line.match?(/^-+$/) }
+  value = separator && lines[separator + 1]
+  value.nil? || value.match?(/^\(\d+ rows?\)$/) ? '' : value
 end
 
 # Retrieves the uptime of a given host.
@@ -460,9 +763,10 @@ end
 # Returns the system ID of the given node.
 #
 # @param [Node] node The node object representing the system.
+# @param [String] mgr_server The SUSE Manager server to query ('server', 'server2', 'server3'). Defaults to 'server'.
 # @return [String] The system ID.
-def get_system_id(node)
-  result = $api_test.system.search_by_name(node.full_hostname)
+def get_system_id(node, mgr_server: 'server')
+  result = api_client_for(mgr_server).system.search_by_name(node.full_hostname)
   raise "No system found for hostname: #{node.full_hostname}" unless result.any?
 
   result.first['id']
@@ -567,32 +871,33 @@ end
 # TODO: don't hardcode anymore the names in the private network once we have them in .bashrc
 #
 # @param host [String] The name of the host.
+# @param mgr_server [String] The SUSE Manager server managing this host ('server', 'server2', 'server3'). Defaults to 'server'.
 # @return [String] The system name.
-def get_system_name(host)
+def get_system_name(host, mgr_server: 'server')
   case host
   # The PXE boot minion and the terminals are not directly accessible on the network,
-  # therefore they are not represented by a RemoteNode
+  # therefore, they are not represented by a RemoteNode
   when 'pxeboot_minion'
-    output, _code = get_target('server').run('salt-key')
+    output, _code = get_target(mgr_server).run('salt-key')
     system_name =
       output.split.find do |word|
         word.match?(/example.Intel-Genuine-None-/) || word.match?(/example.pxeboot-/) || word.match?(/example.Intel/) || word.match?(/pxeboot-/)
       end
     system_name = 'pxeboot.example.org' if system_name.nil?
-  when 'sle15sp6_terminal'
-    output, _code = get_target('server').run('salt-key')
+  when 'sles15sp6_terminal'
+    output, _code = get_target(mgr_server).run('salt-key')
     system_name =
       output.split.find do |word|
-        word.match?(/example.sle15sp6terminal-/)
+        word.match?(/example.sles15sp6terminal-/) || word.match?(/example.HP-ProLiantDL360Gen9-/)
       end
-    system_name = 'sle15sp6terminal.example.org' if system_name.nil?
-  when 'sle15sp7_terminal'
-    output, _code = get_target('server').run('salt-key')
+    system_name = 'sles15sp6terminal.example.org' if system_name.nil?
+  when 'sles15sp7_terminal'
+    output, _code = get_target(mgr_server).run('salt-key')
     system_name =
       output.split.find do |word|
-        word.match?(/example.sle15sp7terminal-/)
+        word.match?(/example.sles15sp7terminal-/) || word.match?(/example.HP-ProLiantDL580Gen9-/)
       end
-    system_name = 'sle15sp7terminal.example.org' if system_name.nil?
+    system_name = 'sles15sp7terminal.example.org' if system_name.nil?
   else
     begin
       node = get_target(host)
@@ -612,7 +917,7 @@ end
 # @return [String] The MAC address of the host.
 def get_mac_address(host)
   if host == 'pxeboot_minion'
-    mac = ENV.fetch('PXEBOOT_MAC', nil)
+    mac = $pxeboot_mac
   else
     node = get_target(host)
     output, _code = node.run('ip link show dev eth1')
@@ -656,6 +961,7 @@ def channel_timeout(channel)
 
   timeout = TIMEOUT_BY_CHANNEL_NAME[channel]
   timeout *= 2 if $code_coverage_mode
+  timeout *= 2 if $is_cloud_provider
   timeout
 end
 
@@ -681,15 +987,17 @@ end
 # This method handles the lifecycle of channel synchronization by:
 # 1 Initializing shared context variables (idempotent).
 # 2 Calculating a cumulative timeout: Sum of (channel_timeouts) + 900s flat margin.
-# 3 Polling the system until packages are downloaded or the timeout expires.
+# 3 Polling the system until packages are downloaded and the channel metadata exists, or the timeout expires.
 # 4 Updating a global 'channels_timeout' budget used by the step solving packages dependencies for each channel
 #
 # @param channels [String, Array<String>] A single channel name or an array of channel names.
 # @param label [String] A descriptive name (e.g., parent channel name) for logging.
+# @param host [String] The target node running the reposync (defaults to the SUMA server; pass a
+#   peripheral role, e.g. 'server2', to verify an ISS-synced channel there instead).
 # @param margin [Integer] The time buffer in seconds to add to the timeout (e.g., 900 for a standard, 0 for custom/PTF).
 #
 # @return [void]
-def wait_for_channels(channels, label, margin: 900)
+def wait_for_channels(channels, label, host: 'server', margin: 900)
   channels = Array(channels).clone
   # --- Context Initialization ---
   add_context('channels_timeout', 0) if get_context('channels_timeout').nil?
@@ -706,35 +1014,63 @@ def wait_for_channels(channels, label, margin: 900)
 
   # --- Execution Loop ---
   begin
-    repeat_until_timeout(timeout: timeout, message: "Sync failed for #{label}") do
+    repeat_until_timeout(timeout: timeout, message: "Sync failed for #{label}", report_result: true) do
       # Remove channels from the local tracking list as they complete
-      channels.reject! { |c| channel_packages_are_downloaded?(c) }
+      channels.reject! { |c| channel_packages_are_downloaded?(c, host) }
       break if channels.empty?
 
       if ((time_spent += checking_rate) % 60).zero?
         log "#{time_spent / 60}m / #{timeout / 60}m waiting for #{label} synchronization"
       end
       sleep checking_rate
+      "channels #{channels.join(', ')} not synced: packages not downloaded or metadata missing on #{host}"
     end
   rescue StandardError => e
     log "Failed channels for #{label}: #{channels}. #{e.message}"
+    missing = channels.select { |c| c.include?('custom_channel') && !channel_metadata_present?(c, host) }
+    unless missing.empty?
+      paths = missing.map { |c| "/var/cache/rhn/repodata/#{c}/#{channel_metadata_file(c)}" }
+      e = e.class.new("#{e.message} (missing on #{host}: #{paths.join(', ')})")
+    end
     # Cleanup: Remove failed channels from the solving queue
     add_context('channels_to_wait_solv_file', get_context('channels_to_wait_solv_file') - channels)
     add_context('channels_failed_downloading', get_context('channels_failed_downloading') + channels)
     # Credit the remaining time budget to the global channels timeout
     add_context('channels_timeout', get_context('channels_timeout') + (timeout - time_spent))
-    raise unless $build_validation
+    raise e unless $build_validation
   else
     # Success: Add the "saved" time from this run to the global channels timeout
     add_context('channels_timeout', get_context('channels_timeout') + (timeout - time_spent))
   end
 end
 
+# Check that the repository metadata of a channel has been generated on the given host
+#
+# @param channel_name [String] the label of the channel
+# @param host [String] the target node
+# @return [Boolean] true if the metadata file of the channel exists and is not empty
+def channel_metadata_present?(channel_name, host)
+  repodata = "/var/cache/rhn/repodata/#{channel_name}"
+  check = channel_metadata_file(channel_name) == 'Release' ? "test -s #{repodata}/Release && test -e #{repodata}/Packages" : "test -f #{repodata}/repomd.xml"
+  _out, code = get_target(host).run(check, check_errors: false)
+  code.zero?
+end
+
+# Name of the file proving the repository metadata of a channel was generated
+#
+# @param channel_name [String] the label of the channel
+# @return [String] 'Release' for the custom channel of a Debian-based client, 'repomd.xml' otherwise
+def channel_metadata_file(channel_name)
+  client = channel_name.delete_prefix('custom_channel_')
+  channel_name.start_with?('custom_channel_') && ENV_VAR_BY_HOST.key?(client) && ENV.key?(ENV_VAR_BY_HOST[client]) && deb_host?(client) ? 'Release' : 'repomd.xml'
+end
+
 # This method checks if the channel with the given label has been fully synced
 #
 # @param channel_name [String] the label of the channel to check
+# @param host [String] the target node whose reposync log is inspected
 # @return [Boolean] true if the synchronization is completed, false otherwise
-def channel_packages_are_downloaded?(channel_name)
+def channel_packages_are_downloaded?(channel_name, host = 'server')
   if channel_name.include?('custom_channel')
     client = channel_name.delete_prefix('custom_channel_')
     if client == 'monitoring_server'
@@ -744,7 +1080,7 @@ def channel_packages_are_downloaded?(channel_name)
       monitoring_base_channel = BASE_CHANNEL_BY_CLIENT[product][client]
       matching_minions = BASE_CHANNEL_BY_CLIENT[product].select { |k, v| k.end_with?('_minion') && v == monitoring_base_channel }.keys
       return true if matching_minions.none? { |c| $custom_repositories[c] }
-    elsif $custom_repositories[client].nil?
+    elsif custom_repositories_for(client).nil?
       return true
     end
   end
@@ -759,8 +1095,15 @@ def channel_packages_are_downloaded?(channel_name)
   #  * copying from container: copier: get: "/var/log/rhn/reposync.log": copying /var/log/rhn/reposync.log: archive/tar: write too long
   # (ScriptError)
   #
-  get_target('server').run('cp /var/log/rhn/reposync.log /tmp/testsuite_reposync_check.log')
-  get_target('server').extract('/tmp/testsuite_reposync_check.log', log_tmp_file)
+  temporal_file_log = '/var/log/rhn/testsuite_reposync_check.log'
+  # check_errors: false because reposync.log may not exist yet early in a sync;
+  # that's a "not downloaded yet" poll result, not a fatal error worth aborting the wait for.
+  _out, code = get_target(host).run("cp /var/log/rhn/reposync.log #{temporal_file_log}", check_errors: false)
+  unless code.zero?
+    log "DEBUG: reposync.log not yet available on #{host} (cp exit code #{code})."
+    return false
+  end
+  get_target(host).extract(temporal_file_log, log_tmp_file)
   unless File.exist?(log_tmp_file) && !File.empty?(log_tmp_file)
     log "DEBUG: Log file #{log_tmp_file} is missing or empty."
     return false
@@ -779,9 +1122,19 @@ def channel_packages_are_downloaded?(channel_name)
       break
     end
 
+    # spacewalk-repo-sync logs the completion message whatever the outcome of the
+    # synchronization, so an error here still counts as completed
+    log "WARN: Error while synchronizing #{channel_name} at line #{i + 1}: #{line.strip}" if line.include?('ERROR') || line.include?('RepoMDError')
+
     next unless line.include?('Sync of channel completed.')
 
     log "DEBUG: Found 'Sync of channel completed.' for #{channel_name} at line #{i + 1}."
+    # Only custom channels are checked: that is the case that failed (metadata generated after the sync,
+    # clients got a 403/404 on repomd.xml); vendor channels are not verified to always have repodata.
+    if channel_name.include?('custom_channel') && !channel_metadata_present?(channel_name, host)
+      log "DEBUG: #{channel_name} is synced but its #{channel_metadata_file(channel_name)} is missing on #{host}."
+      return false
+    end
     log "SUCCESS: #{channel_name} is fully synchronized."
     return true
   end
@@ -789,16 +1142,44 @@ def channel_packages_are_downloaded?(channel_name)
   false
 end
 
+# Return the child channels an activation key should carry for the given client,
+# excluding the proxy/server channels that don't belong to the client's role.
+def child_channels_for_activation_key(client, base_channel_label, api_test = $api_test)
+  child_channels = api_test.channel.software.list_child_channels(base_channel_label)
+
+  role = ACTIVATION_KEY_ROLE_BY_CLIENT.fetch(client, :minion)
+  excluded_tokens =
+    ACTIVATION_KEY_EXCLUDED_CATEGORIES_BY_ROLE[role]
+    .flat_map { |category| ACTIVATION_KEY_CHANNEL_CATEGORIES[category] }
+  child_channels.reject! { |channel| excluded_tokens.any? { |token| channel.include?(token) } }
+
+  # A non-transactional proxy/server (5.1 and 5.2) shares the SLES15 SP7 HostOS, so the
+  # other MLM version's channels show up too - drop them.
+  if client.include?('nontransactional')
+    version = product_version_full
+    version_to_exclude =
+      if version&.include?('5.1')
+        '5.2'
+      elsif version&.include?('5.2') || version&.include?('head')
+        '5.1'
+      end
+    child_channels.reject! { |channel| channel.include?(version_to_exclude) } if version_to_exclude
+  end
+
+  child_channels
+end
+
 # Determines whether a channel is synchronized on the server.
 #
 # @param channel [String] The name of the channel to check.
+# @param host [String] The target host to check ('server', 'server2', 'server3').
 # @return [Boolean] Returns true if the channel is synchronized, false otherwise.
-def channel_is_synced?(channel)
+def channel_is_synced?(channel, host: 'server')
   sync_status = false
   repo_path = "/var/cache/rhn/repodata/#{channel}"
-  server = get_target('server')
+  server = get_target(host)
   # Using a temporary dump file to avoid timeout with huge dumpsolv output
-  tmp_file = "/tmp/#{channel}_solv_dump"
+  tmp_file = "/srv/#{channel}_solv_dump"
 
   _, new_file_check_code = server.run("test -f #{repo_path}/solv.new", check_errors: false)
   if new_file_check_code.zero?
@@ -850,27 +1231,52 @@ end
 # This function initializes the API client
 #
 # The API client is determined based on the `$debug_mode` and `product` variables.
-# If `$debug_mode` is true or the `product` is 'SUSE Manager', an `ApiTestXmlrpc` client is created.
+# If `$debug_mode` is true or the `product` is 'SUSE Manager', an `ApiTestXmlrpc` client is created,
+# with SSL verification disabled for any host other than the hub itself (peripherals use
+# hub-signed certificates that aren't in the default trust store).
 # Otherwise, an `ApiTestHttp` client is created with the `ssl_verify` parameter set to the negation of `$is_gh_validation`.
 #
+# @param host [String] The target host to build the API client for ('server', 'server2', 'server3').
 # @return [ApiTestXmlrpc, ApiTestHttp] The created API client.
-def new_api_client
-  hostname = get_target('server').full_hostname
+def new_api_client(host: 'server')
   ssl_verify = !$is_gh_validation
 
   case $api_protocol
   when 'xmlrpc'
-    ApiTestXmlrpc.new(hostname)
+    ApiTestXmlrpc.new(host, host == 'server')
   when 'http'
     # We use API_PROTOCOL env. variable only for debugging purposes from our local machine, so we can skip the SSL verification
-    ApiTestHttp.new(hostname, false)
+    ApiTestHttp.new(host, false)
   else
     if product == 'SUSE Manager'
-      ApiTestXmlrpc.new(hostname)
+      # Peripherals (server2, server3, ...) serve a hub-signed certificate that isn't in the
+      # default trust store, same reasoning as peripheral_xmlrpc_client in hub_steps.rb.
+      ApiTestXmlrpc.new(host, host == 'server')
     else
-      ApiTestHttp.new(hostname, ssl_verify)
+      ApiTestHttp.new(host, ssl_verify)
     end
   end
+end
+
+# Returns a memoized API client for the given host, creating it on first use.
+#
+# @param host [String] The target host ('server', 'server2', 'server3').
+# @return [ApiTestXmlrpc, ApiTestHttp] The cached (or newly created) API client for that host.
+def api_client_for(host = 'server')
+  $api_test_by_host ||= {}
+  $api_test_by_host[host] ||= new_api_client(host: host)
+end
+
+# Build a well-formed repository URL of an exact length by padding a query string onto it
+#
+# @param base_url [String] The URL to pad, without query string.
+# @param length [Integer] The exact length of the returned URL, longer than base_url plus '?p='.
+# @return [String] The padded URL.
+def padded_repo_url(base_url, length)
+  prefix = "#{base_url}?p="
+  raise ArgumentError, "Cannot build a #{length}-character URL from #{base_url}" if length <= prefix.length
+
+  prefix + ('a' * (length - prefix.length))
 end
 
 # Get a time in the future, adding the minutes passed as parameter
@@ -881,7 +1287,7 @@ end
 def get_future_time(minutes_to_add)
   raise TypeError, 'minutes_to_add should be an Integer' unless minutes_to_add.is_a?(Integer)
 
-  now = Time.new
+  now = Time.now
   future_time = now + (60 * minutes_to_add)
   future_time.strftime('%H:%M').to_s.strip
 end
@@ -923,7 +1329,7 @@ def pillar_get(key, minion)
   system_name = get_system_name(minion)
   if minion == 'sle_minion'
     cmd = 'salt'
-  elsif %w[ssh_minion rhlike_minion deblike_minion].include?(minion)
+  elsif %w[sshminion rhlike_minion deblike_minion].include?(minion)
     cmd = 'mgr-salt-ssh'
   else
     raise 'Invalid target'
@@ -945,16 +1351,17 @@ end
 #
 # @param actionid [String] The ID of the action to wait for.
 # @param timeout [Integer] The maximum time to wait for the action to complete, in seconds. Defaults to `DEFAULT_TIMEOUT`.
-def wait_action_complete(actionid, timeout: DEFAULT_TIMEOUT)
+# @param mgr_server [String] The SUSE Manager server whose API to query for action status ('server', 'server2', 'server3'). Defaults to 'server'.
+def wait_action_complete(actionid, timeout: DEFAULT_TIMEOUT, mgr_server: 'server')
   repeat_until_timeout(timeout: timeout, message: 'Action was not found among completed actions') do
-    failed = $api_test.schedule.list_failed_actions
+    failed = api_client_for(mgr_server).schedule.list_failed_actions
     if failed.any? { |a| a['id'] == actionid }
-      failed_systems = $api_test.schedule.list_failed_systems(actionid)
+      failed_systems = api_client_for(mgr_server).schedule.list_failed_systems(actionid)
       details = failed_systems.map { |s| "#{s['server_name']}: #{s['message']}" }.join('; ')
       raise "Action #{actionid} failed: #{details}"
     end
 
-    list = $api_test.schedule.list_completed_actions
+    list = api_client_for(mgr_server).schedule.list_completed_actions
     break if list.any? { |a| a['id'] == actionid }
 
     sleep 2
@@ -995,29 +1402,38 @@ end
 #
 # @param host [String] The hostname of the requested system
 # @param count [Integer] The number of recent events to return (default: 1)
+# @param mgr_server [String] The SUSE Manager server to query for events ('server', 'server2', 'server3'). Defaults to 'server'.
 # @return [Array<Hash>] The most recent events, newest first
-def get_last_events(host, count = 1)
+def get_last_events(host, count = 1, mgr_server: 'server')
   node = get_target(host)
-  system_id = get_system_id(node)
-  $api_test.system.get_event_history(system_id, 0, count)
+  system_id = get_system_id(node, mgr_server: mgr_server)
+  api_client_for(mgr_server).system.get_event_history(system_id, 0, count)
 end
 
 # Function to trigger the upgrade command
 #
-# @param hostname String The hostname of the requested system
-# @param package String The package name where it will trigger an upgrade
-def trigger_upgrade(hostname, package)
-  get_target('server').run('spacecmd -u admin -p admin clear_caches', check_errors: false)
-  get_target('server').run("spacecmd -u admin -p admin system_upgradepackage #{hostname} #{package} -y", check_errors: true)
+# @param hostname [String] The hostname of the requested system
+# @param package [String] The package name where it will trigger an upgrade
+# @param mgr_server [String] The SUSE Manager server to run spacecmd against ('server', 'server2', 'server3'). Defaults to 'server'.
+# @param allow_up_to_date [Boolean] Return false instead of raising when the package has no available update.
+# @return [Boolean] Whether an upgrade action was actually scheduled
+def trigger_upgrade(hostname, package, mgr_server: 'server', allow_up_to_date: false)
+  get_target(mgr_server).run('spacecmd -u admin -p admin clear_caches', check_errors: false)
+  out, code = get_target(mgr_server).run("spacecmd -u admin -p admin system_upgradepackage #{hostname} #{package} -y", check_errors: false)
+  return true if code.zero?
+  return false if allow_up_to_date && out.include?('No packages to install')
+
+  raise ScriptError, "FAIL: spacecmd system_upgradepackage #{hostname} #{package} returned status code = #{code}.\nOutput:\n#{out}"
 end
 
-# Function to trigger the install command
+# Function to trigger the installation command
 #
-# @param hostname String The hostname of the requested system
-# @param package String The package name to install
-def trigger_install(hostname, package)
-  get_target('server').run('spacecmd -u admin -p admin clear_caches', check_errors: false)
-  get_target('server').run("spacecmd -u admin -p admin system_installpackage #{hostname} #{package} -y", check_errors: true)
+# @param hostname [String] The hostname of the requested system
+# @param package [String] The package name to install
+# @param mgr_server [String] The SUSE Manager server to run spacecmd against ('server', 'server2', 'server3'). Defaults to 'server'.
+def trigger_install(hostname, package, mgr_server: 'server')
+  get_target(mgr_server).run('spacecmd -u admin -p admin clear_caches', check_errors: false)
+  get_target(mgr_server).run("spacecmd -u admin -p admin system_installpackage #{hostname} #{package} -y", check_errors: true)
 end
 
 # Function to trigger the remove command
@@ -1056,4 +1472,74 @@ def latest_package(packages)
       [Gem::Version.new('0.0.0'), Gem::Version.new('0')]
     end
   end
+end
+
+# Retrieves the environment variable name for a given host, with fallback support
+#
+# This function checks if the primary environment variable (from ENV_VAR_BY_HOST)
+# is set. If not, it falls back to an alternative environment variable name.
+# Useful for scenarios where a host may be aliased or mapped to a different
+# environment variable when the primary one is unavailable.
+#
+# @param host_key [String] The key in ENV_VAR_BY_HOST (e.g., 'sle_minion')
+# @param fallback_var [String] The fallback environment variable name to use if the primary variable is not set.
+#   Defaults to the variable of DEFAULT_HOST_BY_ROLE[host_key] (e.g., 'SLES15SP7_MINION' for 'sle_minion')
+# @return [String] The environment variable name that is set, or the fallback if the primary is not set
+#
+# @example
+#   env_var = get_env_var_with_fallback('sle_minion')
+#   # Returns 'MINION' if ENV['MINION'] is set, otherwise 'SLES15SP7_MINION'
+#
+# @raise [KeyError] If host_key has no DEFAULT_HOST_BY_ROLE entry and no fallback_var is given
+#
+def get_env_var_with_fallback(host_key, fallback_var = ENV_VAR_BY_HOST.fetch(DEFAULT_HOST_BY_ROLE.fetch(host_key)))
+  env_var_name = ENV_VAR_BY_HOST[host_key]
+  ENV.key?(env_var_name) ? env_var_name : fallback_var
+end
+
+# Returns the name of the environment variable holding the address of the given host,
+# resolving generic client roles (e.g. 'sle_minion') through DEFAULT_HOST_BY_ROLE.
+#
+# @param host [String] The key in ENV_VAR_BY_HOST.
+# @return [String] The environment variable name.
+def env_var_for_host(host)
+  DEFAULT_HOST_BY_ROLE.key?(host) ? get_env_var_with_fallback(host) : ENV_VAR_BY_HOST[host]
+end
+
+# Checks whether at least one of the given hosts takes part in the current run
+#
+# @param host_keys [Array<String>] The keys in ENV_VAR_BY_HOST (e.g., ['liberty9_minion', 'rhel9_minion'])
+# @return [Boolean] true if any of the hosts has its environment variable set
+def any_host_configured?(host_keys)
+  host_keys.any? { |host_key| ENV_VAR_BY_HOST.key?(host_key) && ENV.key?(ENV_VAR_BY_HOST[host_key]) }
+end
+
+# Refreshes the SCC data of the server with mgr-sync.
+def refresh_scc
+  refresh_timeout = 600
+  get_target('server').run('echo -e "admin\nadmin\n" | mgr-sync refresh', timeout: refresh_timeout)
+end
+
+# Checks with mgr-sync that the SLE15 product of the given service pack and its main channels are synced.
+def assert_sle15_product_added(sp_version)
+  output, _code = get_target('server').run('echo -e "admin\nadmin\n" | mgr-sync list channels', check_errors: false, buffer_size: 1_000_000)
+  log "Products list:\n#{output}"
+  match = "[I] SLE-Product-SLES15-#{sp_version}-Pool for x86_64 SUSE Linux Enterprise Server 15 #{sp_version} x86_64 [sle-product-sles15-#{sp_version.downcase}-pool-x86_64]"
+  raise ScriptError, "Not included:\n #{match}" unless output.include? match
+
+  match = "[I] SLE-Module-Basesystem15-#{sp_version}-Updates for x86_64 Basesystem Module 15 #{sp_version} x86_64 [sle-module-basesystem15-#{sp_version.downcase}-updates-x86_64]"
+  raise ScriptError, "Not included:\n #{match}" unless output.include? match
+
+  match = "[I] SLE-Module-Server-Applications15-#{sp_version}-Pool for x86_64 Server Applications Module 15 #{sp_version} x86_64 [sle-module-server-applications15-#{sp_version.downcase}-pool-x86_64]"
+  raise ScriptError, "Not included:\n #{match}" unless output.include? match
+end
+
+# Counts the rows of the hub reportdb system table that belong to a system managed by a peripheral.
+# The mgm_id of a peripheral is the id of its system record on the hub.
+def hub_reportdb_system_rows(minion_host, peripheral_host)
+  peripheral = systems_registered_as(peripheral_host, on: 'server').first
+  raise StandardError, "#{peripheral_host} is not registered on hub" if peripheral.nil?
+
+  # Integer() raises on an empty result, so a failed query is not read as zero rows
+  Integer(reportdb_value("SELECT count(*) FROM system WHERE mgm_id = #{peripheral['id']} AND profile_name = '#{get_system_name(minion_host)}';"))
 end

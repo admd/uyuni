@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 SUSE LLC
+#
+# SPDX-License-Identifier: MIT
+
 suite: test pod dnsConfig passthrough
 templates:
   - templates/deployment.yaml
@@ -88,4 +92,4 @@ tests:
             value: 1
     asserts:
       - failedTemplate:
-          errorPattern: "got number, want string"
+          errorPattern: "got number, want null or string"

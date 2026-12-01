@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { useEffect, useRef, useState } from "react";
 
 import SpaRenderer from "core/spa/spa-renderer";
@@ -295,7 +301,7 @@ const ScapPolicy = (): JSX.Element => {
 
         <hr />
 
-        <div className="form-group">
+        <div className="row">
           <div className="col-md-offset-3 col-md-6">
             {isEditMode && (
               <LinkButton

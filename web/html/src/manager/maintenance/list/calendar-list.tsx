@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { useState } from "react";
 
 import { Button } from "components/buttons";
@@ -52,11 +58,7 @@ const MaintenanceCalendarList = (props: CalendarListProps) => {
           header={t("Used by Schedule")}
           cell={(row) =>
             row.scheduleNames.map((name) => (
-              <a
-                className="link-tag"
-                href={"/rhn/manager/schedule/maintenance/schedules#/details/" + name.id}
-                key={`link-${name.name}`}
-              >
+              <a href={"/rhn/manager/schedule/maintenance/schedules#/details/" + name.id} key={`link-${name.name}`}>
                 {name.name}
               </a>
             ))

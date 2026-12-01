@@ -1,4 +1,5 @@
 /*
+ * Copyright (c) 2026 SUSE LLC
  * Copyright (c) 2009--2013 Red Hat, Inc.
  *
  * This software is licensed to you under the GNU General Public License,
@@ -7,6 +8,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
@@ -26,7 +29,7 @@ import com.redhat.rhn.domain.errata.ErrataFactoryTest;
 import com.redhat.rhn.domain.org.Org;
 import com.redhat.rhn.domain.task.Task;
 import com.redhat.rhn.domain.task.TaskFactory;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 import com.redhat.rhn.testing.UserTestUtils;
 
 import org.junit.jupiter.api.Test;
@@ -38,7 +41,7 @@ import java.util.List;
 /**
  * TaskSchedulerTest
  */
-public class TaskSchedulerTest extends RhnBaseTestCase {
+public class TaskSchedulerTest extends BaseTestCase {
 
     @Test
     public void testUpdateByChannel() throws Exception {
@@ -48,8 +51,8 @@ public class TaskSchedulerTest extends RhnBaseTestCase {
         //add some channels
         Channel c1 = ChannelFactoryTest.createTestChannel(org);
         Channel c2 = ChannelFactoryTest.createTestChannel(org);
-        e.addChannel(c1);
-        e.addChannel(c2);
+        c1.addErrata(e);
+        c2.addErrata(e);
 
         ErrataFactory.save(e);
 

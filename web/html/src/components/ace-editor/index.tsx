@@ -1,3 +1,11 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
+import "ace-builds/src-noconflict/theme-monokai";
+
 import { useEffect, useRef } from "react";
 
 import type { Ace } from "ace-builds";
@@ -46,8 +54,8 @@ const AceEditor = ({ minLines = 20, maxLines = 40, readOnly = false, content = "
           textarea.name = `${props.id ?? fallbackId}-ace-editor`;
         }
 
-        editor.setTheme("ace/theme/xcode");
         editor.setShowPrintMargin(false);
+
         editor.getSession().setValue(safeContent);
         editor.on("change", () => {
           ignoreNextUpdate.current = true;
@@ -60,6 +68,19 @@ const AceEditor = ({ minLines = 20, maxLines = 40, readOnly = false, content = "
       Loggerhead.error("Failed to configure Ace editor");
       Loggerhead.error(error);
     }
+    const updateTheme = () => {
+      editorRef.current?.setTheme(
+        document.body.classList.contains("theme-suse-dark") ? "ace/theme/monokai" : "ace/theme/xcode"
+      );
+    };
+    updateTheme();
+    const themeObserver = new MutationObserver(updateTheme);
+    themeObserver.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    return () => {
+      themeObserver.disconnect();
+      editorRef.current?.destroy();
+      editorRef.current = undefined;
+    };
   }, []);
 
   // Update editor value when `content` prop changes in edit mode

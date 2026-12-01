@@ -1,3 +1,10 @@
+<%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="http://rhn.redhat.com/rhn" prefix="rhn"%>
 <%@ taglib uri="http://struts.apache.org/tags-bean" prefix="bean"%>
@@ -65,7 +72,7 @@
     <hr />
     <rhn:hidden name="schedule_type" value="date" />
     <div class="form-horizontal">
-      <div class="form-group">
+      <div class="row">
         <label class="col-sm-3 control-label"><bean:message key="confirm.jsp.than"/></label>
         <div class="col-sm-9 col-lg-4">
           <jsp:include page="/WEB-INF/pages/common/fragments/date-picker.jsp">

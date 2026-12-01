@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 package com.redhat.rhn.manager.distupgrade;
 
@@ -23,10 +25,12 @@ import static org.junit.jupiter.api.Assertions.fail;
 import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.dup.DistUpgradeAction;
 import com.redhat.rhn.domain.action.dup.DistUpgradeActionDetails;
 import com.redhat.rhn.domain.action.dup.DistUpgradeChannelTask;
 import com.redhat.rhn.domain.action.server.ServerAction;
+import com.redhat.rhn.domain.action.server.ServerActionFactory;
 import com.redhat.rhn.domain.channel.Channel;
 import com.redhat.rhn.domain.channel.ChannelArch;
 import com.redhat.rhn.domain.channel.ChannelFactory;
@@ -43,20 +47,14 @@ import com.redhat.rhn.domain.product.SUSEProductExtension;
 import com.redhat.rhn.domain.product.SUSEProductSet;
 import com.redhat.rhn.domain.product.SUSEProductTestUtils;
 import com.redhat.rhn.domain.product.SUSEProductUpgrade;
-import com.redhat.rhn.domain.rhnpackage.Package;
-import com.redhat.rhn.domain.rhnpackage.PackageName;
-import com.redhat.rhn.domain.rhnpackage.PackageTest;
 import com.redhat.rhn.domain.scc.SCCRepository;
 import com.redhat.rhn.domain.server.InstalledProduct;
 import com.redhat.rhn.domain.server.MinionServer;
 import com.redhat.rhn.domain.server.MinionServerFactoryTest;
 import com.redhat.rhn.domain.server.Server;
-import com.redhat.rhn.domain.server.ServerConstants;
-import com.redhat.rhn.domain.server.ServerFactoryTest;
+import com.redhat.rhn.domain.server.ServerFactory;
 import com.redhat.rhn.frontend.dto.EssentialChannelDto;
 import com.redhat.rhn.manager.action.ActionManager;
-import com.redhat.rhn.manager.rhnpackage.PackageManager;
-import com.redhat.rhn.manager.system.SystemManagerTest;
 import com.redhat.rhn.taskomatic.TaskomaticApi;
 import com.redhat.rhn.testing.BaseTestCaseWithUser;
 import com.redhat.rhn.testing.ErrataTestUtils;
@@ -99,10 +97,8 @@ public class DistUpgradeManagerTest extends BaseTestCaseWithUser {
         setThreadingPolicy(new Synchroniser());
     }};
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         context.setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
     }
 
@@ -231,7 +227,7 @@ public class DistUpgradeManagerTest extends BaseTestCaseWithUser {
                 sourceAddonProduct, sourceBaseChannel, user);
         SUSEProductExtension e = new SUSEProductExtension(
                 sourceBaseProduct, sourceAddonProduct, sourceBaseProduct, false);
-        e = TestUtils.saveAndReload(e);
+        TestUtils.saveAndReload(e); //reassign variable if still needed
 
         sourceAddons.add(sourceAddonProduct);
         SUSEProductSet sourceProducts = new SUSEProductSet(sourceBaseProduct, sourceAddons);
@@ -255,8 +251,8 @@ public class DistUpgradeManagerTest extends BaseTestCaseWithUser {
                 sourceBaseProduct, targetAddonProduct, sourceBaseProduct, false);
         SUSEProductExtension e3 = new SUSEProductExtension(
                 targetBaseProduct, targetAddonProduct, targetBaseProduct, false);
-        e2 = TestUtils.saveAndReload(e2);
-        e3 = TestUtils.saveAndReload(e3);
+        TestUtils.saveAndReload(e2); //reassign variable if still needed
+        TestUtils.saveAndReload(e3); //reassign variable if still needed
 
         SCCRepository base = SUSEProductTestUtils.createSCCRepository();
         SUSEProductTestUtils.createSCCRepositoryTokenAuth(sccc, base);
@@ -319,7 +315,7 @@ public class DistUpgradeManagerTest extends BaseTestCaseWithUser {
                 sourceAddonProduct, sourceBaseChannel, user);
         SUSEProductExtension e = new SUSEProductExtension(
                 sourceBaseProduct, sourceAddonProduct, sourceBaseProduct, false);
-        e = TestUtils.saveAndReload(e);
+        TestUtils.saveAndReload(e); //reassign variable if still needed
 
         sourceAddons.add(sourceAddonProduct);
         SUSEProductSet sourceProducts = new SUSEProductSet(sourceBaseProduct, sourceAddons);
@@ -343,8 +339,8 @@ public class DistUpgradeManagerTest extends BaseTestCaseWithUser {
                 sourceBaseProduct, targetAddonProduct, sourceBaseProduct, false);
         SUSEProductExtension e3 = new SUSEProductExtension(
                 targetBaseProduct, targetAddonProduct, targetBaseProduct, false);
-        e2 = TestUtils.saveAndReload(e2);
-        e3 = TestUtils.saveAndReload(e3);
+        TestUtils.saveAndReload(e2); //reassign variable if still needed
+        TestUtils.saveAndReload(e3); //reassign variable if still needed
 
         SUSEProductTestUtils.populateRepository(targetBaseProduct, targetBaseChannel, targetBaseProduct,
                 targetBaseChannel, user);
@@ -396,7 +392,7 @@ public class DistUpgradeManagerTest extends BaseTestCaseWithUser {
         sourceChildChannel.setLabel("sourceChildChannel");
         SUSEProductExtension e = new SUSEProductExtension(
                 sourceBaseProduct, sourceAddonProduct, sourceBaseProduct, false);
-        e = TestUtils.saveAndReload(e);
+        TestUtils.saveAndReload(e); //reassign variable if still needed
 
         sourceAddons.add(sourceAddonProduct);
         SUSEProductSet sourceProducts = new SUSEProductSet(sourceBaseProduct, sourceAddons);
@@ -422,8 +418,8 @@ public class DistUpgradeManagerTest extends BaseTestCaseWithUser {
                 sourceBaseProduct, targetAddonProduct, sourceBaseProduct, false);
         SUSEProductExtension e3 = new SUSEProductExtension(
                 targetBaseProduct, targetAddonProduct, targetBaseProduct, false);
-        e2 = TestUtils.saveAndReload(e2);
-        e3 = TestUtils.saveAndReload(e3);
+        TestUtils.saveAndReload(e2); //reassign variable if still needed
+        TestUtils.saveAndReload(e3); //reassign variable if still needed
 
         SUSEProductTestUtils.populateRepository(targetBaseProduct, targetBaseChannel, targetBaseProduct,
                 targetBaseChannel, user);
@@ -439,7 +435,7 @@ public class DistUpgradeManagerTest extends BaseTestCaseWithUser {
         template.setParentChannelLabel(targetBaseChannel.getLabel());
         template.setChannelName(targetBaseChannel.getLabel());
         template.setMandatory(true);
-        template = TestUtils.saveAndReload(template);
+        TestUtils.saveAndReload(template); //reassign variable if still needed
 
         // Verify that target products are returned correctly
 
@@ -474,79 +470,25 @@ public class DistUpgradeManagerTest extends BaseTestCaseWithUser {
     }
 
     /**
-     * Test for performServerChecks(): capability "distupgrade.upgrade" is missing.
-     */
-    @Test
-    public void testCapabilityMissing() {
-        Server server = ServerFactoryTest.createTestServer(user, true,
-                ServerConstants.getServerGroupTypeEnterpriseEntitled());
-        try {
-            DistUpgradeManager.performServerChecks(server.getId(), user);
-            fail("Missing capability should make the server checks fail!");
-        }
-        catch (DistUpgradeException e) {
-            assertEquals("Dist upgrade not supported for server: " +
-                    server.getId(), e.getMessage());
-        }
-    }
-
-    /**
-     * Test for performServerChecks(): "zypp-plugin-spacewalk" is not installed.
-     * @throws Exception if anything goes wrong
-     */
-    @Test
-    public void testZyppPluginNotInstalled() throws Exception {
-        Server server = ServerFactoryTest.createTestServer(user, true,
-                ServerConstants.getServerGroupTypeEnterpriseEntitled());
-        SystemManagerTest.giveCapability(server.getId(), "distupgrade.upgrade", 1L);
-        try {
-            DistUpgradeManager.performServerChecks(server.getId(), user);
-            fail("Missing package zyppPluginSpacewalk should make the server checks fail!");
-        }
-        catch (DistUpgradeException e) {
-            assertEquals("Package zypp-plugin-spacewalk is not installed: " +
-                    server.getId(), e.getMessage());
-        }
-    }
-
-    /**
      * Test for performServerChecks(): a dist upgrade action is already scheduled.
      * @throws Exception if anything goes wrong
      */
     @Test
     public void testDistUpgradeScheduled() throws Exception {
-        Server server = ServerFactoryTest.createTestServer(user, true,
-                ServerConstants.getServerGroupTypeEnterpriseEntitled());
-        SystemManagerTest.giveCapability(server.getId(), "distupgrade.upgrade", 1L);
-
-        // Install the zypp-plugin-spacewalk package
-        Package zyppPlugin = PackageTest.createTestPackage(user.getOrg());
-        PackageName name = PackageManager.lookupPackageName("zypp-plugin-spacewalk");
-        if (name == null) {
-            name = zyppPlugin.getPackageName();
-            name.setName("zypp-plugin-spacewalk");
-            name = TestUtils.saveAndFlush(name);
-        }
-        else {
-            // Handle the case that the package name exists in the DB
-            zyppPlugin.setPackageName(name);
-            zyppPlugin = TestUtils.saveAndFlush(zyppPlugin);
-        }
-        ErrataTestUtils.createTestInstalledPackage(zyppPlugin, server);
+        MinionServer minion = MinionServerFactoryTest.createTestMinionServer(user);
 
         // Store a dist upgrade action for this server
-        Action action = ActionFactoryTest.createAction(user,
-                ActionFactory.TYPE_DIST_UPGRADE);
-        ServerAction serverAction = ActionFactoryTest.createServerAction(server, action);
-        serverAction = TestUtils.saveAndFlush(serverAction);
+        Action action = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_DIST_UPGRADE);
+        ServerAction serverAction = ActionFactoryTest.createServerAction(minion, action);
+        TestUtils.saveAndFlush(serverAction); //reassign variable if still needed
 
         try {
-            DistUpgradeManager.performServerChecks(server.getId(), user);
+            DistUpgradeManager.performServerChecks(minion.getId(), user);
             fail("A scheduled dist upgrade should make the server checks fail!");
         }
         catch (DistUpgradeException e) {
             assertEquals("Another dist upgrade is in the schedule for server: " +
-                    server.getId(), e.getMessage());
+                    minion.getId(), e.getMessage());
         }
     }
 
@@ -730,7 +672,7 @@ public class DistUpgradeManagerTest extends BaseTestCaseWithUser {
                 ltssSP1AddonProduct, slesSP1BaseChannel, user);
         SUSEProductExtension e = new SUSEProductExtension(
                 slesSP1BaseProduct, ltssSP1AddonProduct, slesSP1BaseProduct, false);
-        e = TestUtils.saveAndReload(e);
+        TestUtils.saveAndReload(e); //reassign variable if still needed
 
         slesSP1Addons.add(ltssSP1AddonProduct);
         SUSEProductSet sourceProducts = new SUSEProductSet(slesSP1BaseProduct, slesSP1Addons);
@@ -768,7 +710,7 @@ public class DistUpgradeManagerTest extends BaseTestCaseWithUser {
         ltssSP1AddonProduct.setUpgrades(Collections.singleton(ltssSP2AddonProduct));
         SUSEProductExtension e3 = new SUSEProductExtension(
                 slesSP2BaseProduct, ltssSP2AddonProduct, slesSP2BaseProduct, false);
-        e3 = TestUtils.saveAndReload(e3);
+        TestUtils.saveAndReload(e3); //reassign variable if still needed
         SUSEProductTestUtils.populateRepository(slesSP2BaseProduct, slesSP2BaseChannel, ltssSP2AddonProduct,
                 ltssSP2AddonChannel, user);
         targetProductSets = DistUpgradeManager.getTargetProductSets(Optional.of(sourceProducts), arch, user);
@@ -859,7 +801,7 @@ public class DistUpgradeManagerTest extends BaseTestCaseWithUser {
         sourceAddonManagerTools.setFriendlyName("Test SUSE Manager Client Tools for RHEL, Liberty and Clones 9 x86_64");
         SUSEProductExtension eManagerTools = new SUSEProductExtension(
                 sourceBaseProductRocky9, sourceAddonManagerTools, sourceBaseProductRocky9, false);
-        eManagerTools = TestUtils.saveAndReload(eManagerTools);
+        TestUtils.saveAndReload(eManagerTools); //reassign variable if still needed
         Channel sourceChildChannelManagerTools = SUSEProductTestUtils.createChildChannelsForProduct(
                 sourceAddonManagerTools, sourceBaseChannelRocky9, user);
         SUSEProductTestUtils.populateRepository(sourceBaseProductRocky9, sourceBaseChannelRocky9,
@@ -878,7 +820,7 @@ public class DistUpgradeManagerTest extends BaseTestCaseWithUser {
 
         SUSEProductExtension eTargetRhelManagerTools = new SUSEProductExtension(
                 targetBaseProductRhel9, sourceAddonManagerTools, targetBaseProductRhel9, false);
-        eTargetRhelManagerTools = TestUtils.saveAndReload(eTargetRhelManagerTools);
+        TestUtils.saveAndReload(eTargetRhelManagerTools); //reassign variable if still needed
 
         SUSEProduct targetAddonLiberty9 = SUSEProductTestUtils.createTestSUSEProduct(family);
         targetAddonLiberty9.setName("sll");
@@ -886,7 +828,7 @@ public class DistUpgradeManagerTest extends BaseTestCaseWithUser {
         targetAddonLiberty9.setFriendlyName("Test SUSE Liberty Linux 9 x86_64");
         SUSEProductExtension eLiberty9 = new SUSEProductExtension(
                 targetBaseProductRhel9, targetAddonLiberty9, targetBaseProductRhel9, false);
-        eLiberty9 = TestUtils.saveAndReload(eLiberty9);
+        TestUtils.saveAndReload(eLiberty9); //reassign variable if still needed
         Channel targeChildChannelLiberty9 = SUSEProductTestUtils.createChildChannelsForProduct(
                 targetAddonLiberty9, targetBaseChannelRhel9, user);
         SUSEProductTestUtils.populateRepository(targetBaseProductRhel9, targetBaseChannelRhel9,
@@ -972,7 +914,7 @@ public class DistUpgradeManagerTest extends BaseTestCaseWithUser {
         sourceAddonManagerTools.setFriendlyName("Test SUSE Manager Client Tools for RHEL, Liberty and Clones 9 x86_64");
         SUSEProductExtension eManagerTools = new SUSEProductExtension(
                 sourceBaseProductRhel9, sourceAddonManagerTools, sourceBaseProductRhel9, false);
-        eManagerTools = TestUtils.saveAndReload(eManagerTools);
+        TestUtils.saveAndReload(eManagerTools); //reassign variable if still needed
         Channel sourceChildChannelManagerTools = SUSEProductTestUtils.createChildChannelsForProduct(
                 sourceAddonManagerTools, sourceBaseChannelRhel9, user);
         SUSEProductTestUtils.populateRepository(sourceBaseProductRhel9, sourceBaseChannelRhel9,
@@ -985,7 +927,7 @@ public class DistUpgradeManagerTest extends BaseTestCaseWithUser {
         sourceAddonLiberty9.setFriendlyName("Test SUSE Liberty Linux 9 x86_64");
         SUSEProductExtension eLiberty9 = new SUSEProductExtension(
                 sourceBaseProductRhel9, sourceAddonLiberty9, sourceBaseProductRhel9, false);
-        eLiberty9 = TestUtils.saveAndReload(eLiberty9);
+        TestUtils.saveAndReload(eLiberty9); //reassign variable if still needed
         Channel sourceChildChannelLiberty9 = SUSEProductTestUtils.createChildChannelsForProduct(
                 sourceAddonLiberty9, sourceBaseChannelRhel9, user);
         SUSEProductTestUtils.populateRepository(sourceBaseProductRhel9, sourceBaseChannelRhel9,
@@ -1096,7 +1038,7 @@ public class DistUpgradeManagerTest extends BaseTestCaseWithUser {
     public void testHandleVerificationResultSuccess() throws Exception {
         MinionServer minion = MinionServerFactoryTest.createTestMinionServer(user);
         DistUpgradeAction dupAction = (DistUpgradeAction) ActionFactoryTest.createAction(
-                user, ActionFactory.TYPE_DIST_UPGRADE);
+                user, ActionTypeEnum.TYPE_DIST_UPGRADE);
         dupAction.setDetailsMap(new HashMap<>());
         ServerAction sa = ActionFactoryTest.createServerAction(minion, dupAction);
         dupAction.addServerAction(sa);
@@ -1120,7 +1062,7 @@ public class DistUpgradeManagerTest extends BaseTestCaseWithUser {
     public void testHandleVerificationResultFailure() throws Exception {
         MinionServer minion = MinionServerFactoryTest.createTestMinionServer(user);
         DistUpgradeAction dupAction = (DistUpgradeAction) ActionFactoryTest.createAction(
-                user, ActionFactory.TYPE_DIST_UPGRADE);
+                user, ActionTypeEnum.TYPE_DIST_UPGRADE);
         dupAction.setDetailsMap(new HashMap<>());
         ServerAction sa = ActionFactoryTest.createServerAction(minion, dupAction);
         dupAction.addServerAction(sa);
@@ -1144,7 +1086,7 @@ public class DistUpgradeManagerTest extends BaseTestCaseWithUser {
     public void testInitialMigrationStateKeepsActionInProgress() throws Exception {
         MinionServer minion = MinionServerFactoryTest.createTestMinionServer(user);
         DistUpgradeAction dupAction = (DistUpgradeAction) ActionFactoryTest.createAction(
-                user, ActionFactory.TYPE_DIST_UPGRADE);
+                user, ActionTypeEnum.TYPE_DIST_UPGRADE);
         dupAction.setDetailsMap(new HashMap<>());
         ServerAction sa = ActionFactoryTest.createServerAction(minion, dupAction);
         dupAction.addServerAction(sa);
@@ -1165,6 +1107,57 @@ public class DistUpgradeManagerTest extends BaseTestCaseWithUser {
 
         assertTrue(sa.isStatusPickedUp(),
                 "Action must be reset to In Progress while minion is offline after migration start");
+    }
+
+    @Test
+    public void testDryrunRestoreChannels() throws Exception {
+        MinionServer minion = MinionServerFactoryTest.createTestMinionServer(user);
+
+        Channel sles156Channel = ChannelFactoryTest.createTestChannel(user);
+        sles156Channel.setLabel("sles-15.6-channel");
+        Channel sles157Channel = ChannelFactoryTest.createTestChannel(user);
+        sles157Channel.setLabel("sles-15.7-channel");
+        minion.addChannel(sles157Channel);
+        ServerFactory.save(minion);
+
+        DistUpgradeActionDetails det = new DistUpgradeActionDetails();
+
+        DistUpgradeChannelTask subscribeTask = new DistUpgradeChannelTask();
+        subscribeTask.setChannel(sles157Channel);
+        subscribeTask.setTask(DistUpgradeChannelTask.SUBSCRIBE);
+        det.addChannelTask(subscribeTask);
+
+        DistUpgradeChannelTask unsubscribeTask = new DistUpgradeChannelTask();
+        unsubscribeTask.setChannel(sles156Channel);
+        unsubscribeTask.setTask(DistUpgradeChannelTask.UNSUBSCRIBE);
+        det.addChannelTask(unsubscribeTask);
+
+        det.setServer(minion);
+        det.setDryRun(true);
+
+        Map<Long, DistUpgradeActionDetails> detailsMap = new HashMap<>();
+        detailsMap.put(det.getServer().getId(), det);
+
+        var action = (DistUpgradeAction) ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_DIST_UPGRADE);
+        detailsMap.values().stream()
+                .map(DistUpgradeActionDetails::getServer)
+                .forEach(server -> ServerActionFactory.createAddServerAction(server, action));
+
+        // Add the details and save
+        action.setDetailsMap(detailsMap);
+        ActionFactory.save(action);
+
+        // Simulate SaltUtils prematurely marking the action complete
+        ServerAction sa = action.getServerActions().stream().findFirst().orElseThrow();
+        sa.setStatusCompleted();
+        ServerActionFactory.save(sa);
+
+        assertEquals(sles157Channel, minion.getBaseChannel());
+
+        // A non-verify result (e.g. the initial sles16.sls state completing)
+        action.handleUpdateServerAction(sa, buildUnrelatedStateResult(), null);
+
+        assertEquals(sles156Channel, minion.getBaseChannel());
     }
 
     /**
@@ -1257,7 +1250,7 @@ public class DistUpgradeManagerTest extends BaseTestCaseWithUser {
     public void testHandleVerificationResultSuccessWithRealFixture() throws Exception {
         MinionServer minion = MinionServerFactoryTest.createTestMinionServer(user);
         DistUpgradeAction dupAction = (DistUpgradeAction) ActionFactoryTest.createAction(
-                user, ActionFactory.TYPE_DIST_UPGRADE);
+                user, ActionTypeEnum.TYPE_DIST_UPGRADE);
         dupAction.setDetailsMap(new HashMap<>());
         ServerAction sa = ActionFactoryTest.createServerAction(minion, dupAction);
         dupAction.addServerAction(sa);
@@ -1285,7 +1278,7 @@ public class DistUpgradeManagerTest extends BaseTestCaseWithUser {
     public void testHandleVerificationExtractsMessageFallbackWhenNoComment() throws Exception {
         MinionServer minion = MinionServerFactoryTest.createTestMinionServer(user);
         DistUpgradeAction dupAction = (DistUpgradeAction) ActionFactoryTest.createAction(
-                user, ActionFactory.TYPE_DIST_UPGRADE);
+                user, ActionTypeEnum.TYPE_DIST_UPGRADE);
         dupAction.setDetailsMap(new HashMap<>());
         ServerAction sa = ActionFactoryTest.createServerAction(minion, dupAction);
         dupAction.addServerAction(sa);
@@ -1313,7 +1306,7 @@ public class DistUpgradeManagerTest extends BaseTestCaseWithUser {
     public void testHandleVerificationResultFailureForcesRepoRevertForSles16() throws Exception {
         MinionServer minion = MinionServerFactoryTest.createTestMinionServer(user);
         DistUpgradeAction dupAction = (DistUpgradeAction) ActionFactoryTest.createAction(
-                user, ActionFactory.TYPE_DIST_UPGRADE);
+                user, ActionTypeEnum.TYPE_DIST_UPGRADE);
         dupAction.setDetailsMap(new HashMap<>());
         ServerAction sa = ActionFactoryTest.createServerAction(minion, dupAction);
         dupAction.addServerAction(sa);

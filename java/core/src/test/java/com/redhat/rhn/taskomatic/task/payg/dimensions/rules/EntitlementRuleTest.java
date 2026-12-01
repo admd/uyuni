@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023 SUSE LLC
+ * Copyright (c) 2023--2026 SUSE LLC
  *
  * This software is licensed to you under the GNU General Public License,
  * version 2 (GPLv2). There is NO WARRANTY for this software, express or
@@ -8,14 +8,11 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
- * Red Hat trademarks are not licensed under GPLv2. No permission is
- * granted to use or replicate Red Hat trademarks that are incorporated
- * in this software or its documentation.
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 
 package com.redhat.rhn.taskomatic.task.payg.dimensions.rules;
 
-import static org.jmock.AbstractExpectations.returnValue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -26,33 +23,34 @@ import com.redhat.rhn.domain.entitlement.VirtualizationEntitlement;
 import com.redhat.rhn.domain.server.Server;
 import com.redhat.rhn.taskomatic.task.payg.dimensions.DimensionRule;
 import com.redhat.rhn.taskomatic.task.payg.dimensions.RuleType;
-import com.redhat.rhn.testing.RhnJmockBaseTestCase;
+import com.redhat.rhn.testing.MockObjectTestCase;
 
+import org.jmock.Expectations;
 import org.jmock.imposters.ByteBuddyClassImposteriser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.Set;
 
-public class EntitlementRuleTest extends RhnJmockBaseTestCase {
+class EntitlementRuleTest extends MockObjectTestCase {
 
     @BeforeEach
-    public void setup() {
+    void setup() {
         setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
     }
 
     @Test
-    public void canExcludeWithAnAllRequirement() {
+    void canExcludeWithAnAllRequirement() {
        Server server = mock(Server.class);
 
-        checking(expectations -> {
+        checking(new Expectations() {{
             // mock a server with the following entitlements
-            expectations.allowing(server).getEntitlements();
-            expectations.will(returnValue(Set.of(
+            allowing(server).getEntitlements();
+            will(returnValue(Set.of(
                 new SaltEntitlement(),
                 new MonitoringEntitlement())
             ));
-        });
+        }});
 
         // Create a rule that requires ALL the following addons
         DimensionRule rule = new EntitlementRule(RuleType.INCLUDE, RequirementType.ALL, Set.of(
@@ -66,17 +64,17 @@ public class EntitlementRuleTest extends RhnJmockBaseTestCase {
     }
 
     @Test
-    public void canIncludeWithAnAllRequirement() {
+    void canIncludeWithAnAllRequirement() {
         Server server = mock(Server.class);
 
-        checking(expectations -> {
+        checking(new Expectations() {{
             // mock a server with the following entitlements
-            expectations.allowing(server).getEntitlements();
-            expectations.will(returnValue(Set.of(
+            allowing(server).getEntitlements();
+            will(returnValue(Set.of(
                 new SaltEntitlement(),
                 new VirtualizationEntitlement())
             ));
-        });
+        }});
 
         // Create a rule that requires ALL the following addons
         DimensionRule rule = new EntitlementRule(RuleType.INCLUDE, RequirementType.ALL, Set.of(
@@ -90,17 +88,17 @@ public class EntitlementRuleTest extends RhnJmockBaseTestCase {
     }
 
     @Test
-    public void canIncludeWithAnAnyRequirement() {
+    void canIncludeWithAnAnyRequirement() {
         Server server = mock(Server.class);
 
-        checking(expectations -> {
+        checking(new Expectations() {{
             // mock a server with the following entitlements
-            expectations.allowing(server).getEntitlements();
-            expectations.will(returnValue(Set.of(
+            allowing(server).getEntitlements();
+            will(returnValue(Set.of(
                 new SaltEntitlement(),
                 new MonitoringEntitlement())
             ));
-        });
+        }});
 
         // Create a rule that requires ANY of the following addons
         DimensionRule rule = new EntitlementRule(RuleType.INCLUDE, RequirementType.ANY, Set.of(
@@ -114,17 +112,17 @@ public class EntitlementRuleTest extends RhnJmockBaseTestCase {
     }
 
     @Test
-    public void canExcludeWithAnAnyRequirement() {
+    void canExcludeWithAnAnyRequirement() {
         Server server = mock(Server.class);
 
-        checking(expectations -> {
+        checking(new Expectations() {{
             // mock a server with the following entitlements
-            expectations.allowing(server).getEntitlements();
-            expectations.will(returnValue(Set.of(
+            allowing(server).getEntitlements();
+            will(returnValue(Set.of(
                 new ManagementEntitlement(),
                 new MonitoringEntitlement())
             ));
-        });
+        }});
 
 
         // Create a rule that requires ANY of the following addons

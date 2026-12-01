@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -17,8 +19,8 @@ package com.redhat.rhn.frontend.taglibs;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import com.redhat.rhn.testing.BaseTestCase;
 import com.redhat.rhn.testing.MockBodyContent;
-import com.redhat.rhn.testing.RhnBaseTestCase;
 import com.redhat.rhn.testing.RhnMockJspWriter;
 import com.redhat.rhn.testing.TagTestHelper;
 import com.redhat.rhn.testing.TagTestUtils;
@@ -33,17 +35,15 @@ import jakarta.servlet.jsp.tagext.Tag;
 /**
  * HighlightTagTest
  */
-public class HighlightTagTest extends RhnBaseTestCase {
+public class HighlightTagTest extends BaseTestCase {
 
     private HighlightTag ht;
     private TagTestHelper tth;
     private RhnMockJspWriter out;
 
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
 
         ht = new HighlightTag();
         tth = TagTestUtils.setupTagTest(ht, null);

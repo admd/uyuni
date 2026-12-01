@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -21,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 import com.redhat.rhn.common.util.FileUtils;
 import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionFactory;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.server.Server;
 import com.redhat.rhn.frontend.xmlrpc.BaseHandlerTestCase;
 import com.redhat.rhn.testing.ServerTestUtils;
@@ -32,7 +35,6 @@ import com.suse.manager.model.maintenance.MaintenanceCalendar;
 import com.suse.manager.model.maintenance.MaintenanceSchedule;
 import com.suse.manager.xmlrpc.serializer.RescheduleResultSerializer;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
@@ -54,12 +56,6 @@ public class MaintenanceHandlerTest extends BaseHandlerTestCase {
     private static final String EXCHANGE_MULTI1_ICS = "maintenance-windows-multi-exchange-1.ics";
     private static final String EXCHANGE_MULTI2_ICS = "maintenance-windows-multi-exchange-2.ics";
     private static final String TESTDATAPATH = "/com/suse/manager/maintenance/testdata";
-
-    @Override
-    @BeforeEach
-    public void setUp() throws Exception {
-        super.setUp();
-    }
 
     @Test
     public void testMultiScheduleUpdate() throws Exception {
@@ -86,17 +82,17 @@ public class MaintenanceHandlerTest extends BaseHandlerTestCase {
 
 
         Action sapAction1 = MaintenanceTestUtils.createActionForServerAt(
-                admin, ActionFactory.TYPE_ERRATA, sapServer, "2020-04-13T08:15:00+02:00"); //moved
+                admin, ActionTypeEnum.TYPE_ERRATA, sapServer, "2020-04-13T08:15:00+02:00"); //moved
         Action sapActionEx = MaintenanceTestUtils.createActionForServerAt(
-                admin, ActionFactory.TYPE_HARDWARE_REFRESH_LIST, sapServer, "2020-04-13T08:15:00+02:00"); //moved
+                admin, ActionTypeEnum.TYPE_HARDWARE_REFRESH_LIST, sapServer, "2020-04-13T08:15:00+02:00"); //moved
         Action sapAction2 = MaintenanceTestUtils.createActionForServerAt(
-                admin, ActionFactory.TYPE_ERRATA, sapServer, "2020-04-27T08:15:00+02:00"); //stay
+                admin, ActionTypeEnum.TYPE_ERRATA, sapServer, "2020-04-27T08:15:00+02:00"); //stay
         Action coreAction1 = MaintenanceTestUtils.createActionForServerAt(
-                admin, ActionFactory.TYPE_ERRATA, coreServer, "2020-04-30T09:15:00+02:00"); //stay
+                admin, ActionTypeEnum.TYPE_ERRATA, coreServer, "2020-04-30T09:15:00+02:00"); //stay
         Action coreActionEx = MaintenanceTestUtils.createActionForServerAt(
-                admin, ActionFactory.TYPE_HARDWARE_REFRESH_LIST, coreServer, "2020-05-21T09:15:00+02:00"); //moved
+                admin, ActionTypeEnum.TYPE_HARDWARE_REFRESH_LIST, coreServer, "2020-05-21T09:15:00+02:00"); //moved
         Action coreAction2 = MaintenanceTestUtils.createActionForServerAt(
-                admin, ActionFactory.TYPE_ERRATA, coreServer, "2020-05-21T09:15:00+02:00"); //moved
+                admin, ActionTypeEnum.TYPE_ERRATA, coreServer, "2020-05-21T09:15:00+02:00"); //moved
 
         assertEquals(
                 new HashSet<>(ActionFactory.listActionsForServer(admin, sapServer)),
@@ -138,12 +134,12 @@ public class MaintenanceHandlerTest extends BaseHandlerTestCase {
             String actual = output.toString();
 
             if (r.getScheduleName().equals("SAP Maintenance Window")) {
-                assertContains(actual, "<i4>" + sapServer.getId() + "</i4>");
-                assertContains(actual, "<string>Patch Update</string>");
+                TestUtils.assertContains(actual, "<i4>" + sapServer.getId() + "</i4>");
+                TestUtils.assertContains(actual, "<string>Patch Update</string>");
             }
             else if (r.getScheduleName().equals("Core Server Window")) {
-                assertContains(actual, "<i4>" + coreServer.getId() + "</i4>");
-                assertContains(actual, "<string>Patch Update</string>");
+                TestUtils.assertContains(actual, "<i4>" + coreServer.getId() + "</i4>");
+                TestUtils.assertContains(actual, "<string>Patch Update</string>");
             }
             else {
                 fail("Not expected result set");

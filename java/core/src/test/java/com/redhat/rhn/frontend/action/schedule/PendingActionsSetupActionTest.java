@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -17,8 +19,8 @@ package com.redhat.rhn.frontend.action.schedule;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import com.redhat.rhn.domain.action.Action;
-import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.server.ServerAction;
 import com.redhat.rhn.domain.rhnset.RhnSet;
 import com.redhat.rhn.domain.server.Server;
@@ -39,10 +41,8 @@ public class PendingActionsSetupActionTest extends RhnPostMockStrutsTestCase {
 
 
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         setRequestPathInfo("/schedule/PendingActions");
     }
 
@@ -54,7 +54,7 @@ public class PendingActionsSetupActionTest extends RhnPostMockStrutsTestCase {
 
 
         actionPerform();
-        verifyForwardPath("/WEB-INF/pages/schedule/pendingactions.jsp");
+        testForwardPath("/WEB-INF/pages/schedule/pendingactions.jsp");
         Object test = request.getAttribute("dataset");
         assertNotNull(test);
 
@@ -66,10 +66,10 @@ public class PendingActionsSetupActionTest extends RhnPostMockStrutsTestCase {
 
         Server server = ServerFactoryTest.createTestServer(user);
 
-        Action act = ActionFactoryTest.createAction(user, ActionFactory.TYPE_ERRATA);
+        Action act = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_ERRATA);
         ServerAction sAction = ActionFactoryTest.createServerAction(server, act);
         sAction.setStatusQueued();
-        sAction = TestUtils.saveAndFlush(sAction);
+        TestUtils.saveAndFlush(sAction); //reassign variable if still needed
 
 
         RhnSet set = RhnSetDecl.ACTIONS_PENDING.get(user);
@@ -79,7 +79,7 @@ public class PendingActionsSetupActionTest extends RhnPostMockStrutsTestCase {
         request.addParameter(RhnAction.SUBMITTED, "true");
         request.addParameter("dispatch", "Cancel Actions");
         actionPerform();
-        verifyForwardPath("/schedule/PendingActionsDeleteConfirm.do");
+        testForwardPath("/schedule/PendingActionsDeleteConfirm.do");
 
 
     }

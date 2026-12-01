@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2017 SUSE LLC
+ * Copyright (c) 2017--2026 SUSE LLC
  *
  * This software is licensed to you under the GNU General Public License,
  * version 2 (GPLv2). There is NO WARRANTY for this software, express or
@@ -8,9 +8,7 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
- * Red Hat trademarks are not licensed under GPLv2. No permission is
- * granted to use or replicate Red Hat trademarks that are incorporated
- * in this software or its documentation.
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 package com.suse.manager.webui.services;
 
@@ -20,11 +18,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import com.redhat.rhn.domain.action.Action;
+import com.redhat.rhn.domain.action.ActionBuilder;
 import com.redhat.rhn.domain.action.ActionChain;
 import com.redhat.rhn.domain.action.ActionChainEntry;
 import com.redhat.rhn.domain.action.ActionChainFactory;
 import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.ansible.PlaybookAction;
 import com.redhat.rhn.domain.action.ansible.PlaybookActionDetails;
 import com.redhat.rhn.domain.action.channel.SubscribeChannelsAction;
@@ -33,6 +33,7 @@ import com.redhat.rhn.domain.action.config.ConfigAction;
 import com.redhat.rhn.domain.action.script.ScriptActionDetails;
 import com.redhat.rhn.domain.action.script.ScriptRunAction;
 import com.redhat.rhn.domain.action.server.ServerAction;
+import com.redhat.rhn.domain.action.server.ServerActionFactory;
 import com.redhat.rhn.domain.channel.Channel;
 import com.redhat.rhn.domain.channel.ChannelFactoryTest;
 import com.redhat.rhn.domain.config.ConfigRevision;
@@ -121,10 +122,8 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
     private TaskomaticApi taskomaticMock;
     private SaltService saltService;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
 
         saltService = new SaltService() {
@@ -181,10 +180,10 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
         packageMaps.add(pkg64map);
 
         final ZonedDateTime now = ZonedDateTime.now(ZoneId.systemDefault());
-        Action action = ActionFactory.createAndSaveAction(ActionFactory.TYPE_PACKAGES_UPDATE, user,
+        Action action = ActionFactory.createAndSaveAction(ActionTypeEnum.TYPE_PACKAGES_UPDATE, user,
                 "test action", Date.from(now.toInstant()));
 
-        ActionFactory.addServerToAction(testMinionServer, action);
+        ServerActionFactory.addServerToAction(testMinionServer, action);
 
         ActionManager.addPackageActionDetails(Arrays.asList(action), packageMaps);
         TestUtils.flushAndEvict(action);
@@ -227,10 +226,10 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
         packageMaps.add(pkg64map);
 
         final ZonedDateTime now = ZonedDateTime.now(ZoneId.systemDefault());
-        Action action = ActionFactory.createAndSaveAction(ActionFactory.TYPE_PACKAGES_UPDATE, user,
+        Action action = ActionFactory.createAndSaveAction(ActionTypeEnum.TYPE_PACKAGES_UPDATE, user,
                 "test action", Date.from(now.toInstant()));
 
-        ActionFactory.addServerToAction(testMinionServer, action);
+        ServerActionFactory.addServerToAction(testMinionServer, action);
 
         TestUtils.flushAndEvict(action);
         Action updateAction = ActionFactory.lookupById(action.getId());
@@ -256,7 +255,7 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
         SystemManager.subscribeServerToChannel(user, testMinionServer, channel);
         Package p64 = ErrataTestUtils.createTestPackage(user, channel, "x86_64");
         Errata retracted = ErrataFactoryTest.createTestErrata(null);
-        retracted.addChannel(channel);
+        channel.addErrata(retracted);
         retracted.setAdvisoryStatus(AdvisoryStatus.RETRACTED);
         Package p32 = ErrataTestUtils.createLaterTestPackage(user, retracted, channel, p64);
         p32.setPackageEvr(p64.getPackageEvr());
@@ -276,10 +275,10 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
         packageMaps.add(pkg64map);
 
         final ZonedDateTime now = ZonedDateTime.now(ZoneId.systemDefault());
-        Action action = ActionFactory.createAndSaveAction(ActionFactory.TYPE_PACKAGES_UPDATE, user,
+        Action action = ActionFactory.createAndSaveAction(ActionTypeEnum.TYPE_PACKAGES_UPDATE, user,
                 "test action", Date.from(now.toInstant()));
 
-        ActionFactory.addServerToAction(testMinionServer, action);
+        ServerActionFactory.addServerToAction(testMinionServer, action);
 
         ActionManager.addPackageActionDetails(Arrays.asList(action), packageMaps);
         TestUtils.flushAndEvict(action);
@@ -314,10 +313,10 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
         pkgMap.put("arch_id", p.getPackageArch().getId());
 
         final ZonedDateTime now = ZonedDateTime.now(ZoneId.systemDefault());
-        Action action = ActionFactory.createAndSaveAction(ActionFactory.TYPE_PACKAGES_UPDATE, user,
+        Action action = ActionFactory.createAndSaveAction(ActionTypeEnum.TYPE_PACKAGES_UPDATE, user,
                 "test action", Date.from(now.toInstant()));
 
-        ActionFactory.addServerToAction(testMinionServer, action);
+        ServerActionFactory.addServerToAction(testMinionServer, action);
 
         ActionManager.addPackageActionDetails(Arrays.asList(action), Collections.singletonList(pkgMap));
         TestUtils.flushAndEvict(action);
@@ -368,10 +367,10 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
         packageMaps.add(pkgMap);
 
         final ZonedDateTime now = ZonedDateTime.now(ZoneId.systemDefault());
-        Action action = ActionFactory.createAndSaveAction(ActionFactory.TYPE_PACKAGES_UPDATE, user,
+        Action action = ActionFactory.createAndSaveAction(ActionTypeEnum.TYPE_PACKAGES_UPDATE, user,
                 "test action", Date.from(now.toInstant()));
 
-        ActionFactory.addServerToAction(testMinionServer, action);
+        ServerActionFactory.addServerToAction(testMinionServer, action);
 
         ActionManager.addPackageActionDetails(Arrays.asList(action), packageMaps);
         TestUtils.flushAndEvict(action);
@@ -427,10 +426,10 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
         packageMaps.add(p2map);
 
         final ZonedDateTime now = ZonedDateTime.now(ZoneId.systemDefault());
-        Action action = ActionFactory.createAndSaveAction(ActionFactory.TYPE_PACKAGES_REMOVE, user,
+        Action action = ActionFactory.createAndSaveAction(ActionTypeEnum.TYPE_PACKAGES_REMOVE, user,
                 "test remove action", Date.from(now.toInstant()));
 
-        ActionFactory.addServerToAction(testMinion, action);
+        ServerActionFactory.addServerToAction(testMinion, action);
 
         ActionManager.addPackageActionDetails(Arrays.asList(action), packageMaps);
         TestUtils.flushAndEvict(action);
@@ -468,13 +467,16 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
         MinionServer minion4 = MinionServerFactoryTest.createTestMinionServer(user);
 
         final ZonedDateTime now = ZonedDateTime.now(ZoneId.systemDefault());
-        ConfigAction configAction = (ConfigAction) ActionFactory.createAction(ActionFactory.TYPE_CONFIGFILES_DEPLOY,
-                user, Date.from(now.toInstant()));
+        ConfigAction configAction = (ConfigAction) new ActionBuilder()
+                .ofType(ActionTypeEnum.TYPE_CONFIGFILES_DEPLOY)
+                .withSchedulerUser(user)
+                .withEarliest(Date.from(now.toInstant()))
+                .build();
 
-        ActionFactory.addServerToAction(minion1, configAction);
-        ActionFactory.addServerToAction(minion2, configAction);
-        ActionFactory.addServerToAction(minion3, configAction);
-        ActionFactory.addServerToAction(minion4, configAction);
+        ServerActionFactory.addServerToAction(minion1, configAction);
+        ServerActionFactory.addServerToAction(minion2, configAction);
+        ServerActionFactory.addServerToAction(minion3, configAction);
+        ServerActionFactory.addServerToAction(minion4, configAction);
 
         //create the revision, file, and channel.
         ConfigRevision revision1 = ConfigTestUtils.createConfigRevision(user.getOrg());
@@ -537,17 +539,17 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
 
                 long scriptActionId = actionChain.getEntries().stream()
                         .filter(ace -> ace.getServerId().equals(minionServer.getServerId()) &&
-                                ace.getAction().getActionType().equals(ActionFactory.TYPE_SCRIPT_RUN))
+                                ActionTypeEnum.TYPE_SCRIPT_RUN.equalsType(ace.getAction().getActionType()))
                         .map(ActionChainEntry::getActionId)
                         .findFirst().get();
                 long rebootActionId = actionChain.getEntries().stream()
                         .filter(ace -> ace.getServerId().equals(minionServer.getServerId()) &&
-                                ace.getAction().getActionType().equals(ActionFactory.TYPE_REBOOT))
+                                ActionTypeEnum.TYPE_REBOOT.equalsType(ace.getAction().getActionType()))
                         .map(ActionChainEntry::getActionId)
                         .findFirst().get();
                 long highstateActionId = actionChain.getEntries().stream()
                         .filter(ace -> ace.getServerId().equals(minionServer.getServerId()) &&
-                                ace.getAction().getActionType().equals(ActionFactory.TYPE_APPLY_STATES))
+                                ActionTypeEnum.TYPE_APPLY_STATES.equalsType(ace.getAction().getActionType()))
                         .map(ActionChainEntry::getActionId)
                         .findFirst().get();
                 assertEquals(SaltActionChainGeneratorService.ACTION_STATE_ID_PREFIX + actionChain.getId() +
@@ -678,7 +680,7 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
 
         final ZonedDateTime now = ZonedDateTime.now(ZoneId.systemDefault());
         SubscribeChannelsAction action = (SubscribeChannelsAction) ActionFactory.createAndSaveAction(
-                ActionFactory.TYPE_SUBSCRIBE_CHANNELS, user, "Subscribe to channels", Date.from(now.toInstant()));
+                ActionTypeEnum.TYPE_SUBSCRIBE_CHANNELS, user, "Subscribe to channels", Date.from(now.toInstant()));
         action.setSaltApi(saltService);
 
         SubscribeChannelsActionDetails details = new SubscribeChannelsActionDetails();
@@ -688,7 +690,7 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
         details.setParentAction(action);
         TestUtils.persist(details);
 
-        ActionFactory.addServerToAction(minion1, action);
+        ServerActionFactory.addServerToAction(minion1, action);
 
         Map<LocalCall<?>, List<MinionSummary>> calls = saltServerActionService.callsForAction(action);
 
@@ -716,8 +718,6 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
         assertTokenChannel(minion1, base);
         assertTokenChannel(minion1, ch1);
         assertTokenChannel(minion1, ch2);
-
-        commitHappened();
     }
 
     private void assertTokenChannel(MinionServer minionIn, Channel channel) {
@@ -751,11 +751,11 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
         successWorker();
 
         // prerequisite is still queued
-        Action prereq = ActionFactoryTest.createAction(user, ActionFactory.TYPE_SCRIPT_RUN);
+        Action prereq = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_SCRIPT_RUN);
         ServerAction prereqServerAction = createChildServerAction(prereq, ServerAction::setStatusQueued, 5L);
 
         // action is queued as well
-        Action action = ActionFactoryTest.createAction(user, ActionFactory.TYPE_SCRIPT_RUN);
+        Action action = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_SCRIPT_RUN);
         action.setPrerequisite(prereq);
         ServerAction serverAction = createChildServerAction(action, ServerAction::setStatusQueued, 5L);
 
@@ -796,7 +796,7 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
     public void testDontExecuteCompletedAction() throws Exception {
         AtomicInteger counter = new AtomicInteger();
         SaltServerActionService testService = countSaltActionCalls(counter);
-        Action action = ActionFactoryTest.createAction(user, ActionFactory.TYPE_SCRIPT_RUN);
+        Action action = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_SCRIPT_RUN);
         ServerAction serverAction = createChildServerAction(action, ServerAction::setStatusCompleted, 5L);
 
         testService.executeSSHAction(action, minion);
@@ -838,7 +838,7 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
     public void testDontExecuteFailedAction() throws Exception {
         AtomicInteger counter = new AtomicInteger();
         SaltServerActionService testService = countSaltActionCalls(counter);
-        Action action = ActionFactoryTest.createAction(user, ActionFactory.TYPE_SCRIPT_RUN);
+        Action action = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_SCRIPT_RUN);
         ServerAction serverAction = createChildServerAction(action, ServerAction::setStatusFailed, 5L);
 
         testService.executeSSHAction(action, minion);
@@ -860,10 +860,10 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
         SaltServerActionService testService = countSaltActionCalls(counter);
 
         // prerequisite failed
-        Action prereq = ActionFactoryTest.createAction(user, ActionFactory.TYPE_SCRIPT_RUN);
+        Action prereq = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_SCRIPT_RUN);
         createChildServerAction(prereq, ServerAction::setStatusFailed, 0L);
 
-        Action action = ActionFactoryTest.createAction(user, ActionFactory.TYPE_SCRIPT_RUN);
+        Action action = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_SCRIPT_RUN);
         action.setPrerequisite(prereq);
         ServerAction serverAction = createChildServerAction(action, ServerAction::setStatusQueued, 5L);
 
@@ -889,7 +889,7 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
         successWorker();
 
         // create action without servers
-        Action action = ActionFactoryTest.createAction(user, ActionFactory.TYPE_SCRIPT_RUN);
+        Action action = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_SCRIPT_RUN);
         ServerAction serverAction = createChildServerAction(action, ServerAction::setStatusQueued, 5L);
 
         saltServerActionService.executeSSHAction(action, minion);
@@ -916,7 +916,7 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
         };
         SaltServerActionService testService = createSaltServerActionService(new TestSystemQuery(), saltApi);
 
-        Action action = ActionFactoryTest.createAction(user, ActionFactory.TYPE_SCRIPT_RUN);
+        Action action = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_SCRIPT_RUN);
         ServerAction serverAction = createChildServerAction(action, ServerAction::setStatusQueued, 5L);
 
         testService.executeSSHAction(action, minion);
@@ -942,7 +942,7 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
             }
         };
         SaltServerActionService testService = createSaltServerActionService(new TestSystemQuery(), saltApi);
-        Action action = ActionFactoryTest.createAction(user, ActionFactory.TYPE_SCRIPT_RUN);
+        Action action = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_SCRIPT_RUN);
         ServerAction serverAction = createChildServerAction(action, ServerAction::setStatusQueued, 5L);
         try {
             testService.executeSSHAction(action, minion);
@@ -983,10 +983,11 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
     }
 
     private Action createRebootAction(Date earliestAction) {
-        Action action = ActionFactory.createAction(ActionFactory.TYPE_REBOOT);
-        action.setOrg(user.getOrg());
-        action.setEarliestAction(earliestAction);
-        return action;
+        return new ActionBuilder()
+                .ofType(ActionTypeEnum.TYPE_REBOOT)
+                .withOrg(user.getOrg())
+                .withEarliest(earliestAction)
+                .build();
     }
 
     /**
@@ -1002,12 +1003,12 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
         successWorker();
 
         // prerequisite is still queued
-        Action prereq = ActionFactoryTest.createAction(user, ActionFactory.TYPE_SCRIPT_RUN);
+        Action prereq = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_SCRIPT_RUN);
         ServerAction prereqServerAction = createChildServerAction(prereq, ServerAction::setStatusQueued, 5L);
         prereq.setServerActions(Collections.singleton(prereqServerAction));
 
         // action is queued as well
-        Action action = ActionFactoryTest.createAction(user, ActionFactory.TYPE_SCRIPT_RUN);
+        Action action = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_SCRIPT_RUN);
         action.setPrerequisite(prereq);
         ServerAction serverAction = createChildServerAction(action, ServerAction::setStatusQueued, 5L);
 
@@ -1024,7 +1025,7 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
         MinionServer testMinionServer = MinionServerFactoryTest.createTestMinionServer(user);
         MinionServer sshMinion = MinionServerFactoryTest.createTestMinionServer(user);
         sshMinion.setContactMethod(ServerFactory.findContactMethodByLabel(ContactMethodUtil.SSH_PUSH));
-        Action action = ActionFactoryTest.createAction(user, ActionFactory.TYPE_REBOOT);
+        Action action = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_REBOOT);
 
         // set the auto generated server action to failed
         action.getServerActions().forEach(sa -> sa.fail("not needed"));
@@ -1055,11 +1056,74 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
     }
 
     @Test
+    public void testExecuteSkipsMinionsWaitingForReboot() throws Exception {
+        MinionServer rebootingMinion = MinionServerFactoryTest.createTestMinionServer(user);
+        MinionServer rebootingSshMinion = MinionServerFactoryTest.createTestMinionServer(user);
+        rebootingSshMinion.setContactMethod(ServerFactory.findContactMethodByLabel(ContactMethodUtil.SSH_PUSH));
+        MinionServer sshMinion = MinionServerFactoryTest.createTestMinionServer(user);
+        sshMinion.setContactMethod(ServerFactory.findContactMethodByLabel(ContactMethodUtil.SSH_PUSH));
+
+        Action reboot = ActionFactoryTest.createEmptyAction(user, ActionTypeEnum.TYPE_REBOOT);
+        createChildServerAction(reboot, ServerAction::setStatusPickedUp, rebootingMinion, 5L);
+        createChildServerAction(reboot, ServerAction::setStatusPickedUp, rebootingSshMinion, 5L);
+        ActionFactory.save(reboot);
+
+        Action action = ActionFactoryTest.createEmptyAction(user, ActionTypeEnum.TYPE_SCRIPT_RUN);
+        createChildServerAction(action, ServerAction::setStatusQueued, rebootingMinion, 5L);
+        createChildServerAction(action, ServerAction::setStatusQueued, rebootingSshMinion, 5L);
+        createChildServerAction(action, ServerAction::setStatusQueued, sshMinion, 5L);
+        ActionFactory.save(action);
+        TestUtils.flushSession();
+
+        SaltService saltServiceMock = mock(SaltService.class);
+        SaltServerActionService testService = createSaltServerActionService(saltServiceMock, saltServiceMock);
+        testService.setTaskomaticApi(taskomaticMock);
+        context().checking(new Expectations() { {
+            // only the minion that is not rebooting gets the action, and only on the first run
+            oneOf(taskomaticMock).scheduleSSHActionExecution(action, sshMinion, false);
+            never(saltServiceMock).callAsync(
+                    with(any(LocalCall.class)), with(any(Target.class)), with(any(Optional.class)));
+        } });
+
+        Set<Long> rebootingIds = Set.of(rebootingMinion.getId(), rebootingSshMinion.getId());
+        assertEquals(rebootingIds, testService.execute(action, false, false, Optional.empty(), Optional.empty()));
+        // a retry only considers the skipped minions, so the SSH minion is not scheduled again
+        assertEquals(rebootingIds,
+                testService.execute(action, false, false, Optional.empty(), Optional.of(rebootingIds)));
+    }
+
+    @Test
+    public void testStagingJobWaitsForRebootOfStagingMinion() throws Exception {
+        MinionServer rebootingMinion = MinionServerFactoryTest.createTestMinionServer(user);
+        MinionServer stagingMinion = MinionServerFactoryTest.createTestMinionServer(user);
+
+        Action reboot = ActionFactoryTest.createEmptyAction(user, ActionTypeEnum.TYPE_REBOOT);
+        createChildServerAction(reboot, ServerAction::setStatusPickedUp, rebootingMinion, 5L);
+        ActionFactory.save(reboot);
+
+        Action action = ActionFactoryTest.createEmptyAction(user, ActionTypeEnum.TYPE_SCRIPT_RUN);
+        createChildServerAction(action, ServerAction::setStatusQueued, rebootingMinion, 5L);
+        createChildServerAction(action, ServerAction::setStatusQueued, stagingMinion, 5L);
+        ActionFactory.save(action);
+        TestUtils.flushSession();
+
+        SaltService saltServiceMock = mock(SaltService.class);
+        SaltServerActionService testService = createSaltServerActionService(saltServiceMock, saltServiceMock);
+        context().checking(new Expectations() { {
+            never(saltServiceMock).callAsync(
+                    with(any(LocalCall.class)), with(any(Target.class)), with(any(Optional.class)));
+        } });
+
+        assertEquals(Set.of(rebootingMinion.getId()),
+                testService.execute(action, false, true, Optional.of(rebootingMinion.getId()), Optional.empty()));
+    }
+
+    @Test
     public void testDoNotReExecuteDoneActions() throws Exception {
         MinionServer firstMinion = MinionServerFactoryTest.createTestMinionServer(user);
         MinionServer secondMinion = MinionServerFactoryTest.createTestMinionServer(user);
 
-        Action action = ActionFactoryTest.createAction(user, ActionFactory.TYPE_REBOOT);
+        Action action = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_REBOOT);
 
         // set the auto generated server action to failed
         action.getServerActions().forEach(sa -> sa.fail("not needed"));
@@ -1117,13 +1181,13 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
     public void testAnsiblePlaybookAction() throws Exception {
         MinionServer controlNode = MinionServerFactoryTest.createTestMinionServer(user);
 
-        PlaybookAction action = (PlaybookAction) ActionFactoryTest.createAction(user, ActionFactory.TYPE_PLAYBOOK);
+        PlaybookAction action = (PlaybookAction) ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_PLAYBOOK);
         PlaybookActionDetails details = new PlaybookActionDetails();
         details.setInventoryPath("/path/to/my/hosts");
         details.setPlaybookPath("/path/to/myplaybook.yml");
         action.setDetails(details);
 
-        ActionFactory.addServerToAction(controlNode, action);
+        ServerActionFactory.addServerToAction(controlNode, action);
 
         Map<LocalCall<?>, List<MinionSummary>> result = saltServerActionService.callsForAction(action,
                 Collections.singletonList(new MinionSummary(controlNode)));

@@ -1,11 +1,11 @@
 # Copyright (c) 2015-2024 SUSE LLC
-# Licensed under the terms of the MIT license.
+# SPDX-License-Identifier: MIT
 #
 # This feature can cause failures in:
 # - features/reposync/srv_create_activationkey.feature
 # - features/reposync/srv_create_fake_repositories.feature
 # - features/init_client/sle_minion.feature
-# - features/init_client/sle_ssh_minion.feature
+# - features/init_client/sle_sshminion.feature
 # - features/init_client/min_rhlike.feature
 # - features/secondary/allcli_software_channels.feature
 # - features/secondary/min_deblike_ssh.feature

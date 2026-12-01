@@ -1,12 +1,12 @@
+-- SPDX-FileCopyrightText: 2026 SUSE LLC
+--
+-- SPDX-License-Identifier: GPL-2.0-only
 
 
 create or replace function web_user_si_timestamp_fun() returns trigger as
 $$
 begin
-	
-	new.email_uc := upper(new.email);
 	new.modified := current_timestamp;
-
  	return new;
 end;
 $$ language plpgsql;

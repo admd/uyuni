@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -17,7 +19,7 @@ package com.redhat.rhn.frontend.taglibs;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.redhat.rhn.common.security.acl.AclHandler;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 import com.redhat.rhn.testing.RhnMockHttpServletRequest;
 import com.redhat.rhn.testing.RhnMockJspWriter;
 import com.redhat.rhn.testing.TagTestHelper;
@@ -36,15 +38,14 @@ import jakarta.servlet.jsp.tagext.Tag;
 /**
  * BaseTestToolbarTag
  */
-public abstract class BaseTestToolbarTag extends RhnBaseTestCase {
+public abstract class BaseTestToolbarTag extends BaseTestCase {
     protected URL url = null;
     protected TagTestHelper tth;
     protected ToolbarTag tt;
     protected RhnMockJspWriter out;
 
-    @Override
     @BeforeEach
-    public void setUp() {
+    public void setUpBaseTestToolbarTag() {
         tt = new ToolbarTag();
         tth = TagTestUtils.setupTagTest(tt, null);
         out = (RhnMockJspWriter) tth.getPageContext().getOut();
@@ -52,10 +53,8 @@ public abstract class BaseTestToolbarTag extends RhnBaseTestCase {
         req.setAttributes(new HashMap<>());
     }
 
-    @Override
     @AfterEach
-    public void tearDown() throws Exception {
-        super.tearDown();
+    public void tearDownBaseTestToolbarTag() throws Exception {
         tt = null;
         tth = null;
         out = null;

@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 // These styles are migrated verbatim from the old theme, please don't use it for new code
 legend {
   display: block;
@@ -8,6 +14,5 @@ legend {
   line-height: inherit;
   color: inherit;
   border: 0;
-  // TODO: Here and elsewhere, standardize border colors after the Bootstrap migration is complete
-  border-bottom: 1px solid #e5e5e5;
+  border-bottom: 1px solid $tabs-border-color;
 }

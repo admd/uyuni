@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -55,13 +57,10 @@ public class ResourceReloadServletTest extends MockObjectTestCase {
     @Test
     public void testDoGet() {
         ResourceReloadServlet servlet = new ResourceReloadServlet();
-        boolean orig = Config.get().getBoolean("java.development_environment");
         Config.get().setBoolean("java.development_environment", "true");
         servlet.doGet(request, response);
         MockServletOutputStream ms = (MockServletOutputStream) output;
         assertEquals("Reloaded resource files: [true]", ms.getContents());
-        Config.get().setBoolean("java.development_environment",
-                Boolean.valueOf(orig).toString());
     }
 
     @AfterEach

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -21,8 +23,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.redhat.rhn.domain.action.Action;
+import com.redhat.rhn.domain.action.ActionBuilder;
 import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.server.ServerAction;
 import com.redhat.rhn.domain.server.MinionServer;
 import com.redhat.rhn.domain.server.MinionServerFactoryTest;
@@ -78,10 +82,8 @@ public class SSHServiceWorkerTest extends JMockBaseTestCaseWithUser {
     private SystemInfo sampleSystemInfo;
 
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
         sshPushSystemMock = mock(SystemSummary.class);
         saltSSHServiceMock = mock(SaltSSHService.class);
@@ -122,6 +124,9 @@ public class SSHServiceWorkerTest extends JMockBaseTestCaseWithUser {
 
             oneOf(sshPushSystemMock).getId();
             will(returnValue(minion.getId()));
+
+            oneOf(sshPushSystemMock).isDistupgrade();
+            will(returnValue(false));
 
             oneOf(sshPushSystemMock).isRebooting();
             will(returnValue(false));
@@ -190,6 +195,9 @@ public class SSHServiceWorkerTest extends JMockBaseTestCaseWithUser {
             oneOf(sshPushSystemMock).getId();
             will(returnValue(minion.getId()));
 
+            oneOf(sshPushSystemMock).isDistupgrade();
+            will(returnValue(false));
+
             oneOf(sshPushSystemMock).isRebooting();
             will(returnValue(false));
 
@@ -210,9 +218,6 @@ public class SSHServiceWorkerTest extends JMockBaseTestCaseWithUser {
         assertEquals(Long.valueOf(5L), futureServerAction.getRemainingTries());
         assertNull(futureServerAction.getResultCode());
         assertTrue(minion.getLastBoot() > 1L);
-
-        // The worker commits, so mark the session for cleanup
-        commitHappened();
     }
 
     @Test
@@ -250,6 +255,9 @@ public class SSHServiceWorkerTest extends JMockBaseTestCaseWithUser {
             oneOf(sshPushSystemMock).getId();
             will(returnValue(minion.getId()));
 
+            oneOf(sshPushSystemMock).isDistupgrade();
+            will(returnValue(false));
+
             oneOf(sshPushSystemMock).isRebooting();
             will(returnValue(true));
 
@@ -274,10 +282,11 @@ public class SSHServiceWorkerTest extends JMockBaseTestCaseWithUser {
     }
 
     private Action createRebootAction(Date earliestAction) {
-        Action action = ActionFactory.createAction(ActionFactory.TYPE_REBOOT);
-        action.setOrg(user.getOrg());
-        action.setEarliestAction(earliestAction);
-        return action;
+        return new ActionBuilder()
+                .ofType(ActionTypeEnum.TYPE_REBOOT)
+                .withOrg(user.getOrg())
+                .withEarliest(earliestAction)
+                .build();
     }
 
     private ServerAction createChildServerAction(Action action, Consumer<ServerAction> statusSetter,

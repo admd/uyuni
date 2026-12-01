@@ -8,6 +8,8 @@
 -- along with this software; if not, see
 -- http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 --
+-- SPDX-License-Identifier: GPL-2.0-only
+--
 -- Red Hat trademarks are not licensed under GPLv2. No permission is
 -- granted to use or replicate Red Hat trademarks that are incorporated
 -- in this software or its documentation.
@@ -23,17 +25,10 @@ CREATE TABLE rhnServerTokenRegs
     server_id  NUMERIC NOT NULL
                    CONSTRAINT rhn_srv_reg_tok_sid_fk
                        REFERENCES rhnServer (id)
-)
+);
 
-;
-
-CREATE INDEX rhn_srv_reg_tok_ts_idx
-    ON rhnServerTokenRegs (token_id, server_id)
-    
-    ;
+CREATE UNIQUE INDEX rhn_srv_reg_tok_ts_uq
+    ON rhnServerTokenRegs (token_id, server_id);
 
 CREATE INDEX RHN_SRVR_TKN_RGS_SID_IDX
-    ON rhnServerTokenRegs (server_id)
-    
-    ;
-
+    ON rhnServerTokenRegs (server_id);

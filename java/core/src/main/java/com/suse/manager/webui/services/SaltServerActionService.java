@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 package com.suse.manager.webui.services;
 
@@ -24,8 +26,12 @@ import com.redhat.rhn.domain.action.ActionChain;
 import com.redhat.rhn.domain.action.ActionChainEntry;
 import com.redhat.rhn.domain.action.ActionChainFactory;
 import com.redhat.rhn.domain.action.ActionFactory;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
+import com.redhat.rhn.domain.action.dup.DistUpgradeAction;
 import com.redhat.rhn.domain.action.kickstart.KickstartAction;
+import com.redhat.rhn.domain.action.salt.ApplyStatesAction;
 import com.redhat.rhn.domain.action.server.ServerAction;
+import com.redhat.rhn.domain.action.server.ServerActionFactory;
 import com.redhat.rhn.domain.server.MinionServer;
 import com.redhat.rhn.domain.server.MinionServerFactory;
 import com.redhat.rhn.domain.server.MinionSummary;
@@ -36,6 +42,8 @@ import com.redhat.rhn.manager.system.SystemManager;
 import com.redhat.rhn.taskomatic.TaskomaticApi;
 import com.redhat.rhn.taskomatic.TaskomaticApiException;
 
+import com.suse.manager.action.TransactionalActionManager;
+import com.suse.manager.reactor.messaging.ApplyStatesEventMessage;
 import com.suse.manager.utils.SaltKeyUtils;
 import com.suse.manager.utils.SaltUtils;
 import com.suse.manager.webui.services.iface.SaltApi;
@@ -151,11 +159,11 @@ public class SaltServerActionService {
             return Collections.emptyMap();
         }
 
-        return actionIn.getSaltCalls(minions);
+        return ActionManager.prepareSaltCalls(actionIn.getSaltCalls(minions));
     }
 
     /**
-     * Execute a given {@link Action} via salt.
+     * Execute a given {@link Action} via salt for all QUEUED minions.
      *
      * @param actionIn the action to execute
      * @param forcePackageListRefresh add metadata to force a package list
@@ -164,14 +172,57 @@ public class SaltServerActionService {
      * action
      * @param stagingJobMinionServerId if action is a staging action it will
      * contain involved minionId(s)
+     * @return the ids of the servers that were skipped because they wait for a reboot
+     * @see #execute(Action, boolean, boolean, Optional, Optional)
      */
-    public void execute(Action actionIn, boolean forcePackageListRefresh,
+    public Set<Long> execute(Action actionIn, boolean forcePackageListRefresh,
             boolean isStagingJob, Optional<Long> stagingJobMinionServerId) {
+        return execute(actionIn, forcePackageListRefresh, isStagingJob, stagingJobMinionServerId, Optional.empty());
+    }
 
-        List<MinionSummary> allMinions = MinionServerFactory.findQueuedMinionSummaries(actionIn.getId());
-        if (CollectionUtils.isEmpty(allMinions)) {
+    /**
+     * Execute a given {@link Action} via salt.
+     *
+     * Minions that have to wait for a reboot are skipped and stay QUEUED, because Salt forgets queued jobs
+     * when the minion restarts. The caller is expected to execute the action again for them later.
+     *
+     * @param actionIn the action to execute
+     * @param forcePackageListRefresh add metadata to force a package list
+     * refresh
+     * @param isStagingJob whether the action is a staging of packages
+     * action
+     * @param stagingJobMinionServerId if action is a staging action it will
+     * contain involved minionId(s)
+     * @param filterServerIds if present, execute the action only for these servers instead of all QUEUED ones
+     * @return the ids of the servers that were skipped because they wait for a reboot
+     */
+    public Set<Long> execute(Action actionIn, boolean forcePackageListRefresh,
+            boolean isStagingJob, Optional<Long> stagingJobMinionServerId, Optional<Set<Long>> filterServerIds) {
+
+        List<MinionSummary> queuedMinions = MinionServerFactory.findQueuedMinionSummaries(actionIn.getId())
+                .stream()
+                .filter(minion -> filterServerIds.map(ids -> ids.contains(minion.getServerId())).orElse(true))
+                .toList();
+        if (CollectionUtils.isEmpty(queuedMinions)) {
             LOG.warn("Unable to find any minion that have the action id={} in status QUEUED", actionIn.getId());
-            return;
+            return Set.of();
+        }
+
+        // A staging job only targets the staging minion, so only this one has to wait
+        List<Long> checkedServerIds = isStagingJob ?
+                stagingJobMinionServerId.stream().toList() :
+                queuedMinions.stream().map(MinionSummary::getServerId).toList();
+        Set<Long> waitingServerIds = ServerActionFactory.findServerIdsWaitingForReboot(checkedServerIds, actionIn);
+        if (!waitingServerIds.isEmpty()) {
+            LOG.info("Postponing action id={} for servers {}: waiting for a reboot", actionIn.getId(),
+                    waitingServerIds);
+        }
+        List<MinionSummary> allMinions = queuedMinions.stream()
+                .filter(minion -> isStagingJob ? waitingServerIds.isEmpty() :
+                        !waitingServerIds.contains(minion.getServerId()))
+                .toList();
+        if (allMinions.isEmpty()) {
+            return waitingServerIds;
         }
 
         // split minions into regular and salt-ssh
@@ -201,6 +252,7 @@ public class SaltServerActionService {
                 }
             }
         }
+        return waitingServerIds;
     }
 
     private void executeForRegularMinions(Action actionIn, boolean forcePackageListRefresh,
@@ -234,6 +286,7 @@ public class SaltServerActionService {
                 stagingJobMinionServerId.flatMap(MinionServerFactory::lookupById)
                         .ifPresent(server -> targetMinions.add(new MinionSummary(server)));
                 call = actionIn.prepareStagingTargets(targetMinions);
+                call = TransactionalActionManager.prepareSaltCallForTransactionalMinions(call, targetMinions);
             }
             else {
                 targetMinions = entry.getValue();
@@ -252,15 +305,42 @@ public class SaltServerActionService {
                 List<Long> succeededServerIds = results.get(true).stream()
                         .map(MinionSummary::getServerId).collect(toList());
                 if (!succeededServerIds.isEmpty()) {
-                    ActionFactory.updateServerActionsPickedUp(actionIn, succeededServerIds);
+                    ServerActionFactory.updateServerActions(actionIn, succeededServerIds,
+                            ActionFactory.STATUS_PICKED_UP);
                 }
                 List<Long> failedServerIds  = results.get(false).stream()
                         .map(MinionSummary::getServerId).collect(toList());
                 if (!failedServerIds.isEmpty()) {
-                    ActionFactory.updateServerActions(actionIn, failedServerIds, ActionFactory.STATUS_FAILED);
+                    ServerActionFactory.updateServerActions(actionIn, failedServerIds, ActionFactory.STATUS_FAILED);
                 }
             }
         }
+    }
+
+    /**
+     * Continue an existing transactional action after its transactional phase.
+     *
+     * @param actionIn action being continued
+     * @param minionSummaries target minions
+     * @return target minions partitioned by whether the Salt job was accepted
+     */
+    public Map<Boolean, List<MinionSummary>> resumeTransactionalAction(
+            Action actionIn,
+            List<MinionSummary> minionSummaries) {
+        Map<LocalCall<?>, List<MinionSummary>> calls =
+                TransactionalActionManager.getAfterRebootSaltCalls(actionIn, minionSummaries).orElseThrow();
+
+        List<MinionSummary> succeeded = new ArrayList<>();
+        List<MinionSummary> failed = new ArrayList<>();
+
+        calls.forEach((call, targets) -> {
+            Map<Boolean, List<MinionSummary>> result =
+                    execute(actionIn, call, targets, false, false);
+            succeeded.addAll(result.get(true));
+            failed.addAll(result.get(false));
+        });
+
+        return Map.of(true, succeeded, false, failed);
     }
 
     /**
@@ -488,7 +568,7 @@ public class SaltServerActionService {
                 Action action = ActionFactory.lookupById(stateId.getActionId());
                 if (stateResult.getName().map(x -> x.fold(Arrays::asList, List::of)
                         .contains(SaltParameters.SYSTEM_REBOOT)).orElse(false) && stateResult.isResult() &&
-                        action.getActionType().equals(ActionFactory.TYPE_REBOOT)) {
+                        ActionTypeEnum.TYPE_REBOOT.equalsType(action.getActionType())) {
 
                     Optional<ServerAction> rebootServerAction =
                             action.getServerActions().stream()
@@ -587,7 +667,7 @@ public class SaltServerActionService {
                     // get Salt calls for this action
                     Map<LocalCall<?>, List<MinionSummary>> actionCalls = callsForAction(actionIn, minions);
 
-                    // TODO how to handle staging jobs?
+                    // OLDTODO how to handle staging jobs?
 
                     // Salt calls for each minion
                     Map<MinionSummary, List<LocalCall<?>>> callsPerMinion =
@@ -734,6 +814,14 @@ public class SaltServerActionService {
                             serverAction.getParentAction().getId(),
                             !mods.isEmpty() ?
                                     singletonMap("mods", mods) : emptyMap(),
+                            createStateApplyKwargs(kwargs));
+                case TransactionalUpdateCalls.APPLY_FUNCTION:
+                    List<String> transactionalMods = (List<String>)kwargs.get("mods");
+                    return new SaltModuleRun(stateId,
+                            TransactionalUpdateCalls.APPLY_FUNCTION,
+                            serverAction.getParentAction().getId(),
+                            !CollectionUtils.isEmpty(transactionalMods) ?
+                                    singletonMap("mods", transactionalMods) : emptyMap(),
                             createStateApplyKwargs(kwargs));
                 case SaltParameters.SYSTEM_REBOOT:
                     Integer time = (Integer)kwargs.get("at_time");
@@ -965,21 +1053,30 @@ public class SaltServerActionService {
         /* bsc#1197591 ssh push reboot has an answer that is not a failure but the action needs to stay
          *  in picked up, in this way SSHServiceDriver::getCandidates can schedule a reboot correctly
          */
-        if (!action.getActionType().equals(ActionFactory.TYPE_REBOOT)) {
+        if (!(ActionTypeEnum.TYPE_REBOOT.equalsType(action.getActionType()) ||
+                isSLES15To16Migration(Optional.of(action)))) {
             saltUtils.updateServerAction(sa, 0L, true, "n/a", jsonResult,
-                    Optional.of(Xor.right(function)), null);
+                    Optional.of(Xor.right(function)),
+                    null);
         }
-
         else if (sa.isStatusQueued()) {
             setActionAsPickedUp(sa);
+        }
+
+        // find and update the original pending DistUpgradeAction.
+        if (isMajorMigrationVerifyJob(action, function)) {
+            handleMajorMigrationVerificationResult(minion.getMinionId(), Optional.of(jsonResult));
         }
 
         // Perform a "check-in" after every executed action
         minion.updateServerInfo();
 
         // Perform a package profile update in the end if necessary
-        if (forcePkgRefresh || saltUtils.shouldRefreshPackageList(
-                Optional.of(Xor.right(function)), Optional.of(jsonResult))) {
+        if (!isSLES15To16Migration(Optional.of(action)) &&
+                (forcePkgRefresh || saltUtils.shouldRefreshPackageList(
+                        Optional.of(Xor.right(function)), Optional.of(jsonResult)) ||
+                        isMajorMigrationVerifyJob(action, function))) {
+            // not when returning from migration job, but after the verify job we need to
             LOG.info("Scheduling a package profile update");
 
             try {
@@ -1039,7 +1136,7 @@ public class SaltServerActionService {
             Deque<Long> actionIdsDependencies = new ArrayDeque<>();
             actionIdsDependencies.push(actionId);
             List<ServerAction> serverActions = Optional.ofNullable(action).
-                    map(firstAction -> ActionFactory
+                    map(firstAction -> ServerActionFactory
                         .listServerActionsForServer(minion.get(),
                                 ActionFactory.ALL_STATUSES_BUT_COMPLETED, action.getCreated()))
                     .orElse(new ArrayList<>());
@@ -1105,8 +1202,8 @@ public class SaltServerActionService {
                         LOG.debug("Updating action for server: {}", minionServer.getId());
                     }
                     try {
-                        if (action.get().getActionType().equals(
-                                ActionFactory.TYPE_REBOOT) && success && retcode == 0) {
+                        if (ActionTypeEnum.TYPE_REBOOT.equalsType(action.get().getActionType()) &&
+                                success && retcode == 0) {
                             // Reboot has been scheduled so set reboot action to PICKED_UP.
                             // Wait until next "minion/start/event" to set it to COMPLETED.
                             if (sa.isStatusQueued()) {
@@ -1114,7 +1211,7 @@ public class SaltServerActionService {
                             }
                             return;
                         }
-                        else if (action.get().getActionType().equals(ActionFactory.TYPE_KICKSTART_INITIATE) &&
+                        else if (ActionTypeEnum.TYPE_KICKSTART_INITIATE.equalsType(action.get().getActionType()) &&
                                 success) {
                             KickstartAction ksAction = (KickstartAction) action.get();
                             if (!ksAction.getKickstartActionDetails().getUpgrade()) {
@@ -1129,7 +1226,7 @@ public class SaltServerActionService {
                                 jsonResult,
                                 function,
                                 endTime);
-                        ActionFactory.save(sa);
+                        ServerActionFactory.save(sa);
                         SystemManager.updateSystemOverview(sa.getServer());
                     }
                     catch (Exception e) {
@@ -1140,7 +1237,7 @@ public class SaltServerActionService {
 
                         sa.fail("An unexpected error has occurred. Please check the server logs.");
 
-                        ActionFactory.save(sa);
+                        ServerActionFactory.save(sa);
                         // When we throw the exception again, the current transaction
                         // will be set to rollback-only, so we explicitly commit the
                         // transaction here
@@ -1210,7 +1307,7 @@ public class SaltServerActionService {
     public void handleActionChainResult(
             String minionId, String jobId,
             Map<String, StateApplyResult<Ret<JsonElement>>> actionChainResult,
-            Function<StateApplyResult<Ret<JsonElement>>, Boolean> skipFunction) {
+            Predicate<StateApplyResult<Ret<JsonElement>>> skipFunction) {
         int chunk = 1;
         long retActionChainId = 0L;
         boolean actionChainFailed = false;
@@ -1225,7 +1322,7 @@ public class SaltServerActionService {
                 retActionChainId = stateId.get().getActionChainId();
                 chunk = stateId.get().getChunk();
                 long actionId = stateId.get().getActionId();
-                if (Boolean.TRUE.equals(skipFunction.apply(actionStateApply))) {
+                if (skipFunction.test(actionStateApply)) {
                     continue; // skip this state from handling
                 }
 
@@ -1252,7 +1349,7 @@ public class SaltServerActionService {
                 long actionId = checkActionID(actionStateApply);
                 minionServerOpt.ifPresent(minionServer -> {
 
-                        if (minionServer.doesOsSupportsTransactionalUpdate() &&
+                        if (minionServer.isTransactionalUpdate() &&
                                 actionId != 0 && checkIfRebootRequired(actionStateApply)) {
                             /*
                              * Transactional update does not contain reboot in sls files, but apply a reboot using
@@ -1346,5 +1443,74 @@ public class SaltServerActionService {
      */
     public void setTaskomaticApi(TaskomaticApi taskomaticApiIn) {
         this.taskomaticApi = taskomaticApiIn;
+    }
+
+    /**
+     * Checks if the job return event corresponds to a post-reboot verification state
+     * used in major version migrations (specifically the SLES 15 to 16 bridge).
+     *
+     * @param actionIn the action
+     * @param function the Salt function called (e.g., state.apply)
+     * @return true if this is a major migration verification handshake
+     */
+    private boolean isMajorMigrationVerifyJob(Action actionIn, String function) {
+        if (!"state.apply".equals(function) && !"state.sls".equals(function)) {
+            return false;
+        }
+        if (actionIn instanceof ApplyStatesAction apAction) {
+            return apAction.getDetails().getMods().contains(ApplyStatesEventMessage.DISTUPGRADE_SLES16_VERIFY);
+        }
+        return false;
+    }
+
+    /**
+     * Checks if the action is an DistUpgradeAction for SLES15 to SLES16 migration
+     * @param actionIn the action
+     * @return true when this is a SLES15 to SLES16 migration action
+     */
+    public boolean isSLES15To16Migration(Optional<Action> actionIn) {
+        return actionIn
+                .filter(DistUpgradeAction.class::isInstance)
+                .map(DistUpgradeAction.class::cast)
+                .map(DistUpgradeAction::isSles15To16Migration)
+                .orElse(false);
+    }
+
+    /**
+     * Update the original pending {@link DistUpgradeAction} when sles16_verify completes.
+     * This method finds the still-pending DistUpgradeAction and passes the FULL result map
+     * to {@link DistUpgradeAction#handleUpdateServerAction} so that
+     * {@code isVerificationStateResult} recognises it and calls {@code handleVerificationResult}.
+     *
+     * @param minionId  the reconnected minion
+     * @param jobResult the full state.apply result from sles16_verify
+     */
+    public void handleMajorMigrationVerificationResult(String minionId, Optional<JsonElement> jobResult) {
+        MinionServerFactory.findByMinionId(minionId).ifPresent(minion ->
+                jobResult.filter(JsonElement::isJsonObject).ifPresent(result -> {
+                    if (!DistUpgradeAction.isMajorMigrationVerificationResult(result)) {
+                        return;
+                    }
+                    // Find the SLES 15.x -> 16.x migration action
+                    ServerActionFactory.listServerActionsForServer(minion, ActionFactory.ALL_PENDING_STATUSES)
+                            .stream()
+                            .filter(sa -> sa.getParentAction() instanceof DistUpgradeAction dup &&
+                                    dup.getDetails(minion.getId()) != null &&
+                                    dup.getDetails(minion.getId()).isSles15To16Migration())
+                            .findFirst()
+                            .ifPresentOrElse(sa -> {
+                                DistUpgradeAction dupAction = (DistUpgradeAction) sa.getParentAction();
+                                LOG.info("SLES 16 verify: Found pending migration {} for minion {}. Updating...",
+                                         dupAction.getId(), minionId);
+                                // Delegate the actual result parsing back to the Action class
+                                dupAction.handleUpdateServerAction(sa, result, null);
+                                ServerActionFactory.save(sa);
+                                LOG.info("SLES 16: Migration action {} for {} updated to: {}",
+                                        dupAction.getId(), minionId, sa.getStatus().getName());
+                            },
+                            () -> LOG.warn("SLES 16: No pending SLES 15->16 action found for minion {}", minionId)
+                            );
+                })
+        );
     }
 }

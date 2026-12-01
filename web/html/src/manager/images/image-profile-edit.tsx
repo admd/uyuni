@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { Component } from "react";
 
 import { default as ReactSelect } from "react-select";
@@ -547,7 +553,7 @@ class CreateImageProfile extends Component<Props, State> {
           {this.renderTypeInputs(this.state.model.imageType)}
           <hr />
           {this.renderCustomDataFields()}
-          <div className="form-group">
+          <div className="row">
             <div className="col-md-offset-3 offset-md-3 col-md-6">{this.renderButtons()}</div>
           </div>
         </Form>

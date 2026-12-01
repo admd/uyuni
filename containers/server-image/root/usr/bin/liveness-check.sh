@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 SUSE LLC
 #
-# SPDX-License-Identifier: GPL-2.0-Only
+# SPDX-License-Identifier: GPL-2.0-only
 
 # This script is common between podman and Kubernetes
 # Checking that the HTTP server responds is in the readiness check on Kubernetes.
@@ -27,7 +27,6 @@ fi
 
 if [ -f "$MANAGER_COMPLETE" ]; then
     /usr/bin/systemctl is-active multi-user.target
-    salt-call --local --no-color status.ping_master localhost |grep -q True
 else
     echo "Healthcheck failed: setup file not found. Skipping app checks, disk is healthy."
     exit 1

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -94,10 +96,8 @@ public class SystemHandlerPtfTest extends BaseHandlerTestCase {
         mockContext.setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
     }
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
 
         TaskomaticApi taskomaticApi = new TaskomaticApi() {
             @Override
@@ -146,8 +146,8 @@ public class SystemHandlerPtfTest extends BaseHandlerTestCase {
 
     @Test
     public void allInstallablePackagesDoesNotListPtfsPackages() {
-        channel.getPackages()
-               .addAll(List.of(standard, standardUpdated, ptfMaster, ptfMasterUpdated, ptfPackage, ptfPackageUpdated));
+        channel.addPackages(
+                List.of(standard, standardUpdated, ptfMaster, ptfMasterUpdated, ptfPackage, ptfPackageUpdated));
 
         List<Map<String, Object>> resultMap = handler.listAllInstallablePackages(admin, server.getId().intValue());
 
@@ -162,8 +162,8 @@ public class SystemHandlerPtfTest extends BaseHandlerTestCase {
 
     @Test
     public void latestInstallablePackagesDoesNotListPtfsPackages() {
-        channel.getPackages()
-               .addAll(List.of(standard, standardUpdated, ptfMaster, ptfMasterUpdated, ptfPackage, ptfPackageUpdated));
+        channel.addPackages(
+                List.of(standard, standardUpdated, ptfMaster, ptfMasterUpdated, ptfPackage, ptfPackageUpdated));
         ChannelFactory.refreshNewestPackageCache(channel, "java::test");
 
         List<Map<String, Object>> resultMap = handler.listLatestInstallablePackages(admin, server.getId().intValue());
@@ -178,7 +178,7 @@ public class SystemHandlerPtfTest extends BaseHandlerTestCase {
 
     @Test
     public void listLatestAvailablePackageDoesNotConsiderPtfPackages() {
-        channel.getPackages().addAll(List.of(standard, standardUpdated, standardUpdatedPtf));
+        channel.addPackages(List.of(standard, standardUpdated, standardUpdatedPtf));
         PackageTestUtils.installPackageOnServer(standard, server);
 
         List<Map<String, Object>> results = handler.listLatestAvailablePackage(admin,
@@ -194,7 +194,7 @@ public class SystemHandlerPtfTest extends BaseHandlerTestCase {
 
     @Test
     public void installingPtfPackageFailsWithPtfPackageFault() {
-        channel.getPackages().add(ptfPackage);
+        channel.addPackage(ptfPackage);
 
         assertThrows(PtfPackageFault.class, () -> {
             handler.schedulePackageInstall(admin, List.of(server.getId().intValue()),
@@ -204,7 +204,7 @@ public class SystemHandlerPtfTest extends BaseHandlerTestCase {
 
     @Test
     public void upgradingToPtfPackageFailsWithPtfPackageFault() {
-        channel.getPackages().addAll(List.of(standard, standardUpdated));
+        channel.addPackages(List.of(standard, standardUpdated));
         PackageTestUtils.installPackageOnServer(standard, server);
 
         assertThrows(PtfPackageFault.class, () -> {
@@ -215,7 +215,7 @@ public class SystemHandlerPtfTest extends BaseHandlerTestCase {
 
     @Test
     public void removingPtfPackageFailsWithPtfPackageFault() {
-        channel.getPackages().add(ptfPackage);
+        channel.addPackage(ptfPackage);
         PackageTestUtils.installPackageOnServer(ptfPackage, server);
 
         assertThrows(PtfPackageFault.class, () -> {
@@ -226,7 +226,7 @@ public class SystemHandlerPtfTest extends BaseHandlerTestCase {
 
     @Test
     public void masterPtfPackagesCanBeInstalled() {
-        channel.getPackages().add(ptfMaster);
+        channel.addPackage(ptfMaster);
 
         Long[] scheduledActions = handler.schedulePackageInstall(admin, List.of(server.getId().intValue()),
             List.of(ptfMaster.getId().intValue()), new Date());
@@ -241,7 +241,7 @@ public class SystemHandlerPtfTest extends BaseHandlerTestCase {
 
     @Test
     public void removingMasterPtfFailsWithPtfMasterFault() {
-        channel.getPackages().add(ptfMaster);
+        channel.addPackage(ptfMaster);
         PackageTestUtils.installPackageOnServer(ptfMaster, server);
 
         assertThrows(PtfMasterFault.class, () -> {

@@ -1,4 +1,9 @@
 #!/bin/bash
+
+# SPDX-FileCopyrightText: 2026 SUSE LLC
+#
+# SPDX-License-Identifier: MIT
+
 set -xe
 
 if [[ "$(uname)" == "Darwin" ]]; then
@@ -20,7 +25,7 @@ $PODMAN_CMD run --cap-add AUDIT_CONTROL \
     -v /tmp/testing/ssl:/ssl:z \
     --name=ssl-generator \
     --network network \
-    --pull newer \
+    --pull missing \
     ghcr.io/$UYUNI_PROJECT/uyuni/ci-test-server-all-in-one-dev:$UYUNI_VERSION \
     bash -xc "/testsuite/podman_runner/generate_certificates.sh"
 
@@ -47,7 +52,7 @@ $PODMAN_CMD run \
     --hostname uyuni-db.mgr.internal \
     --network-alias db \
     --network-alias reportdb \
-    --pull newer \
+    --pull missing \
     --secret uyuni-db-ca,type=mount,target=/etc/pki/trust/anchors/DB-RHN-ORG-TRUSTED-SSL-CERT \
     --secret uyuni-db-key,type=mount,uid=999,mode=0400,target=/etc/pki/tls/private/pg-spacewalk.key \
     --secret uyuni-db-cert,type=mount,target=/etc/pki/tls/certs/spacewalk.crt \
@@ -94,6 +99,9 @@ setup_pm_path=`$PODMAN_CMD run -ti ghcr.io/$UYUNI_PROJECT/uyuni/ci-test-server-a
 certs_py_path=`$PODMAN_CMD run -ti ghcr.io/$UYUNI_PROJECT/uyuni/ci-test-server-all-in-one-dev:$UYUNI_VERSION sh -c 'rpm -ql python3-spacewalk-certs-tools | grep mgr_ssl_cert_setup.py' | tr -d '\r'`
 python_path=${certs_py_path%%certs*}
 
+# ADMIN_PASS is empty on purpose: 00-mgrSetup.sh then skips creating the first user.
+# This container runs the released code, which may not work with the new schema.
+# 09_build_server_code.sh creates the first user after deploying the new code.
 $PODMAN_CMD run --cap-add AUDIT_CONTROL \
     --tmpfs /run \
     -v var-cobbler:/var/lib/cobbler \
@@ -125,7 +133,6 @@ $PODMAN_CMD run --cap-add AUDIT_CONTROL \
     -v ${src_dir}:/manager \
     -v ${src_dir}/schema/spacewalk/spacewalk-schema-upgrade:/usr/bin/spacewalk-schema-upgrade \
     -v ${src_dir}/testsuite:/testsuite \
-    -v ${src_dir}/schema/reportdb/upgrade/:/usr/share/susemanager/db/reportdb-schema-upgrade/ \
     -v ${src_dir}/web:/web \
     -v ${src_dir}/.npmrc:/.npmrc \
     -v ${src_dir}/package.json:/package.json \
@@ -171,7 +178,7 @@ $PODMAN_CMD run --cap-add AUDIT_CONTROL \
     -e SCC_PASS="test"  \
     -e ORG_NAME='SUSE Test'  \
     -e ADMIN_USER="admin"  \
-    -e ADMIN_PASS="admin"  \
+    -e ADMIN_PASS=""  \
     -e ADMIN_FIRST_NAME="Admin"  \
     -e ADMIN_LAST_NAME="Admin"  \
     -e NO_SSL="N"  \
@@ -184,6 +191,7 @@ $PODMAN_CMD run --cap-add AUDIT_CONTROL \
              cp /manager/spacewalk/config/var/lib/rhn/rhn-satellite-prep/etc/rhn/rhn.conf /var/lib/rhn/rhn-satellite-prep/etc/rhn/rhn.conf && \
              /docker-entrypoint-init.d/00-mgrSetup.sh && \
              /usr/bin/spacewalk-schema-upgrade -y && \
+             /usr/bin/spacewalk-schema-upgrade --reportdb -y && \
              /testsuite/podman_runner/run_db_migrations.sh susemanager-schema && \
              /testsuite/podman_runner/run_db_migrations.sh uyuni-reportdb-schema && \
              /testsuite/podman_runner/setup_missing_folders.sh" 

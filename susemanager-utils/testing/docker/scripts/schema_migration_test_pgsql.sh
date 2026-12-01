@@ -1,5 +1,9 @@
 #!/bin/bash
 
+# SPDX-FileCopyrightText: 2026 SUSE LLC
+#
+# SPDX-License-Identifier: Apache-2.0
+
 set -e
 
 echo "============================================================"
@@ -62,12 +66,6 @@ if [ -d /etc/sysconfig/rhn/postgres -a ! -e /usr/share/susemanager/db/postgres ]
     mkdir -p /usr/share/susemanager/db
     ln -s /etc/sysconfig/rhn/postgres /usr/share/susemanager/db/postgres
 fi
-
-# We need SUPERUSER role to install the old schema as they add extensions.
-# evr_t also didn't exist when installing those packages.
-# This basically reproduces the upgrade from an existing DB setup.
-su - postgres -c "echo 'ALTER ROLE spacewalk WITH SUPERUSER;
-DROP TYPE IF EXISTS evr_t CASCADE;' | psql -d susemanager"
 
 spacewalk-sql /usr/share/susemanager/db/postgres/main.sql
 

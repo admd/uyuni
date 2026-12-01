@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -22,6 +24,7 @@ import com.redhat.rhn.domain.kickstart.KickstartDataTest;
 import com.redhat.rhn.domain.kickstart.KickstartFactory;
 import com.redhat.rhn.domain.kickstart.KickstartSession;
 import com.redhat.rhn.domain.kickstart.KickstartSessionTest;
+import com.redhat.rhn.domain.kickstart.KickstartTestUtils;
 import com.redhat.rhn.domain.role.RoleFactory;
 import com.redhat.rhn.domain.server.Server;
 import com.redhat.rhn.domain.server.ServerFactoryTest;
@@ -42,14 +45,13 @@ import java.util.Map;
 public class SystemAclHandlerTest extends BaseTestCaseWithUser {
     private Server srvr;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         srvr = ServerFactoryTest.createTestServer(user);
         Long version = 1L;
         SystemManagerTest.giveCapability(srvr.getId(),
                 SystemManager.CAP_CONFIGFILES_BASE64_ENC, version);
+        KickstartTestUtils.setupTestConfiguration(user);
     }
 
     @Test

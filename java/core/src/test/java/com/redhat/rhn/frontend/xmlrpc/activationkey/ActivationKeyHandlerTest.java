@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -89,10 +91,8 @@ public class ActivationKeyHandlerTest extends BaseHandlerTestCase {
     private Channel baseChannel;
     private String baseChannelLabel;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         baseChannel = ChannelTestUtils.createBaseChannel(admin);
         baseChannelLabel = baseChannel.getLabel();
     }
@@ -856,7 +856,7 @@ public class ActivationKeyHandlerTest extends BaseHandlerTestCase {
         String newKey = keyHandler.create(admin, KEY,
                         KEY_DESCRIPTION + " " + 1, baseChannelLabel,
                 KEY_USAGE_LIMIT, KEY_ENTITLEMENTS, Boolean.FALSE);
-        admin.addToGroup(AccessGroupFactory.CONFIG_ADMIN);
+        admin.addToGroup(AccessGroupFactory.getConfigAdmin());
         // Create a global channel
         ConfigChannel global1 = ConfigTestUtils.createConfigChannel(admin.getOrg(),
                 ConfigChannelType.normal());

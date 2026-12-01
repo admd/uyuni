@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -15,10 +17,9 @@
 package com.redhat.rhn.frontend.action.user;
 
 import com.redhat.rhn.GlobalInstanceHolder;
-import com.redhat.rhn.common.conf.Config;
-import com.redhat.rhn.common.conf.ConfigDefaults;
 import com.redhat.rhn.common.localization.LocalizationService;
 import com.redhat.rhn.domain.access.AccessGroup;
+import com.redhat.rhn.domain.access.AccessGroupFactory;
 import com.redhat.rhn.domain.role.Role;
 import com.redhat.rhn.domain.role.RoleFactory;
 import com.redhat.rhn.domain.user.User;
@@ -96,13 +97,8 @@ public class UserEditSetupAction extends RhnAction {
         request.setAttribute("availablePrefixes", UserActionHelper.getPrefixes());
         request.setAttribute("self", loggedInUser.equals(targetUser));
 
-        //Should we display the pam checkbox?
-        String pamAuthService = Config.get().getString(
-                ConfigDefaults.WEB_PAM_AUTH_SERVICE);
-        if (pamAuthService != null && !pamAuthService.trim().isEmpty()) {
-            request.setAttribute("displaypam", "true");
-            form.set("usepam", targetUser.getUsePamAuthentication());
-        }
+        request.setAttribute("displaypam", "true");
+        form.set("usepam", targetUser.getUsePamAuthentication());
 
         // Keep the new list tag happy:
         request.setAttribute(ListTagHelper.PARENT_URL, request.getRequestURI());
@@ -148,7 +144,8 @@ public class UserEditSetupAction extends RhnAction {
             // and disable the item in the UI.
             if (UserFactory.IMPLIEDROLES.contains(currRole) &&
                     targetUser.hasPermanentRole(RoleFactory.ORG_ADMIN)) {
-                uilabel = uilabel + (" - [ " + LocalizationService.getInstance().getMessage("Admin Access") + " ]");
+                uilabel = uilabel + (" - [ " + LocalizationService.getInstance()
+                        .getMessage("user.admin.access") + " ]");
 
                 disabled = true;
                 log.debug("2");
@@ -177,15 +174,32 @@ public class UserEditSetupAction extends RhnAction {
         }
 
         LocalizationService loc = LocalizationService.getInstance();
-        var rbacRoles = rbacGroups.stream()
-                .sorted(Comparator.comparing(AccessGroup::getDescription))
-                .map(ag -> new UserRoleStatusBean(
-                                loc.hasMessage(ag.getLabel()) ? loc.getMessage(ag.getLabel()) : ag.getDescription(),
-                                ag.getLabel(),
-                                targetUser.isMemberOf(ag),
-                                false
-                        )
-                ).toList();
+        List<UserRoleStatusBean> rbacRoles = new LinkedList<>();
+        for (AccessGroup ag : rbacGroups.stream()
+                .sorted(Comparator.comparing(AccessGroup::getDescription)).toList()) {
+            boolean disabled = false;
+
+            String label = ag.getLabel();
+            boolean isDefaultGroup = AccessGroupFactory.getDefaultGroups().stream()
+                    .anyMatch(group -> group.getLabel().equals(ag.getLabel()));
+
+            if (isDefaultGroup) {
+                label = loc.hasMessage(ag.getLabel()) ?
+                    loc.getMessage(ag.getLabel()) :
+                    ag.getDescription();
+            }
+
+            if (ag.getOrg() == null && targetUser.hasPermanentRole(RoleFactory.ORG_ADMIN) &&
+                    UserFactory.IMPLIEDROLES.stream().anyMatch(r -> r.getLabel().equals(ag.getLabel()))) {
+                disabled = true;
+                label = label + (" - [ " + loc.getMessage("user.admin.access") + " ]");
+                if (disabledRoles.length() > 0) {
+                    disabledRoles.append("|");
+                }
+                disabledRoles.append(ag.getLabel());
+            }
+            rbacRoles.add(new UserRoleStatusBean(label, ag.getLabel(), targetUser.isMemberOf(ag), disabled));
+        }
 
         request.setAttribute("adminRoles", adminRoles);
         request.setAttribute("rbacRoles", rbacRoles);

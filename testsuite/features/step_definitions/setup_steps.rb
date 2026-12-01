@@ -1,5 +1,5 @@
 # Copyright (c) 2024-2026 SUSE LLC.
-# Licensed under the terms of the MIT license.
+# SPDX-License-Identifier: MIT
 
 ### This file contains all steps concerning setting up a test environment.
 ### This may include the creation and handeling of SCC credentials, adding products, etc.
@@ -80,9 +80,20 @@ When(/^I view the subscription list for "([^"]*)"$/) do |user|
 end
 
 When(/^I (deselect|select) "([^"]*)" as a product$/) do |select, product|
-  # click on the checkbox to select the product
+  set_product_selection(select, product)
+end
+
+Then(/^I should see that the "(.*?)" product is partially selected$/) do |product|
+  # indeterminate is a live DOM property (not an HTML attribute), so it cannot be matched via
+  # xpath or Capybara's checked?; read it straight from the element via JS. It is also set by
+  # an async UI re-render after a selection change, so poll instead of asserting once.
   xpath = "//span[contains(text(), '#{product}')]/ancestor::div[contains(@class, 'product-details-wrapper')]/div/input[@type='checkbox']"
-  raise ScriptError, "xpath: #{xpath} not found" unless find(:xpath, xpath).set(select == 'select')
+  repeat_until_timeout(message: "#{product} checkbox did not reach the indeterminate state") do
+    checkbox_id = find(:xpath, xpath)[:id]
+    break if page.evaluate_script("document.getElementById('#{checkbox_id}').indeterminate")
+
+    sleep 1
+  end
 end
 
 When(/^I select or deselect "([^"]*)" beta client tools$/) do |channel|
@@ -119,12 +130,7 @@ When(/^I wait at most (\d+) seconds until the tree item "([^"]+)" contains "([^"
 end
 
 When(/^I open the sub-list of the product "(.*?)"((?: if present)?)$/) do |product, if_present|
-  xpath = "//span[contains(text(), '#{product}')]/ancestor::div[contains(@class, 'product-details-wrapper')]/div/i[contains(@class, 'fa-angle-right')]"
-  begin
-    find(:xpath, xpath).click
-  rescue Capybara::ElementNotFound
-    raise ScriptError, "xpath: #{xpath} not found" if if_present.empty?
-  end
+  open_product_sublist(product, if_present: !if_present.empty?)
 end
 
 When(/^I select the addon "(.*?)"$/) do |addon|
@@ -139,40 +145,26 @@ Then(/^I should see that the "(.*?)" product is "(.*?)"$/) do |product, recommen
 end
 
 Then(/^I should see the "(.*?)" selected$/) do |product|
+  # a parent product counts as selected whether it is fully checked or only indeterminate
+  # (some but not all of its subtree selected) -- both mean it is part of the sync selection
   xpath = "//span[contains(text(), '#{product}')]/ancestor::div[contains(@class, 'product-details-wrapper')]"
   within(:xpath, xpath) do
-    raise ScriptError, "#{find(:xpath, '.')['data-identifier']} is not checked" unless find(:xpath, './div/input[@type=\'checkbox\']').checked?
+    checkbox = find(:xpath, './div/input[@type=\'checkbox\']')
+    indeterminate = page.evaluate_script("document.getElementById('#{checkbox[:id]}').indeterminate")
+    raise ScriptError, "#{find(:xpath, '.')['data-identifier']} is not selected (neither checked nor indeterminate)" unless checkbox.checked? || indeterminate
   end
 end
 
 When(/^I wait until I see "(.*?)" product has been added$/) do |product|
-  repeat_until_timeout(message: "Couldn't find the installed product #{product} in the list") do
-    xpath = "//span[contains(text(), '#{product}')]/ancestor::div[contains(@class, 'product-details-wrapper')]"
-    begin
-      product_class = find(:xpath, xpath)[:class]
-      break if !product_class.nil? && product_class.include?('product-installed')
-    rescue Capybara::ElementNotFound => e
-      log e
-    end
-    sleep 1
-  end
+  wait_until_product_added(product)
 end
 
 When(/^I click the Add Product button$/) do
-  raise ScriptError, 'xpath: button#addProducts not found' unless find('button#addProducts').click
+  click_add_product_button
 end
 
-Then(/^the SLE15 (SP3|SP4|SP5|SP6|SP7) product should be added$/) do |sp_version|
-  output, _code = get_target('server').run('echo -e "admin\nadmin\n" | mgr-sync list channels', check_errors: false, buffer_size: 1_000_000)
-  log "Products list:\n#{output}"
-  match = "[I] SLE-Product-SLES15-#{sp_version}-Pool for x86_64 SUSE Linux Enterprise Server 15 #{sp_version} x86_64 [sle-product-sles15-#{sp_version.downcase}-pool-x86_64]"
-  raise ScriptError, "Not included:\n #{match}" unless output.include? match
-
-  match = "[I] SLE-Module-Basesystem15-#{sp_version}-Updates for x86_64 Basesystem Module 15 #{sp_version} x86_64 [sle-module-basesystem15-#{sp_version.downcase}-updates-x86_64]"
-  raise ScriptError, "Not included:\n #{match}" unless output.include? match
-
-  match = "[I] SLE-Module-Server-Applications15-#{sp_version}-Pool for x86_64 Server Applications Module 15 #{sp_version} x86_64 [sle-module-server-applications15-#{sp_version.downcase}-pool-x86_64]"
-  raise ScriptError, "Not included:\n #{match}" unless output.include? match
+Then(/^the SLE15 (SP4|SP5|SP6|SP7) product should be added$/) do |sp_version|
+  assert_sle15_product_added(sp_version)
 end
 
 When(/^I click the channel list of product "(.*?)"$/) do |product|
@@ -214,20 +206,47 @@ When(/^I wait at most (\d+) seconds until I see the name of "([^"]*)", refreshin
   end
 end
 
-When(/^I wait at most (\d+) seconds until onboarding is completed for "([^"]*)"$/) do |seconds, host|
+When(/^I wait (?:at most (\d+) seconds )?until onboarding is completed for "([^"]*)"$/) do |seconds, host|
+  seconds ||= DEFAULT_TIMEOUT
   steps %(
     When I follow the left menu "Systems > System List > All"
-    And I wait until I see the name of "#{host}", refreshing the page
+    And I wait at most #{seconds} seconds until I see the name of "#{host}", refreshing the page
     And I follow this "#{host}" link
     And I wait until I see "System Status" text
-    And I wait 180 seconds until the event is picked up and #{seconds} seconds until the event "Apply states" is completed
-    And I wait 180 seconds until the event is picked up and #{seconds} seconds until the event "Hardware List Refresh" is completed
-    And I wait 180 seconds until the event is picked up and #{seconds} seconds until the event "Package List Refresh" is completed
+    And I wait at most #{seconds} seconds until the event "Apply states" is picked up
+    And I wait at most #{seconds} seconds until the event "Apply states" is completed in the history
+    And I wait at most #{seconds} seconds until the event "Hardware List Refresh" is picked up
+    And I wait at most #{seconds} seconds until the event "Hardware List Refresh" is completed in the history
+    And I wait at most #{seconds} seconds until the event "Package List Refresh" is picked up
+    And I wait at most #{seconds} seconds until the event "Package List Refresh" is completed in the history
   )
 end
 
-When(/^I wait until onboarding is completed for "([^"]*)"$/) do |host|
-  step %(I wait at most #{DEFAULT_TIMEOUT} seconds until onboarding is completed for "#{host}")
+# Transactional hosts onboard in two phases, separated by the reboot that activates the new snapshot:
+# first the refreshes, then (after the reboot) "Apply states" and fresh refreshes.
+When(/^I wait (?:at most (\d+) seconds )?until "([^"]*)" is registered and its refreshes are completed$/) do |seconds, host|
+  seconds ||= DEFAULT_TIMEOUT
+  steps %(
+    When I follow the left menu "Systems > System List > All"
+    And I wait at most #{seconds} seconds until I see the name of "#{host}", refreshing the page
+    And I follow this "#{host}" link
+    And I wait until I see "System Status" text
+  )
+  ['Hardware List Refresh', 'Package List Refresh', 'Refresh Snapshots'].each do |event|
+    step %(I wait at most #{seconds} seconds until event "#{event}" is completed)
+  end
+  step %(I store the current last event id for "#{host}")
+end
+
+When(/^I wait (?:at most (\d+) seconds )?until the registration states are applied on "([^"]*)"$/) do |seconds, host|
+  seconds ||= DEFAULT_TIMEOUT
+  steps %(
+    When I follow the left menu "Systems > System List > All"
+    And I follow this "#{host}" link
+    And I wait until I see "System Status" text
+    And I wait at most #{seconds} seconds until event "Apply states" is completed
+    And I wait until a new "Package List Refresh" event is completed for "#{host}"
+  )
 end
 
 Then(/^I should see "([^"]*)" via spacecmd$/) do |host|
@@ -371,28 +390,26 @@ When(/^I select the child channel "([^"]*)"$/) do |target_channel|
 end
 
 Then(/^I should see "([^"]*)" "([^"]*)" for the "([^"]*)" channel$/) do |target_radio, target_status, target_channel|
-  xpath = "//a[contains(text(), '#{target_channel}')]"
-  channel_id = find(:xpath, xpath)['href'].split('?')[1].split('=')[1]
+  channel_link = find(:xpath, "//a[contains(text(), '#{target_channel}')]")
+  channel_id = channel_link['href'].split('?')[1].split('=')[1]
 
-  case target_radio
-  when 'No change'
-    xpath = "//input[@type='radio' and @name='ch_action_#{channel_id}' and @value='NO_CHANGE']"
-  when 'Subscribe'
-    xpath = "//input[@type='radio' and @name='ch_action_#{channel_id}' and @value='SUBSCRIBE']"
-  when 'Unsubscribe'
-    xpath = "//input[@type='radio' and @name='ch_action_#{channel_id}' and @value='UNSUBSCRIBE']"
-  else
-    log "Target Radio #{target_radio} not supported"
-  end
+  radio_value =
+    case target_radio
+    when 'No change' then 'NO_CHANGE'
+    when 'Subscribe' then 'SUBSCRIBE'
+    when 'Unsubscribe' then 'UNSUBSCRIBE'
+    else raise ScriptError, "Target Radio '#{target_radio}' not supported"
+    end
 
-  case target_status
-  when 'selected'
-    raise ScriptError, "xpath: #{xpath} is not selected" if find(:xpath, xpath)['checked'].nil?
-  when 'unselected'
-    raise ScriptError, "xpath: #{xpath} is selected" unless find(:xpath, xpath)['checked'].nil?
-  else
-    log "Target status #{target_status} not supported"
-  end
+  checked =
+    case target_status
+    when 'selected' then true
+    when 'unselected' then false
+    else raise ScriptError, "Target status '#{target_status}' not supported"
+    end
+
+  raise ScriptError, "Radio '#{target_radio}' for channel '#{target_channel}' is not #{target_status}" unless
+    has_field?(type: 'radio', name: "ch_action_#{channel_id}", with: radio_value, checked: checked)
 end
 
 Then(/^the notification badge and the table should count the same amount of messages$/) do
@@ -464,16 +481,25 @@ When(/^I check for failed events on history event page$/) do
     And I follow "History" in the content area
     Then I should see a "System History" text
   '
-  failings = ''
-  event_table_xpath = '//div[@class=\'table-responsive\']/table/tbody'
-  rows = find(:xpath, event_table_xpath)
-  rows.all('tr').each do |tr|
-    if tr.all(:css, '.fa.fa-times-circle-o.fa-1-5x.text-danger').any?
-      failings << "#{tr.text}\n"
-    end
-  end
-  count_failures = failings.length
-  raise ScriptError, "\nFailures in event history found:\n\n#{failings}" if count_failures.nonzero?
+  failed_events_xpath = "//div[@class='table-responsive']/table/tbody/tr[.//*[contains(@class, 'fa-times-circle-o')]]"
+  failed_events = all(:xpath, failed_events_xpath).map(&:text)
+
+  raise ScriptError, "\nFailures in event history found:\n\n#{failed_events.join("\n")}\n\n" if failed_events.any?
+end
+
+# History is sorted newest first: rows with an earlier "Product Migration" row above them predate the migration
+When(/^I check for failed events on history event page since the "([^"]*)" event$/) do |event|
+  steps '
+    When I follow "Events" in the content area
+    And I follow "History" in the content area
+    Then I should see a "System History" text
+  '
+  failed_events_xpath = "//div[@class='table-responsive']/table/tbody/tr" \
+                        "[.//*[contains(@class, 'fa-times-circle-o')]]" \
+                        "[not(preceding-sibling::tr[contains(., '#{event}')])]"
+  failed_events = all(:xpath, failed_events_xpath).map(&:text)
+
+  raise ScriptError, "\nFailures in event history found since '#{event}':\n\n#{failed_events.join("\n")}\n\n" if failed_events.any?
 end
 
 Then(/^I should see a list item with text "([^"]*)" and a (success|failing|warning|pending|refreshing) bullet$/) do |text, bullet_type|
@@ -482,17 +508,30 @@ Then(/^I should see a list item with text "([^"]*)" and a (success|failing|warni
 end
 
 When(/^I create the MU repositories for "([^"]*)"$/) do |client|
-  repo_list = $custom_repositories[client]
+  repo_list = custom_repositories_for(client)
   next if repo_list.nil?
 
-  repo_list.each do |_repo_name, repo_url|
+  repo_list.each do |repo_name, repo_url|
+    # Skip if repository URL is blank
+    if repo_url.nil? || repo_url.strip.empty?
+      log "Skipping repository '#{repo_name}' with empty URL"
+      next
+    end
+
     unique_repo_name = generate_repository_name(repo_url)
+    if unique_repo_name.empty?
+      log "Skipping repository with empty name (URL: #{repo_url})"
+      next
+    end
+
     if repository_exist? unique_repo_name
       log "The MU repository #{unique_repo_name} was already created, we will reuse it."
     else
-      content_type = deb_host?(client) ? 'deb' : 'yum'
-      node = get_target(client)
-      if node.os_family.include?('sl-micro') && node.os_version.include?('6')
+      # proxy_<flavour> keys are not hosts: the flavour carries the OS
+      proxy_repo = client.start_with?('proxy_')
+      content_type = !proxy_repo && deb_host?(client) ? 'deb' : 'yum'
+      node = get_target(client) unless proxy_repo
+      if proxy_repo ? client.start_with?('proxy_slmicro6') : node.os_family.include?('sl-micro') && node.os_version.include?('6')
         steps %(
           When I follow the left menu "Software > Manage > Repositories"
           And I follow "Create Repository"
@@ -521,11 +560,22 @@ When(/^I create the MU repositories for "([^"]*)"$/) do |client|
 end
 
 When(/^I select the MU repositories for "([^"]*)" from the list$/) do |client|
-  repo_list = $custom_repositories[client]
+  repo_list = custom_repositories_for(client)
   next if repo_list.nil?
 
-  repo_list.each do |_repo_name, repo_url|
+  repo_list.each do |repo_name, repo_url|
+    # Skip if repository URL is blank
+    if repo_url.nil? || repo_url.strip.empty?
+      log "Skipping repository '#{repo_name}' with empty URL"
+      next
+    end
+
     unique_repo_name = generate_repository_name(repo_url)
+    if unique_repo_name.empty?
+      log "Skipping repository with empty name (URL: #{repo_url})"
+      next
+    end
+
     step %(I check "#{unique_repo_name}" in the list)
   end
 end
@@ -534,7 +584,11 @@ When(/^I prepare the development repositories of "([^"]*)" as part of "([^"]*)" 
   target = get_target(host)
   repo_urls = if deb_host?(host)
                 out, = target.run('grep -rh ^deb /etc/apt/sources.list.d/')
-                out.split("\n").map { |line| line.split[1].strip }
+                out.split("\n").map do |line|
+                  # Extract URL after 'deb' (or 'deb-src') and optional bracket options
+                  # Format: deb [options] url distribution components
+                  line[/^deb(?:-src)?\s+(?:\[.*?\]\s+)?(\S+)/, 1]
+                end
               elsif rh_host?(host)
                 out, = target.run('grep -rh "^\s*baseurl" /etc/yum.repos.d/')
                 out.split("\n").map { |line| line.split('=', 2).last.strip }
@@ -546,10 +600,17 @@ When(/^I prepare the development repositories of "([^"]*)" as part of "([^"]*)" 
               end.compact.uniq
 
   repo_urls.each do |repo_url|
-    next if repo_url.empty?
+    next if repo_url.nil? || repo_url.empty?
     next unless devel_repo?(repo_url)
 
     unique_repo_name = generate_repository_name(repo_url)
+
+    # Skip if repository name is empty (e.g., when running with empty repository configuration)
+    if unique_repo_name.nil? || unique_repo_name.empty?
+      log "Skipping repository with empty name (URL: #{repo_url})"
+      next
+    end
+
     unless repository_exist?(unique_repo_name)
       content_type = deb_host?(host) ? 'deb' : 'yum'
       $api_test.channel.software.create_repo(unique_repo_name, repo_url, content_type)

@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 package com.suse.coco.module.secureboot;
 
@@ -19,6 +21,7 @@ import com.suse.coco.model.AttestationStatus;
 import org.apache.ibatis.session.SqlSession;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -60,7 +63,7 @@ class SecureBootWorkerTest {
             .thenReturn(message);
 
         // Ensure the result is correct
-        assertEquals(expectedOutcome, worker.process(session, result));
+        assertEquals(expectedOutcome, worker.processVerification(session, result));
     }
 
     static Stream<Arguments> messagesProvider() {
@@ -77,5 +80,14 @@ class SecureBootWorkerTest {
             Arguments.of(10L, false, "Could not allocate space: reasons\n"),
             Arguments.of(11L, false, "Totally unexpected error message\n")
         );
+    }
+
+
+    @Test
+    @DisplayName("Correctly creates input json file while processing request")
+    void testProcessRequest() {
+        worker.processRequest(null, result);
+
+        assertEquals("{}", result.getInData());
     }
 }

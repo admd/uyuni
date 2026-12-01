@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -17,7 +19,7 @@ package com.redhat.rhn.frontend.action.configuration.channel;
 import com.redhat.rhn.common.db.datasource.DataResult;
 import com.redhat.rhn.common.localization.LocalizationService;
 import com.redhat.rhn.common.messaging.MessageQueue;
-import com.redhat.rhn.domain.action.ActionFactory;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.config.ConfigChannel;
 import com.redhat.rhn.domain.user.User;
 import com.redhat.rhn.frontend.action.configuration.ConfigActionHelper;
@@ -181,7 +183,7 @@ public class ChannelOverviewTasks extends RhnAction {
         //create the action and then create the message to send the user.
         SsmConfigFilesEvent event =
                 new SsmConfigFilesEvent(usr.getId(), serverConfigMap, servers,
-                        ActionFactory.TYPE_CONFIGFILES_DIFF, new Date(), null);
+                        ActionTypeEnum.TYPE_CONFIGFILES_DIFF, new Date(), null);
         MessageQueue.publish(event);
         makeMessage(systems.size(), req);
     }
@@ -195,7 +197,7 @@ public class ChannelOverviewTasks extends RhnAction {
     }
 
 
-    // TODO: generalize and move this somewhere it can be used by other
+    // OLDTODO: generalize and move this somewhere it can be used by other
     // action-producers!
     private void makeMessage(int successes, HttpServletRequest request) {
         if (successes > 0) {

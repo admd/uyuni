@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -37,10 +39,8 @@ import org.junit.jupiter.api.Test;
  */
 public class CloneErrataActionTest extends RhnMockStrutsTestCase {
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         setRequestPathInfo("/errata/manage/CloneErrata");
         user.getOrg().addRole(RoleFactory.CHANNEL_ADMIN);
     }
@@ -56,7 +56,7 @@ public class CloneErrataActionTest extends RhnMockStrutsTestCase {
 
         request.addParameter("dispatch", "Clone Errata");
         actionPerform();
-        verifyForwardPath("/WEB-INF/pages/errata/cloneerrata.jsp");
+        testForwardPath("/WEB-INF/pages/errata/cloneerrata.jsp");
         verifyActionMessage("emptyselectionerror");
     }
 
@@ -83,6 +83,6 @@ public class CloneErrataActionTest extends RhnMockStrutsTestCase {
         request.addParameter("dispatch", "Clone Errata");
 
         actionPerform();
-        verifyForward(RhnHelper.DEFAULT_FORWARD);
+        testForwardName(RhnHelper.DEFAULT_FORWARD);
     }
 }

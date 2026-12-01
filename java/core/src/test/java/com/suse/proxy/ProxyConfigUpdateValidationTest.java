@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 
 package com.suse.proxy;
@@ -29,7 +31,6 @@ import static com.suse.proxy.ProxyConfigUtils.SOURCE_MODE_REGISTRY;
 import static com.suse.proxy.ProxyConfigUtils.isMgrpxyAvailable;
 import static com.suse.proxy.ProxyConfigUtils.isMgrpxyInstalled;
 import static com.suse.proxy.get.formdata.ProxyConfigGetFormTestUtils.assertErrors;
-import static com.suse.proxy.get.formdata.ProxyConfigGetFormTestUtils.setConfigDefaultsInstance;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -51,6 +52,7 @@ import com.redhat.rhn.manager.system.SystemManager;
 import com.redhat.rhn.manager.system.entitling.SystemEntitlementManager;
 import com.redhat.rhn.testing.ChannelTestUtils;
 import com.redhat.rhn.testing.JMockBaseTestCaseWithUser;
+import com.redhat.rhn.testing.TestUtils;
 
 import com.suse.manager.webui.utils.gson.ProxyConfigUpdateJson;
 import com.suse.proxy.get.formdata.ProxyConfigGetFormTestUtils;
@@ -64,6 +66,7 @@ import org.jmock.Expectations;
 import org.jmock.api.Invocation;
 import org.jmock.imposters.ByteBuddyClassImposteriser;
 import org.jmock.lib.action.CustomAction;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;
@@ -78,6 +81,12 @@ public class ProxyConfigUpdateValidationTest extends JMockBaseTestCaseWithUser {
 
     public static final String UNKNOWN = "unknown";
     private static final String JAVA_TEST = "java::test";
+    private final ConfigDefaults configDefaults = ConfigDefaults.get();
+
+    @AfterEach
+    public void tearDown() throws NoSuchFieldException, IllegalAccessException {
+        TestUtils.setConfigDefaultsInstance(configDefaults);
+    }
 
     /**
      * Test a scenario where ProxyConfigUpdateJson is resolved as being empty
@@ -90,9 +99,6 @@ public class ProxyConfigUpdateValidationTest extends JMockBaseTestCaseWithUser {
                 "parentFQDN is required",
                 "proxyPort is required",
                 "maxSquidCacheSize is required",
-                "rootCA is required",
-                "proxyCertificate is required",
-                "proxyKey is required",
                 "sourceMode is required"
         };
 
@@ -204,16 +210,10 @@ public class ProxyConfigUpdateValidationTest extends JMockBaseTestCaseWithUser {
 
     /**
      * Test a scenario when keeping existing certificates and using rpm source mode.
-     * However, existing proxy config certificates are have no content.
+     * Since certificates are optional, a proxy can keep having no existing certificates.
      */
     @Test
-    public void testFailWhenKeepCertsButNoExistingCertificates() {
-        final String[] expectedErrorMessages = {
-                "rootCA not found on current proxy configuration",
-                "proxyCertificate not found on current proxy configuration",
-                "proxyKey not found on current proxy configuration",
-        };
-
+    public void testSuccessWhenKeepCertsAndNoExistingCertificates() {
         ProxyConfigUpdateJson request = getBaseRequestWithRpm()
                 .keepCerts(null, null, null, null)
                 .build();
@@ -225,7 +225,7 @@ public class ProxyConfigUpdateValidationTest extends JMockBaseTestCaseWithUser {
 
         //
         new ProxyConfigUpdateValidation().handle(proxyConfigUpdateContext);
-        assertExpectedErrors(expectedErrorMessages, proxyConfigUpdateContext);
+        assertFalse(proxyConfigUpdateContext.getErrorReport().hasErrors());
     }
 
 
@@ -382,7 +382,6 @@ public class ProxyConfigUpdateValidationTest extends JMockBaseTestCaseWithUser {
                 .keepCerts(null, null, null, null)
                 .build();
 
-        ConfigDefaults configDefaults = ConfigDefaults.get();
         setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
         ProxyConfigGetFormTestUtils.mockConfigDefaults(context, false);
         SystemEntitlementManager mockSystemEntitlementManager = mock(SystemEntitlementManager.class);
@@ -437,7 +436,7 @@ public class ProxyConfigUpdateValidationTest extends JMockBaseTestCaseWithUser {
         );
 
         try {
-            setConfigDefaultsInstance(configDefaults);
+            TestUtils.setConfigDefaultsInstance(configDefaults);
         }
         catch (NoSuchFieldException | IllegalAccessException e) {
             throw new RuntimeException("Error resetting ConfigDefaults instance", e);
@@ -458,7 +457,6 @@ public class ProxyConfigUpdateValidationTest extends JMockBaseTestCaseWithUser {
                 .keepCerts(null, null, null, null)
                 .build();
 
-        ConfigDefaults configDefaults = ConfigDefaults.get();
         setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
         ProxyConfigGetFormTestUtils.mockConfigDefaults(context, false);
 
@@ -485,7 +483,7 @@ public class ProxyConfigUpdateValidationTest extends JMockBaseTestCaseWithUser {
         assertTrue(proxyConfigUpdateContext.getSubscribableChannels().isEmpty());
 
         try {
-            setConfigDefaultsInstance(configDefaults);
+            TestUtils.setConfigDefaultsInstance(configDefaults);
         }
         catch (NoSuchFieldException | IllegalAccessException e) {
             throw new RuntimeException("Error resetting ConfigDefaults instance", e);
@@ -506,7 +504,6 @@ public class ProxyConfigUpdateValidationTest extends JMockBaseTestCaseWithUser {
                 .keepCerts(null, null, null, null)
                 .build();
 
-        ConfigDefaults configDefaults = ConfigDefaults.get();
         setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
         ProxyConfigGetFormTestUtils.mockConfigDefaults(context, false);
 
@@ -533,7 +530,7 @@ public class ProxyConfigUpdateValidationTest extends JMockBaseTestCaseWithUser {
         assertEquals(channelWithMgrpxy, subscribableChannels.iterator().next());
 
         try {
-            setConfigDefaultsInstance(configDefaults);
+            TestUtils.setConfigDefaultsInstance(configDefaults);
         }
         catch (NoSuchFieldException | IllegalAccessException e) {
             throw new RuntimeException("Error resetting ConfigDefaults instance", e);
@@ -552,7 +549,6 @@ public class ProxyConfigUpdateValidationTest extends JMockBaseTestCaseWithUser {
                 .keepCerts(null, null, null, null)
                 .build();
 
-        ConfigDefaults configDefaults = ConfigDefaults.get();
         setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
         ProxyConfigGetFormTestUtils.mockConfigDefaults(context, false);
 
@@ -579,7 +575,7 @@ public class ProxyConfigUpdateValidationTest extends JMockBaseTestCaseWithUser {
         assertFalse(proxyConfigUpdateContext.getErrorReport().hasErrors());
 
         try {
-            setConfigDefaultsInstance(configDefaults);
+            TestUtils.setConfigDefaultsInstance(configDefaults);
         }
         catch (NoSuchFieldException | IllegalAccessException e) {
             throw new RuntimeException("Error resetting ConfigDefaults instance", e);
@@ -656,7 +652,7 @@ public class ProxyConfigUpdateValidationTest extends JMockBaseTestCaseWithUser {
         server.addChannel(baseChannel);
         Package pkg = PackageTest.createTestPackage(user.getOrg(), MGRPXY);
         Channel childChannel = ChannelTestUtils.createChildChannel(user, server.getBaseChannel());
-        childChannel.getPackages().add(pkg);
+        childChannel.addPackage(pkg);
         return childChannel;
     }
 

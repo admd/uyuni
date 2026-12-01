@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -206,7 +208,7 @@ public class ChannelSoftwareHandler extends BaseHandler {
         Channel channel = lookupChannelByLabel(loggedInUser, channelLabel);
         //Verify permissions
         if (!(UserManager.verifyChannelAdmin(loggedInUser, channel) ||
-                loggedInUser.isMemberOf(AccessGroupFactory.CHANNEL_ADMIN))) {
+                loggedInUser.isMemberOf(AccessGroupFactory.getChannelAdmin()))) {
             throw new PermissionCheckFailureException();
         }
 
@@ -423,7 +425,7 @@ public class ChannelSoftwareHandler extends BaseHandler {
      */
     @ReadOnly
     public int isGloballySubscribable(User loggedInUser, String channelLabel) {
-        // TODO: this should return a boolean NOT an int
+        // OLDTODO: this should return a boolean NOT an int
 
         // Make sure the channel exists:
         lookupChannelByLabel(loggedInUser, channelLabel);
@@ -1011,7 +1013,7 @@ public class ChannelSoftwareHandler extends BaseHandler {
         Channel channel = lookupChannelByLabel(loggedInUser, channelLabel);
         //Verify permissions
         if (!(UserManager.verifyChannelAdmin(loggedInUser, channel) ||
-              loggedInUser.isMemberOf(AccessGroupFactory.CHANNEL_ADMIN))) {
+              loggedInUser.isMemberOf(AccessGroupFactory.getChannelAdmin()))) {
             throw new PermissionCheckFailureException();
         }
 
@@ -1061,7 +1063,7 @@ public class ChannelSoftwareHandler extends BaseHandler {
         }
         //Verify permissions
         if (!(UserManager.verifyChannelAdmin(loggedInUser, channel) ||
-              loggedInUser.isMemberOf(AccessGroupFactory.CHANNEL_ADMIN))) {
+              loggedInUser.isMemberOf(AccessGroupFactory.getChannelAdmin()))) {
             throw new PermissionCheckFailureException();
         }
 
@@ -1102,7 +1104,7 @@ public class ChannelSoftwareHandler extends BaseHandler {
         Channel channel = lookupChannelByLabel(loggedInUser.getOrg(), channelLabel);
         //Verify permissions
         if (!(UserManager.verifyChannelAdmin(loggedInUser, channel) ||
-              loggedInUser.isMemberOf(AccessGroupFactory.CHANNEL_ADMIN))) {
+              loggedInUser.isMemberOf(AccessGroupFactory.getChannelAdmin()))) {
             throw new PermissionCheckFailureException();
         }
 
@@ -1155,7 +1157,7 @@ public class ChannelSoftwareHandler extends BaseHandler {
         }
         //Verify permissions
         if (!(UserManager.verifyChannelAdmin(loggedInUser, channel) ||
-              loggedInUser.isMemberOf(AccessGroupFactory.CHANNEL_ADMIN))) {
+              loggedInUser.isMemberOf(AccessGroupFactory.getChannelAdmin()))) {
             throw new PermissionCheckFailureException();
         }
 
@@ -1613,8 +1615,32 @@ public class ChannelSoftwareHandler extends BaseHandler {
      *   #array_end()
      */
     @ReadOnly
-    public Object[] listPackagesWithoutChannel(User loggedInUser) {
-        return PackageFactory.lookupOrphanPackages(loggedInUser.getOrg()).toArray();
+    public List<Package> listPackagesWithoutChannel(User loggedInUser) {
+        return PackageFactory.lookupOrphanPackages(loggedInUser.getOrg());
+    }
+
+    /**
+     * Lists all packages for an Org that are not contained within any channel
+     * @param loggedInUser The current user
+     * @param offset number of Package objects not associated with a channel to skip
+     * @param limit maximal number of Package objects not associated with a channel
+     * @return list of Package objects not associated with a channel
+     * @throws NoSuchChannelException thrown if no channel is found.
+     *
+     * @apidoc.doc Lists all packages that are not associated with a channel.  Typically
+     *          these are custom packages.
+     * @apidoc.param #session_key()
+     * @apidoc.param #param("int", "offset")
+     * @apidoc.param #param("int", "limit")
+     * @apidoc.returntype
+     *  #return_array_begin()
+     *      $PackageSerializer
+     *   #array_end()
+     */
+    @ReadOnly
+    public List<Package> listPackagesWithoutChannel(User loggedInUser, Integer offset, Integer limit) {
+        return PackageFactory.lookupOrphanPackages(loggedInUser.getOrg(),
+                (offset < 0) ? 0 : offset, (limit < 0) ? 0 : limit);
     }
 
     /**
@@ -1638,6 +1664,11 @@ public class ChannelSoftwareHandler extends BaseHandler {
      * @apidoc.doc Clone a channel.  If arch_label is omitted, the arch label of the
      *      original channel will be used. If parent_label is omitted, the clone will be
      *      a base channel.
+     *      If originalState is true, only the original packages are cloned, without
+     *      patches. Otherwise, the current packages and patches are cloned.
+     *      Patches already cloned in the organization are reused as they are, so
+     *      changes to the original patch since then, such as a retraction, are not
+     *      included. Use channel.software.syncErrata to update them.
      * @apidoc.param #session_key()
      * @apidoc.param #param("string", "originalLabel")
      * @apidoc.param
@@ -1889,7 +1920,7 @@ public class ChannelSoftwareHandler extends BaseHandler {
                 differentPackages.add(pack);
             }
         }
-        mergeTo.getPackages().addAll(differentPackages);
+        mergeTo.addPackages(differentPackages);
         ChannelFactory.save(mergeTo);
         ChannelManager.refreshWithNewestPackages(mergeTo, "java::mergePackages");
 
@@ -2197,8 +2228,8 @@ public class ChannelSoftwareHandler extends BaseHandler {
          // check SSL-certificates parameters
          if (!StringUtils.isEmpty(sslCaCert)) {
              try {
-                 // FIXME: Allow to set multiple SSL sets per custom repo - new API calls?
-                 repoCmd.addSslSet(getKeyId(loggedInUser, sslCaCert),
+                 // OLDTODO: Allow to set multiple SSL sets per custom repo - new API calls?
+                 repoCmd.addSslContentSource(getKeyId(loggedInUser, sslCaCert),
                          getKeyId(loggedInUser, sslCliCert),
                          getKeyId(loggedInUser, sslCliKey));
              }
@@ -2405,9 +2436,9 @@ public class ChannelSoftwareHandler extends BaseHandler {
         // set new SSL Certificates for the repository
         if (!StringUtils.isEmpty(sslCaCert)) {
             try {
-                // FIXME: Allow to set multiple SSL sets per custom repo - new API calls?
-                repoEditor.deleteAllSslSets();
-                repoEditor.addSslSet(getKeyId(loggedInUser, sslCaCert),
+                // OLDTODO: Allow to set multiple SSL sets per custom repo - new API calls?
+                repoEditor.deleteAllSslContentSources();
+                repoEditor.addSslContentSource(getKeyId(loggedInUser, sslCaCert),
                         getKeyId(loggedInUser, sslCliCert),
                         getKeyId(loggedInUser, sslCliKey));
             }
@@ -2825,7 +2856,7 @@ public class ChannelSoftwareHandler extends BaseHandler {
             throw new PermissionCheckFailureException("Only Org Admins can remove repo filters.");
         }
 
-        //TODO is this necessary?
+        //OLDTODO is this necessary?
         lookupContentSourceByLabel(label, loggedInUser.getOrg());
 
         String flag = filterProps.get("flag");

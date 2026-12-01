@@ -8,6 +8,8 @@
 -- along with this software; if not, see
 -- http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 --
+-- SPDX-License-Identifier: GPL-2.0-only
+--
 -- Red Hat trademarks are not licensed under GPLv2. No permission is
 -- granted to use or replicate Red Hat trademarks that are incorporated
 -- in this software or its documentation.
@@ -27,6 +29,7 @@ CREATE TABLE suseOVALPlatformVulnerable
                             ON DELETE CASCADE,
     cve_id               NUMERIC NOT NULL
                             REFERENCES rhnCve (id),
+    last_modified        TIMESTAMPTZ DEFAULT current_timestamp NOT NULL,
                          CONSTRAINT platform_prod_cve_id_uq UNIQUE (platform_id, product_os_id, cve_id)
 );
 

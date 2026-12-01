@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -21,22 +23,23 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.user.User;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 import com.redhat.rhn.testing.UserTestUtils;
 
 import org.junit.jupiter.api.Test;
 
 import java.util.Set;
 
-public class ConfigUploadActionTest extends RhnBaseTestCase {
+public class ConfigUploadActionTest extends BaseTestCase {
 
     @Test
     public void testLookup() throws Exception {
         //create the action
         User user = UserTestUtils.createUser("bob", "ibm");
         Action a =
-            ActionFactoryTest.createAction(user, ActionFactory.TYPE_CONFIGFILES_UPLOAD);
+            ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_CONFIGFILES_UPLOAD);
 
         //look it back up
         Action lookedUp = ActionFactory.lookupByUserAndId(user, a.getId());

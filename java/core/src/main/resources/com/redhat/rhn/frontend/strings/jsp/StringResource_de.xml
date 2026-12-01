@@ -3539,14 +3539,6 @@ drücken und &lt;b&gt;können sich nicht wieder einloggen&lt;/b&gt;.</target>
         </context-group>
         <target>Typ</target>
       </trans-unit>
-      <trans-unit id="erratalist.jsp.oval" xml:space="preserve">
-        <source>OVAL</source>
-        <context-group name="ctx">
-          <context context-type="sourcefile">/rhn/errata/RelevantErrata</context>
-          <context context-type="sourcefile">/rhn/errata/AllErrata</context>
-        </context-group>
-        <target>OVAL</target>
-      </trans-unit>
       <trans-unit id="erratalist.jsp.systems" xml:space="preserve">
         <source>Systems</source>
         <context-group name="ctx">
@@ -5396,8 +5388,8 @@ die Organisations-Administrator Rolle im Abschnitt "Rollen" des Tab "Details" ge
         </context-group>
       </trans-unit>
       <trans-unit id="ssm.overview.misc.scap" xml:space="preserve">
-        <source>&lt;a href="/rhn/systems/ssm/audit/ScheduleXccdf.do"&gt;Audit&lt;/a&gt; systems with OpenSCAP</source>
-        <target>&lt;a href="/rhn/systems/ssm/audit/ScheduleXccdf.do"&gt;Prüfen&lt;/a&gt; von Systemen mit OpenSCAP</target>
+        <source>&lt;a href="/rhn/manager/systems/ssm/audit/schedule-scap-scan"&gt;Audit&lt;/a&gt; systems with OpenSCAP</source>
+        <target state="needs-adaptation">&lt;a href="/rhn/systems/ssm/audit/ScheduleXccdf.do"&gt;Prüfen&lt;/a&gt; von Systemen mit OpenSCAP</target>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/ssm/Index.do</context>
         </context-group>
@@ -7747,20 +7739,6 @@ die Organisations-Administrator Rolle im Abschnitt "Rollen" des Tab "Details" ge
         </context-group>
         <target>{0} Patch-Installationen wurden &lt;a href="/rhn/schedule/ActionDetails.do?aid={1}"&gt;eingeplant&lt;/a&gt; für &lt;a href="/rhn/systems/details/Overview.do?sid={2}"&gt;{3}&lt;/a&gt;</target>
       </trans-unit>
-      <trans-unit id="message.xccdfeval" xml:space="preserve">
-        <source>XCCDF scan has been &lt;a href="/rhn/systems/details/history/Pending.do?sid={1}"&gt;scheduled&lt;/a&gt; for &lt;a href="/rhn/systems/details/Overview.do?sid={1}"&gt;{2}&lt;/a&gt;</source>
-        <context-group name="ctx">
-          <context context-type="sourcefile">/rhn/systems/details/audit/ListScap.do</context>
-        </context-group>
-        <target>XCCDF-Scan wurde &lt;a href="/rhn/schedule/ActionDetails.do?aid={0}"&gt;eingeplant&lt;/a&gt; für &lt;a href="/rhn/systems/details/Overview.do?sid={1}"&gt;{2}&lt;/a&gt;</target>
-      </trans-unit>
-      <trans-unit id="message.xccdfeval.ssm" xml:space="preserve">
-        <source>XCCDF scan has been scheduled successfully.</source>
-        <context-group name="ctx">
-          <context context-type="sourcefile">/rhn/schedule/ActionDetails.do</context>
-        </context-group>
-        <target>XCCDF-Scan wurde erfolgreich eingeplant.</target>
-      </trans-unit>
       <trans-unit id="message.xccdfdiff.missing" xml:space="preserve">
         <source>XCCDF scan of id={0} could not be found for user {1}.</source>
         <context-group name="ctx">
@@ -7774,13 +7752,6 @@ die Organisations-Administrator Rolle im Abschnitt "Rollen" des Tab "Details" ge
           <context context-type="sourcefile">/rhn/systems/ssm/audit/ScheduleXccdf.do</context>
         </context-group>
         <target>Einem oder mehreren Systemen fehlt die {0} Berechtigung.</target>
-      </trans-unit>
-      <trans-unit id="message.xccdfeval.failed" xml:space="preserve">
-        <source>Action was not scheduled.</source>
-        <context-group name="ctx">
-          <context context-type="sourcefile">/rhn/systems/ssm/audit/ScheduleXccdf.do</context>
-        </context-group>
-        <target>Aktion wurde nicht eingeplant.</target>
       </trans-unit>
       <trans-unit id="message.capability.missing" xml:space="preserve">
         <source>One or more of the selected systems lack the {0} client-capability.</source>
@@ -9470,13 +9441,6 @@ zuweisen oder entfernen.</target>
         </context-group>
         <target>Solaris Support aktivieren</target>
       </trans-unit>
-      <trans-unit id="general.jsp.disconnected" xml:space="preserve">
-        <source>Disconnected @@PRODUCT_NAME@@</source>
-        <context-group name="ctx">
-          <context context-type="sourcefile">/rhn/admin/config/GeneralConfig.do</context>
-        </context-group>
-        <target>Nicht verbundener @@PRODUCT_NAME@@</target>
-      </trans-unit>
       <trans-unit id="general.jsp.monitoring_backend" xml:space="preserve">
         <source>Enable Monitoring</source>
         <context-group name="ctx">
@@ -10044,20 +10008,20 @@ Bitte beachten Sie, dass möglicherweise noch einige manuelle Konfigurationen di
         <target>Standard Distribution Channel Zuordnung kann nicht gelöscht werden.</target>
       </trans-unit>
       <trans-unit id="distchannelmap.jsp.summary" xml:space="preserve">
-        <source>Distribution channel mappings are defined as default base channels that clients pick up according to their OS and architecture at registration time. These mappings may be overriden, but not deleted.</source>
-        <target>Distribution Channel Zuordnungen definieren die Standard-Basis-Channels, in denen Server je nach ihrem OS und ihrer Architektur durch Registrierung landen. Standard Distribution Channel Zuordnungen können überschrieben, aber nicht gelöscht werden.</target>
+        <source>Distribution channel mappings are defined as default base channels that clients pick up according to their OS and architecture at registration time. These mappings may be overridden, but not deleted.</source>
+        <target state="needs-adaptation">Distribution Channel Zuordnungen definieren die Standard-Basis-Channels, in denen Server je nach ihrem OS und ihrer Architektur durch Registrierung landen. Standard Distribution Channel Zuordnungen können überschrieben, aber nicht gelöscht werden.</target>
       </trans-unit>
       <trans-unit id="distchannelmap.jsp.edit.summary" xml:space="preserve">
-        <source>Organization specific Distribution Channel Mappings may be edited here. Default Distribution Channel Mappings cannot be edited. They can only be overriden within every organization.</source>
-        <target>Organisationsspezifische Distribution Channel Zuordnungen können hier bearbeitet werden. Standard Distribution Channel Zuordnungen können nicht bearbeitet werden. Sie können nur innerhalb jeder Organisation überschrieben werden.</target>
+        <source>Organization specific Distribution Channel Mappings may be edited here. Default Distribution Channel Mappings cannot be edited. They can only be overridden within every organization.</source>
+        <target state="needs-adaptation">Organisationsspezifische Distribution Channel Zuordnungen können hier bearbeitet werden. Standard Distribution Channel Zuordnungen können nicht bearbeitet werden. Sie können nur innerhalb jeder Organisation überschrieben werden.</target>
       </trans-unit>
       <trans-unit id="distchannelmap.jsp.delete.summary" xml:space="preserve">
         <source>Organization specific Distribution Channel Mapping will be deleted. If it is currently overriding a default channel mapping, the default mapping becomes effective.</source>
         <target>Organisationsspezifische Distribution Channel Zuordnung wird gelöscht. Wenn es derzeit eine Standard-Channel Zuordnung Überschreibt, wird die Standard Zuordnung wieder effektiv.</target>
       </trans-unit>
       <trans-unit id="distchannelmap.jsp.delete.default.summary" xml:space="preserve">
-        <source>Default Distribution Channel Mappings cannot be deleted. They can only be overriden within every organization.</source>
-        <target>Standard Distribution Channel Zuordnungen können nicht gelöscht werden. Sie können nur innerhalb jeder Organisation überschrieben werden.</target>
+        <source>Default Distribution Channel Mappings cannot be deleted. They can only be overridden within every organization.</source>
+        <target state="needs-adaptation">Standard Distribution Channel Zuordnungen können nicht gelöscht werden. Sie können nur innerhalb jeder Organisation überschrieben werden.</target>
       </trans-unit>
       <trans-unit id="toolbar.create.distchannelmap" xml:space="preserve">
         <source>Create Distribution Channel Mapping</source>
@@ -13972,81 +13936,11 @@ Anschließend wird das nicht-chroot Post-Skript ausgeführt, und zuletzt das Pos
           <context context-type="sourcefile">Manage Errata Pages</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="system.audit.schedulexccdf.jsp.schedule" xml:space="preserve">
-        <source>Schedule New XCCDF Scan</source>
-        <target>Neuen XCCDF-Scan planen</target>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Page for a new SCAP scan schedule</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="system.audit.schedulexccdf.jsp.button" xml:space="preserve">
-        <source>Schedule</source>
-        <target>Planen</target>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Page for a new SCAP scan schedule</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="system.audit.confirmschedulexccdf.jsp.button" xml:space="preserve">
-        <source>Confirm</source>
-        <target>Bestätigen</target>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Page for a new SCAP scan schedule</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="system.audit.schedulexccdf.jsp.command" xml:space="preserve">
-        <source>Command</source>
-        <target>Befehl</target>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Page for a new SCAP scan schedule</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="system.audit.schedulexccdf.jsp.arguments" xml:space="preserve">
         <source>Command-line Arguments</source>
         <target>Befehlszeilenparameter</target>
         <context-group name="ctx">
           <context context-type="sourcefile">Page for a new SCAP scan schedule</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="system.audit.schedulexccdf.jsp.path" xml:space="preserve">
-        <source>Path to XCCDF document</source>
-        <target>Pfad zum XCCDF-Dokument</target>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Page for a new SCAP scan schedule</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="system.audit.schedulexccdf.jsp.xccdfEval" xml:space="preserve">
-        <source>/usr/bin/oscap xccdf eval</source>
-        <target>/usr/bin/oscap xccdf eval</target>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Page for a new SCAP scan schedule</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="system.audit.schedulexccdf.jsp.tooltip" xml:space="preserve">
-        <source>Certain versions of OpenSCAP may require the --profile command-line argument. --profile specifies a particular profile from the XCCDF document.</source>
-        <target>Bestimmte Versionen von OpenSCAP erfordern ggf. den --profile Befehlszeilenparameter. --profile spezifiziert ein bestimmtes Profil aus dem XCCDF-Dokument.</target>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Page for a new SCAP scan schedule</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="system.audit.schedulexccdf.jsp.nosoonerthan" xml:space="preserve">
-        <source>Earliest</source>
-        <target>Nicht früher einplanen als:</target>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Page for a new SCAP scan schedule</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="ssm.audit.xccdf.targetedsystems" xml:space="preserve">
-        <source>Targeted Systems</source>
-        <target>Zielsysteme</target>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Page for a new SCAP scan schedule for SSM</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="ssm.audit.xccdf.capability" xml:space="preserve">
-        <source>OpenSCAP Scan Capability</source>
-        <target>OpenSCAP Scan-Fähigkeiten</target>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Page for a new SCAP scan schedule for SSM</context>
         </context-group>
       </trans-unit>
       <trans-unit id="system.audit.listscap.jsp.overview" xml:space="preserve">
@@ -14352,13 +14246,6 @@ Anschließend wird das nicht-chroot Post-Skript ausgeführt, und zuletzt das Pos
       <trans-unit id="system.audit.xccdfdetails.jsp.nodiff" xml:space="preserve">
         <source>No comparable scan was found.</source>
         <target>Kein vergleichbarer Scan gefunden.</target>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Detailed view of SCAP XCCDF scan</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="system.audit.xccdfdetails.jsp.reschedule" xml:space="preserve">
-        <source>reschedule</source>
-        <target>Neu einplanen</target>
         <context-group name="ctx">
           <context context-type="sourcefile">Detailed view of SCAP XCCDF scan</context>
         </context-group>
@@ -26387,19 +26274,17 @@ für einen angegebenen Channel aufgelistet wird.</target>
         Otherwise, the channel is a child of the specified channel.
         &lt;p/&gt;
         Channel name and label are required.&lt;br&gt;
-        They each must be at least 6 characters in length.&lt;br&gt;
-        Channel name must not be longer than 256 characters and channel label must not be longer than 128 characters.&lt;br&gt;
-        Channel name and label may begin with a letter or digit.&lt;br&gt;
-        They each must not begin with rhn, redhat or red hat.&lt;br&gt;
-        They each must contain only lowercase letters, hyphens ('-'), periods ('.'), underscores ('_'), and numerals.&lt;br&gt;
-        Channel name may also contain spaces, parentheses () and forward slashes ('/').
+        Channel name must be 6 to 256 characters long and begin with a letter or digit.&lt;br&gt;
+        Channel name may contain only letters, digits, whitespace, apostrophes ('), hyphens ('-'), periods ('.'), underscores ('_'), parentheses (), and forward slashes ('/').&lt;br&gt;
+        Channel label must be 6 to 128 characters long and begin with a lowercase letter or digit.&lt;br&gt;
+        Channel label may contain only lowercase letters, digits, hyphens ('-'), periods ('.'), and underscores ('_').
         &lt;p/&gt;
         Channel summary is also required and must not exceed 500 characters.
         </source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/channels/manage/Edit.do</context>
         </context-group>
-        <target>Erstellen oder bearbeiten Sie Software-Channels vn dieser Seite.
+        <target state="needs-adaptation">Erstellen oder bearbeiten Sie Software-Channels vn dieser Seite.
         &lt;p/&gt;
         Ist der übergeordnete Channel auf 'none' eingestellt, so ist der Channel ein Basis-Channel.
         Andernfalls ist der Channel ein untergeordneter Channel des festgelegten Channels.
@@ -28073,10 +27958,6 @@ für einen angegebenen Channel aufgelistet wird.</target>
         <source>Product Migrations are supported for &lt;strong&gt;SUSE&lt;/strong&gt; systems only.</source>
         <target state="needs-adaptation"/>
       </trans-unit>
-      <trans-unit id="spmigration.jsp.error.update-zypp-plugin" xml:space="preserve">
-        <source>Product Migrations are currently not supported for this system, please install the latest version of &lt;strong&gt;zypp-plugin-spacewalk&lt;/strong&gt;.</source>
-        <target state="needs-adaptation"/>
-      </trans-unit>
       <trans-unit id="spmigration.jsp.error.scheduled" xml:space="preserve">
         <source>A Product Migration is already &lt;a href="/rhn/systems/details/history/Event.do?sid={0}&amp;aid={1}"&gt;scheduled&lt;/a&gt; for this system.</source>
         <target state="needs-adaptation"/>
@@ -28589,13 +28470,6 @@ für einen angegebenen Channel aufgelistet wird.</target>
         <source>Execute Ansible playbook</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/schedule/ActionChain</context>
-        </context-group>
-        <target state="new"/>
-      </trans-unit>
-      <trans-unit id="system.audit.schedulexccdf.jsp.ovalFiles" xml:space="preserve">
-        <source>Optional OVAL Files (comma separated)</source>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Page for a new SCAP scan schedule</context>
         </context-group>
         <target state="new"/>
       </trans-unit>
@@ -29353,6 +29227,169 @@ für einen angegebenen Channel aufgelistet wird.</target>
   </trans-unit>
         <trans-unit id="channel.jsp.repoautosync.false" xml:space="preserve">
         <source> Disabled </source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="exportcolumn.cveNames" xml:space="preserve">
+          <source>CVEs</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/errata/RelevantErrata</context>
+        </context-group>
+        <target state="new"/>
+  </trans-unit>
+        <trans-unit id="channel.delete.jsp.actkeysheader" xml:space="preserve">
+        <source>Activation Keys</source>
+            <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/channels/manage/Delete.do</context>
+        </context-group>
+      <target state="new"/>
+  </trans-unit>
+        <trans-unit id="channel.delete.jsp.actkeysparagraph" xml:space="preserve">
+        <source>Channel deletion will remove any Activation Key that has {0} as a base channel.
+         </source>
+            <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/channels/manage/Delete.do</context>
+        </context-group>
+      <target state="new"/>
+  </trans-unit>
+        <trans-unit id="channel.delete.jsp.actkeysaffected" xml:space="preserve">
+        <source>Activation Keys Affected:</source>
+            <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/channels/manage/Delete.do</context>
+        </context-group>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="bunch.jsp.description.clm-diff-bunch" xml:space="preserve">
+        <source>Generates differences for CLM channels</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/admin/BunchDetail.do</context>
+        </context-group>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="task.status.clm-diff" xml:space="preserve">
+        <source>Calculate CLM Differences</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="system.event.history.waitingForReboot" xml:space="preserve">
+          <source>Waiting for reboot</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="new"/>
+  </trans-unit>
+        <trans-unit id="system.event.transactional" xml:space="preserve">
+          <source>Transactional progress:</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="new"/>
+  </trans-unit>
+        <trans-unit id="system.event.transactional.step.prerequisites" xml:space="preserve">
+          <source>Prerequisites</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="new"/>
+  </trans-unit>
+        <trans-unit id="system.event.transactional.step.reboot" xml:space="preserve">
+          <source>System reboot</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="new"/>
+  </trans-unit>
+        <trans-unit id="system.event.transactional.step.execution" xml:space="preserve">
+          <source>Post-reboot step</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="new"/>
+  </trans-unit>
+        <trans-unit id="system.event.transactional.step.apply" xml:space="preserve">
+          <source>Transactional update</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="new"/>
+  </trans-unit>
+        <trans-unit id="system.event.transactional.step.applyReboot" xml:space="preserve">
+          <source>System reboot</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="new"/>
+  </trans-unit>
+        <trans-unit id="system.event.transactional.step.finalization" xml:space="preserve">
+          <source>Action completion</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="new"/>
+  </trans-unit>
+        <trans-unit id="system.event.transactional.status.completed" xml:space="preserve">
+          <source>completed</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="new"/>
+  </trans-unit>
+        <trans-unit id="system.event.transactional.status.failed" xml:space="preserve">
+          <source>failed</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="new"/>
+  </trans-unit>
+        <trans-unit id="system.event.transactional.status.pending" xml:space="preserve">
+          <source>pending</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="new"/>
+  </trans-unit>
+        <trans-unit id="system.event.transactional.status.notNeeded" xml:space="preserve">
+          <source>not needed</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="new"/>
+  </trans-unit>
+        <trans-unit id="system.event.transactional.status.scheduled" xml:space="preserve">
+          <source>queued</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="new"/>
+  </trans-unit>
+        <trans-unit id="system.event.transactional.at" xml:space="preserve">
+          <source> at </source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="new"/>
+  </trans-unit>
+        <trans-unit id="system.event.transactional.prerequisiteResult" xml:space="preserve">
+          <source>Prerequisite result:</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="new"/>
+  </trans-unit>
+        <trans-unit id="ssm.operations.provisioning.remotecommand.form.use_transactional_update.label" xml:space="preserve">
+          <source>Use transactional update</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/systems/ssm/provisioning/RemoteCommand</context>
+        </context-group>
+        <target state="new"/>
+  </trans-unit>
+        <trans-unit id="actions.jsp.action_description" xml:space="preserve">
+        <source>Comment / Reason</source>
+      <target state="new"/>
+  </trans-unit>
+      <trans-unit id="pkg.lock.message.lockmissingpkg" xml:space="preserve">
+        <source>Failed to lock selected packages. Can't find one of the packages to lock.</source>
+            <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/systems/details/packages/LockPackages.do</context>
+        </context-group>
       <target state="new"/>
   </trans-unit>
       </body>

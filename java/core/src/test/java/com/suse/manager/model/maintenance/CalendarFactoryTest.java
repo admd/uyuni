@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -17,7 +19,7 @@ package com.suse.manager.model.maintenance;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.redhat.rhn.domain.user.User;
-import com.redhat.rhn.testing.JMockBaseTestCaseWithUser;
+import com.redhat.rhn.testing.BaseTestCaseWithUser;
 import com.redhat.rhn.testing.UserTestUtils;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -31,15 +33,13 @@ import java.util.stream.Collectors;
 /**
  * Test For {@link CalendarFactory}
  */
-public class CalendarFactoryTest extends JMockBaseTestCaseWithUser {
+public class CalendarFactoryTest extends BaseTestCaseWithUser {
 
     private CalendarFactory calendarFactory;
     private ScheduleFactory scheduleFactory;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         this.calendarFactory = new CalendarFactory();
         this.scheduleFactory = new ScheduleFactory();
     }

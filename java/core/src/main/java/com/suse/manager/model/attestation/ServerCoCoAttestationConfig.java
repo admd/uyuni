@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 package com.suse.manager.model.attestation;
 
@@ -14,8 +16,12 @@ import com.redhat.rhn.domain.server.Server;
 
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.io.Serializable;
+import java.util.Map;
+import java.util.TreeMap;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
@@ -35,6 +41,7 @@ public class ServerCoCoAttestationConfig implements Serializable  {
     private Server server;
     private boolean enabled;
     private CoCoEnvironmentType environmentType;
+    private Map<String, Object> inData = new TreeMap<>();
     private boolean attestOnBoot;
 
     // Default empty constructor for hibernate
@@ -51,7 +58,7 @@ public class ServerCoCoAttestationConfig implements Serializable  {
     public ServerCoCoAttestationConfig(boolean enabledIn, Server serverIn) {
         enabled = enabledIn;
         server = serverIn;
-        environmentType = CoCoEnvironmentType.NONE;
+        environmentType = CoCoEnvironmentType.getDefault();
         attestOnBoot = false;
     }
 
@@ -94,6 +101,18 @@ public class ServerCoCoAttestationConfig implements Serializable  {
         return environmentType;
     }
 
+    /**
+     * @return returns the input data
+     */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb", name = "in_data")
+    public Map<String, Object> getInData() {
+        return inData;
+    }
+
+    /**
+     * @return returns true attest on boot flag is set
+     */
     @Column(name = "attest_on_boot")
     public boolean isAttestOnBoot() {
         return attestOnBoot;
@@ -128,6 +147,16 @@ public class ServerCoCoAttestationConfig implements Serializable  {
         environmentType = environmentTypeIn;
     }
 
+    /**
+     * @param inDataIn the input data to set
+     */
+    public void setInData(Map<String, Object> inDataIn) {
+        inData = inDataIn;
+    }
+
+    /**
+     * @param attestOnBootIn the value of attest on boot flag
+     */
     public void setAttestOnBoot(boolean attestOnBootIn) {
         this.attestOnBoot = attestOnBootIn;
     }

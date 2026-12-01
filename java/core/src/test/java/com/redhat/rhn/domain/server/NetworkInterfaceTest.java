@@ -9,6 +9,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -22,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.redhat.rhn.common.hibernate.HibernateFactory;
 import com.redhat.rhn.domain.user.User;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 import com.redhat.rhn.testing.TestUtils;
 import com.redhat.rhn.testing.UserTestUtils;
 
@@ -34,7 +36,7 @@ import java.util.Date;
 /**
  * NetworkInterfaceTest
  */
-public class NetworkInterfaceTest extends RhnBaseTestCase {
+public class NetworkInterfaceTest extends BaseTestCase {
     private static class MockNetworkInterface extends NetworkInterface {
         protected void findServerNetAddress4(Long id) {
             super.findServerNetAddress4(id);

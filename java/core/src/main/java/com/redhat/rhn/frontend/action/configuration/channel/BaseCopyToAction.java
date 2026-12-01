@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -188,8 +190,8 @@ public abstract class BaseCopyToAction extends RhnAction {
 
     /**
      * When we tell the user things worked, what's the bean-key?
-     * @param numFiles TODO
-     * @param numChannels TODO
+     * @param numFiles
+     * @param numChannels
      * @return key into I18N system
      */
     public abstract String getSuccessKey(int numFiles, int numChannels);

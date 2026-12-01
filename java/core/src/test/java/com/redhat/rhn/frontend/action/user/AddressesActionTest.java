@@ -1,4 +1,5 @@
 /*
+ * Copyright (c) 2026 SUSE LCC
  * Copyright (c) 2009--2010 Red Hat, Inc.
  *
  * This software is licensed to you under the GNU General Public License,
@@ -8,6 +9,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -15,20 +18,19 @@
 package com.redhat.rhn.frontend.action.user;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import com.redhat.rhn.frontend.action.common.BadParameterException;
 import com.redhat.rhn.frontend.struts.RhnHelper;
 import com.redhat.rhn.testing.ActionHelper;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 
 import org.junit.jupiter.api.Test;
 
 /**
  * AddressesActionTest
  */
-public class AddressesActionTest extends RhnBaseTestCase {
+public class AddressesActionTest extends BaseTestCase {
 
     @Test
     public void testPerformExecute() throws Exception {
@@ -40,9 +42,7 @@ public class AddressesActionTest extends RhnBaseTestCase {
         sah.executeAction();
 
         // verify the dyna form got the right values we expected.
-        assertNotNull(sah.getRequest().getAttribute(RhnHelper.TARGET_ADDRESS_MARKETING));
-        assertNull(sah.getRequest().getAttribute(RhnHelper.TARGET_ADDRESS_BILLING));
-        assertNull(sah.getRequest().getAttribute(RhnHelper.TARGET_ADDRESS_SHIPPING));
+        assertNotNull(sah.getRequest().getAttribute(RhnHelper.TARGET_ADDRESS));
         assertNotNull(sah.getRequest().getAttribute(RhnHelper.TARGET_USER));
     }
 

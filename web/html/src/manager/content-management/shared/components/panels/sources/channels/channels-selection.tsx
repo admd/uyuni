@@ -1,4 +1,10 @@
-import { Fragment, memo, useCallback, useEffect, useState } from "react";
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
+import { memo, useCallback, useEffect, useState } from "react";
 
 import debounce from "lodash/debounce";
 import xor from "lodash/xor";
@@ -152,7 +158,7 @@ const ChannelsSelection = (props: PropsType) => {
 
   if (isLoading || props.isSourcesApiLoading) {
     return (
-      <div className="form-group">
+      <div className="row">
         <Loading text={props.isSourcesApiLoading ? "Adding sources..." : "Loading..."} />
       </div>
     );
@@ -169,7 +175,7 @@ const ChannelsSelection = (props: PropsType) => {
     : undefined;
 
   return (
-    <Fragment>
+    <>
       <div className="row">
         <DEPRECATED_Select
           data-testid="selectedBaseChannel"
@@ -241,7 +247,7 @@ const ChannelsSelection = (props: PropsType) => {
           <VirtualList items={rows} renderItem={Row} defaultItemHeight={29} itemKey={(row) => row.base.id} />
         </div>
       )}
-    </Fragment>
+    </>
   );
 };
 

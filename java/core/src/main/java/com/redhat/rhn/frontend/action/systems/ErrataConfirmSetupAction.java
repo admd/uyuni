@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -15,14 +17,13 @@
 package com.redhat.rhn.frontend.action.systems;
 
 import static com.redhat.rhn.common.util.DatePicker.YEAR_RANGE_POSITIVE;
-import static com.redhat.rhn.domain.action.ActionFactory.TYPE_ERRATA;
 
 import com.redhat.rhn.common.util.DatePicker;
 import com.redhat.rhn.domain.action.ActionChain;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.rhnset.RhnSet;
 import com.redhat.rhn.domain.server.Server;
 import com.redhat.rhn.domain.user.User;
-import com.redhat.rhn.frontend.action.MaintenanceWindowsAware;
 import com.redhat.rhn.frontend.dto.ErrataOverview;
 import com.redhat.rhn.frontend.struts.ActionChainHelper;
 import com.redhat.rhn.frontend.struts.MaintenanceWindowHelper;
@@ -62,7 +63,7 @@ import jakarta.servlet.http.HttpServletResponse;
 /**
  * ErrataConfirmSetupAction
  */
-public class ErrataConfirmSetupAction extends RhnAction implements Listable, MaintenanceWindowsAware {
+public class ErrataConfirmSetupAction extends RhnAction implements Listable {
 
     public static final String ALLOW_VENDOR_CHANGE = "allowVendorChange";
     /** Logger instance */
@@ -91,7 +92,7 @@ public class ErrataConfirmSetupAction extends RhnAction implements Listable, Mai
         DatePicker picker = getStrutsDelegate().prepopulateDatePicker(request,
                 (DynaActionForm)formIn, "date", YEAR_RANGE_POSITIVE);
 
-        populateMaintenanceWindows(request, Set.of(server.getId()));
+        MaintenanceWindowHelper.populateMaintenanceWindows(request, Set.of(server.getId()), ActionTypeEnum.TYPE_ERRATA);
 
         //Setup the Action Chain widget
         ActionChainHelper.prepopulateActionChains(request);
@@ -188,7 +189,7 @@ public class ErrataConfirmSetupAction extends RhnAction implements Listable, Mai
         }
         /*
          * Everything is not ok.
-         * TODO: Error page or some other shout-to-user-venue
+         * OLDTODO: Error page or some other shout-to-user-venue
          * What happens if a few ServerActions fail to be scheduled?
          */
         Map<String, Object> params = makeParamMap(request);
@@ -224,12 +225,5 @@ public class ErrataConfirmSetupAction extends RhnAction implements Listable, Mai
         Long sid = context.getParamAsLong("sid");
         return SystemManager.errataInSet(context.getCurrentUser(),
                     ErrataSetupAction.getSetDecl(sid).getLabel(), null);
-    }
-
-    @Override
-    public void populateMaintenanceWindows(HttpServletRequest request, Set<Long> systemIds) {
-        if (TYPE_ERRATA.isMaintenancemodeOnly()) {
-            MaintenanceWindowHelper.prepopulateMaintenanceWindows(request, systemIds);
-        }
     }
 }

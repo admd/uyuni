@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -38,6 +40,7 @@ import com.suse.manager.model.gatherer.GathererModule;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
+import org.apache.http.HttpStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -62,38 +65,38 @@ public class VirtualHostManagerControllerTest extends BaseTestCaseWithUser {
     private VirtualHostManagerFactory factory;
     private final String baseUri = "http://localhost:8080/rhn";
     private static final Gson GSON = new GsonBuilder().create();
-    private static final String VIRT_HOST_GATHERER_MODULES = "{\n" +
-        "    \"Kubernetes\": {\n" +
-        "        \"module\": \"Kubernetes\",\n" +
-        "        \"url\": \"\",\n" +
-        "        \"username\": \"\",\n" +
-        "        \"password\": \"\",\n" +
-        "        \"client-cert\": \"\",\n" +
-        "        \"client-key\": \"\",\n" +
-        "        \"ca-cert\": \"\",\n" +
-        "        \"kubeconfig\": \"\",\n" +
-        "        \"context\": \"\"\n" +
-        "    },\n" +
-        "    \"File\": {\n" +
-        "        \"module\": \"File\",\n" +
-        "        \"url\": \"\"\n" +
-        "    },\n" +
-        "    \"VMware\": {\n" +
-        "        \"module\": \"VMware\",\n" +
-        "        \"hostname\": \"\",\n" +
-        "        \"port\": 443,\n" +
-        "        \"username\": \"\",\n" +
-        "        \"password\": \"\"\n" +
-        "    }\n" +
-        "}\n";
+    private static final String VIRT_HOST_GATHERER_MODULES = """
+                        {
+                            "Kubernetes": {
+                                "module": "Kubernetes",
+                                "url": "",
+                                "username": "",
+                                "password": "",
+                                "client-cert": "",
+                                "client-key": "",
+                                "ca-cert": "",
+                                "kubeconfig": "",
+                                "context": ""
+                            },
+                            "File": {
+                                "module": "File",
+                                "url": ""
+                            },
+                            "VMware": {
+                                "module": "VMware",
+                                "hostname": "",
+                                "port": 443,
+                                "username": "",
+                                "password": ""
+                            }
+                        }
+                        """;
 
     /**
      * {@inheritDoc}
      */
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
 
         response = RequestResponseFactory.create(new RhnMockHttpServletResponse());
         factory = VirtualHostManagerFactory.getInstance();
@@ -205,10 +208,12 @@ public class VirtualHostManagerControllerTest extends BaseTestCaseWithUser {
         String label = "TestVHM_" + TestUtils.randomString(10);
         VirtualHostManager vhm = createVirtualHostManagerWithLabel(label, user.getOrg());
         Request request = getDeleteRequestWithCsrfAndBody("/manager/api/vhms/delete/:id", "", vhm.getId());
-        VirtualHostManagerController.delete(request, response, user);
+        String result = (String) VirtualHostManagerController.delete(request, response, user);
         TestUtils.flushSession();
 
         assertNull(factory.lookupByLabel(label));
+        assertEquals(HttpStatus.SC_OK, response.status(), result);
+        assertEquals(Boolean.TRUE, GSON.fromJson(result, Map.class).get("success"));
     }
 
     /**

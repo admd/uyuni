@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -105,7 +107,7 @@ public class ReportDbUpdateTaskTest extends JMockBaseTestCaseWithUser {
             List<Package> packages = IntStream.range(1, 10)
                 .mapToObj(index -> PackageTest.createTestPackage(user.getOrg()))
                 .collect(Collectors.toList());
-            channel.getPackages().addAll(packages);
+            channel.addPackages(packages);
 
 
             // Create a newer version for each of the packages and add  them to the channel as well
@@ -113,7 +115,7 @@ public class ReportDbUpdateTaskTest extends JMockBaseTestCaseWithUser {
                 .map(originalPackage -> PackageTestUtils.newVersionOfPackage(originalPackage, null, "2.0.0", null,
                     user.getOrg()))
                 .collect(Collectors.toList());
-            channel.getPackages().addAll(updatedPackages);
+            channel.addPackages(updatedPackages);
             updatablePackagesMap.put(server.getId(), updatedPackages);
 
             // Install the original package on the server

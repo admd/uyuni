@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -224,10 +226,12 @@ public class FilterApiController {
             return createFromTemplate(req, res, user);
         }
 
+        String createCriteriaValue = StringUtils.trimToNull(createFilterRequest.getCriteriaValue());
+
         FilterCriteria filterCriteria = new FilterCriteria(
                 FilterCriteria.Matcher.lookupByLabel(createFilterRequest.getMatcher()),
                 createFilterRequest.getCriteriaKey(),
-                StringUtils.trimToNull(createFilterRequest.getCriteriaValue()));
+                createCriteriaValue);
 
 
         ContentFilter createdFilter;
@@ -275,10 +279,12 @@ public class FilterApiController {
     public static String updateContentFilter(Request req, Response res, User user) {
         FilterRequest updateFilterRequest = FilterHandler.getFilterRequest(req);
 
+        String updateCriteriaValue = StringUtils.trimToNull(updateFilterRequest.getCriteriaValue());
+
         FilterCriteria filterCriteria = new FilterCriteria(
                 FilterCriteria.Matcher.lookupByLabel(updateFilterRequest.getMatcher()),
                 updateFilterRequest.getCriteriaKey(),
-                StringUtils.trimToNull(updateFilterRequest.getCriteriaValue()));
+                updateCriteriaValue);
         try {
             CONTENT_MGR.updateFilter(
                     Long.parseLong(req.params("filterId")),

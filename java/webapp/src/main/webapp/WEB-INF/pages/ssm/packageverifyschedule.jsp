@@ -1,3 +1,10 @@
+<%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="http://rhn.redhat.com/rhn" prefix="rhn" %>
 <%@ taglib uri="http://rhn.redhat.com/tags/list" prefix="rl" %>
@@ -30,7 +37,7 @@
         </div>
     </div>
     <div class="form-horizontal">
-        <div class="form-group">
+        <div class="row">
             <jsp:include page="/WEB-INF/pages/common/fragments/schedule-options.jspf"/>
         </div>
     </div>

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -45,7 +47,7 @@ import com.redhat.rhn.common.validator.ValidatorWarning;
 import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
-import com.redhat.rhn.domain.action.ActionType;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.server.ServerAction;
 import com.redhat.rhn.domain.action.server.ServerActionTest;
 import com.redhat.rhn.domain.channel.Channel;
@@ -78,6 +80,7 @@ import com.redhat.rhn.domain.server.ManagedServerGroup;
 import com.redhat.rhn.domain.server.MinionServer;
 import com.redhat.rhn.domain.server.MinionServerFactory;
 import com.redhat.rhn.domain.server.MinionServerFactoryTest;
+import com.redhat.rhn.domain.server.MinionTransactionalActionHistory;
 import com.redhat.rhn.domain.server.NetworkInterface;
 import com.redhat.rhn.domain.server.Note;
 import com.redhat.rhn.domain.server.Server;
@@ -188,15 +191,12 @@ public class SystemManagerTest extends JMockBaseTestCaseWithUser {
     public static final int HOST_SWAP_MB = 1024;
 
     private SaltService saltServiceMock;
-    protected Path tmpSaltRoot;
     protected Path metadataDirOfficial;
     private SystemEntitlementManager systemEntitlementManager;
     private SystemManager systemManager;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         Config.get().setString(CobblerXMLRPCHelper.class.getName(),
                 MockXMLRPCInvoker.class.getName());
         MockConnection.clear();
@@ -204,7 +204,6 @@ public class SystemManagerTest extends JMockBaseTestCaseWithUser {
         TaskomaticApi taskomaticMock = mock(TaskomaticApi.class);
         ActionManager.setTaskomaticApi(taskomaticMock);
         saltServiceMock = mock(SaltService.class);
-        tmpSaltRoot = Files.createTempDirectory("salt");
         metadataDirOfficial = Files.createTempDirectory("meta");
         FormulaFactory.setMetadataDirOfficial(metadataDirOfficial.toString());
         context().checking(new Expectations() {
@@ -223,12 +222,9 @@ public class SystemManagerTest extends JMockBaseTestCaseWithUser {
         createMetadataFiles();
     }
 
-    @Override
     @AfterEach
     public void tearDown() throws Exception {
-        super.tearDown();
         try {
-            FileUtils.deleteDirectory(tmpSaltRoot.toFile());
             FileUtils.deleteDirectory(metadataDirOfficial.toFile());
         }
         catch (IOException e) {
@@ -507,14 +503,14 @@ public class SystemManagerTest extends JMockBaseTestCaseWithUser {
         assertEquals(0, SystemManager.countActions(server.getId()));
 
         Action action = ActionFactoryTest.createAction(user,
-                ActionFactory.TYPE_CONFIGFILES_UPLOAD);
+                ActionTypeEnum.TYPE_CONFIGFILES_UPLOAD);
         ServerActionTest.createServerAction(server, action);
         ActionFactory.save(action);
 
         assertEquals(1, SystemManager.countActions(server.getId()));
 
         Action action2 = ActionFactoryTest.createAction(user,
-                ActionFactory.TYPE_CONFIGFILES_UPLOAD);
+                ActionTypeEnum.TYPE_CONFIGFILES_UPLOAD);
         ServerActionTest.createServerAction(server, action2);
         ActionFactory.save(action);
 
@@ -529,14 +525,14 @@ public class SystemManagerTest extends JMockBaseTestCaseWithUser {
         assertEquals(0, SystemManager.countActions(server.getId()));
 
         Action action = ActionFactoryTest.createAction(user,
-                ActionFactory.TYPE_PACKAGES_DELTA);
+                ActionTypeEnum.TYPE_PACKAGES_DELTA);
         ServerActionTest.createServerAction(server, action);
         ActionFactory.save(action);
 
         assertEquals(1, SystemManager.countActions(server.getId()));
 
         Action action2 = ActionFactoryTest.createAction(user,
-                ActionFactory.TYPE_PACKAGES_AUTOUPDATE);
+                ActionTypeEnum.TYPE_PACKAGES_AUTOUPDATE);
         ServerActionTest.createServerAction(server, action2);
         ActionFactory.save(action);
 
@@ -1311,8 +1307,6 @@ public class SystemManagerTest extends JMockBaseTestCaseWithUser {
         assertEquals(2, server.getChildChannels().size());
         assertTrue(server.getChildChannels().stream().anyMatch(cc -> cc.getId().equals(ch21.getId())));
         assertTrue(server.getChildChannels().stream().anyMatch(cc -> cc.getId().equals(ch22.getId())));
-
-        commitHappened();
     }
 
     @Test
@@ -1349,8 +1343,6 @@ public class SystemManagerTest extends JMockBaseTestCaseWithUser {
         assertEquals(base2.getId(), server.getBaseChannel().getId());
         assertEquals(1, server.getChildChannels().size());
         assertEquals(ch21, server.getChildChannels().iterator().next());
-
-        commitHappened();
     }
 
     @Test
@@ -1380,8 +1372,6 @@ public class SystemManagerTest extends JMockBaseTestCaseWithUser {
 
         assertNull(server.getBaseChannel());
         assertEquals(0, server.getChildChannels().size());
-
-        commitHappened();
     }
 
     /**
@@ -1894,13 +1884,13 @@ public class SystemManagerTest extends JMockBaseTestCaseWithUser {
     public void testSystemEventHistory() throws Exception {
         final Server server = ServerTestUtils.createTestSystem(user);
 
-        createTestAction(server, ActionFactory.TYPE_CONFIGFILES_UPLOAD);
+        createTestAction(server, ActionTypeEnum.TYPE_CONFIGFILES_UPLOAD);
         createHistoryEntry(server, "Event 1");
-        createTestAction(server, ActionFactory.TYPE_APPLY_STATES);
-        createTestAction(server, ActionFactory.TYPE_HARDWARE_REFRESH_LIST);
-        createTestAction(server, ActionFactory.TYPE_PACKAGES_REFRESH_LIST);
+        createTestAction(server, ActionTypeEnum.TYPE_APPLY_STATES);
+        createTestAction(server, ActionTypeEnum.TYPE_HARDWARE_REFRESH_LIST);
+        createTestAction(server, ActionTypeEnum.TYPE_PACKAGES_REFRESH_LIST);
         createHistoryEntry(server, "Event 2");
-        createTestAction(server, ActionFactory.TYPE_PACKAGES_UPDATE);
+        createTestAction(server, ActionTypeEnum.TYPE_PACKAGES_UPDATE);
         createHistoryEntry(server, "Event 3");
 
         final Org org = user.getOrg();
@@ -1940,7 +1930,8 @@ public class SystemManagerTest extends JMockBaseTestCaseWithUser {
         final Server server = ServerTestUtils.createTestSystem(user);
 
         Long historyEventId = createHistoryEntry(server, "Event 1");
-        Long actionEventId = createTestAction(server, ActionFactory.TYPE_APPLY_STATES, ServerAction::setStatusPickedUp);
+        Long actionEventId = createTestAction(server, ActionTypeEnum.TYPE_APPLY_STATES,
+                ServerAction::setStatusPickedUp);
 
         final Long sid = server.getId();
         final Long oid = user.getOrg().getId();
@@ -1969,6 +1960,60 @@ public class SystemManagerTest extends JMockBaseTestCaseWithUser {
         assertNotNull(eventDetail.getPickedUp());
         assertNull(eventDetail.getCompleted());
 
+    }
+
+    /**
+     * Verify that an action waiting for a transactional reboot is reported as such both in the
+     * event list and in the event details, and that the indicator clears once the reboot is done.
+     */
+    @Test
+    public void testSystemEventPendingRebootAction() throws Exception {
+        final MinionServer minion = MinionServerFactoryTest.createTestMinionServer(user);
+
+        final Long waitingActionId = createTestAction(minion, ActionTypeEnum.TYPE_APPLY_STATES,
+                ServerAction::setStatusCompleted);
+        final Long plainActionId = createTestAction(minion, ActionTypeEnum.TYPE_HARDWARE_REFRESH_LIST,
+                ServerAction::setStatusCompleted);
+
+        final MinionTransactionalActionHistory history =
+                MinionTransactionalActionHistory.create(minion.getId(), waitingActionId);
+        history.recordTransactionalStateApplied();
+        history.recordSnapshotReconciliation(true, true);
+        assertTrue(history.isWaitingForReboot());
+        HibernateFactory.getSession().persist(history);
+        HibernateFactory.getSession().flush();
+
+        final Long sid = minion.getId();
+        final Long oid = user.getOrg().getId();
+
+        assertTrue(SystemManager.systemEventDetails(sid, oid, waitingActionId).isPendingRebootAction());
+        assertFalse(SystemManager.systemEventDetails(sid, oid, plainActionId).isPendingRebootAction());
+
+        assertTrue(uniqueEventFor(minion, waitingActionId).isPendingRebootAction());
+        assertFalse(uniqueEventFor(minion, plainActionId).isPendingRebootAction());
+
+        // Once the reboot is done the action no longer matches the pending reboot filters
+        history.recordAfterRebootScheduled();
+        assertFalse(history.isWaitingForReboot());
+        HibernateFactory.getSession().flush();
+
+        assertFalse(SystemManager.systemEventDetails(sid, oid, waitingActionId).isPendingRebootAction());
+        assertFalse(uniqueEventFor(minion, waitingActionId).isPendingRebootAction());
+    }
+
+    /**
+     * Look up the single history event of a server for the given action, failing when the query
+     * reports the action more than once.
+     */
+    private SystemEventDto uniqueEventFor(Server server, Long actionId) {
+        final List<SystemEventDto> events =
+                SystemManager.systemEventHistory(server, user.getOrg(), null, null, null).stream()
+                        .filter(event -> actionId.equals(event.getId()))
+                        .toList();
+
+        assertEquals(1, events.size(), "expected exactly one history event for action " + actionId);
+
+        return events.get(0);
     }
 
     @Test
@@ -2020,6 +2065,54 @@ public class SystemManagerTest extends JMockBaseTestCaseWithUser {
         Map<String, Object> httpdYaml = httpdRootYaml.get("httpd");
         assertEquals(apacheCert, httpdYaml.get("server_crt").toString());
         assertEquals(key, httpdYaml.get("server_key"));
+        assertTrue(httpdYaml.containsKey("system_id"));
+
+        Map<String, Map<String, Object>> sshRootYaml = new Yaml().load(content.get("ssh.yaml"));
+        Map<String, Object> sshYaml = sshRootYaml.get("ssh");
+        assertEquals(sshPushKey, sshYaml.get("server_ssh_push"));
+        assertEquals(sshPushPubKey, sshYaml.get("server_ssh_push_pub"));
+        assertEquals(sshPubKey, sshYaml.get("server_ssh_key_pub"));
+    }
+
+    @Test
+    public void testCreateProxyContainerConfigWithoutCerts() throws InstantiationException, IOException {
+        user.addPermanentRole(RoleFactory.ORG_ADMIN);
+
+        String proxyName = "pxy.test.lab";
+        String serverName = Config.get().getString(ConfigDefaults.SERVER_HOSTNAME);
+        long maxCache = 4096;
+        String email = "admin@test.lab";
+        String sshKey = "testSshKey";
+        String sshPubKey = "testSshPubKey";
+        String sshPushKey = "testSshPushKey";
+        String sshPushPubKey = "testSshPushPubKey";
+
+        SSLCertManager certManager = mock(SSLCertManager.class);
+
+        context().checking(new Expectations() {{
+            allowing(saltServiceMock).generateSSHKey(with(equal(SaltSSHService.SSH_KEY_PATH)),
+                    with(equal(SaltSSHService.SUMA_SSH_PUB_KEY)));
+            will(returnValue(Optional.of(new MgrUtilRunner.SshKeygenResult(sshKey, sshPubKey))));
+            allowing(saltServiceMock).generateSSHKey(with(aNull(String.class)), with(aNull(String.class)));
+            will(returnValue(Optional.of(new MgrUtilRunner.SshKeygenResult(sshPushKey, sshPushPubKey))));
+        }});
+
+        byte[] actual = systemManager.createProxyContainerConfig(user, proxyName, 8022, serverName, maxCache, email,
+                null, null, new SSLCertPair(null, null), null, null, null, certManager);
+        Map<String, String> content = readTarData(actual);
+
+        Map<String, Object> configYaml = new Yaml().load(content.get("config.yaml"));
+        assertEquals(serverName, configYaml.get("server"));
+        assertEquals(maxCache, Long.valueOf((int) configYaml.get("max_cache_size_mb")));
+        assertEquals(email, configYaml.get("email"));
+        assertEquals(ConfigDefaults.get().getProductVersion(), configYaml.get("server_version"));
+        assertEquals(proxyName, configYaml.get("proxy_fqdn"));
+        assertFalse(configYaml.containsKey("ca_crt"));
+
+        Map<String, Map<String, Object>> httpdRootYaml = new Yaml().load(content.get("httpd.yaml"));
+        Map<String, Object> httpdYaml = httpdRootYaml.get("httpd");
+        assertFalse(httpdYaml.containsKey("server_crt"));
+        assertFalse(httpdYaml.containsKey("server_key"));
         assertTrue(httpdYaml.containsKey("system_id"));
 
         Map<String, Map<String, Object>> sshRootYaml = new Yaml().load(content.get("ssh.yaml"));
@@ -2139,7 +2232,7 @@ public class SystemManagerTest extends JMockBaseTestCaseWithUser {
 
         systemEntitlementManager.setBaseEntitlement(proxy, EntitlementManager.FOREIGN);
         ServerFactory.save(proxy);
-        proxy = TestUtils.saveAndFlush(proxy);
+        TestUtils.saveAndFlush(proxy); //reassign variable if still needed
     }
 
     private Map<String, String> readTarData(byte[] data) throws IOException {
@@ -2167,13 +2260,13 @@ public class SystemManagerTest extends JMockBaseTestCaseWithUser {
         return historyEvent.getId();
     }
 
-    private void createTestAction(Server server, ActionType actionType) throws Exception {
-        createTestAction(server, actionType, ServerAction::setStatusCompleted);
+    private void createTestAction(Server server, ActionTypeEnum actionTypeEnum) throws Exception {
+        createTestAction(server, actionTypeEnum, ServerAction::setStatusCompleted);
     }
 
-    private Long createTestAction(Server server, ActionType actionType, Consumer<ServerAction> statusSetter)
+    private Long createTestAction(Server server, ActionTypeEnum actionTypeEnum, Consumer<ServerAction> statusSetter)
             throws Exception {
-        final Action action = ActionFactoryTest.createAction(user, actionType);
+        final Action action = ActionFactoryTest.createAction(user, actionTypeEnum);
         final ServerAction serverAction = ServerActionTest.createServerAction(server, action);
 
         statusSetter.accept(serverAction);

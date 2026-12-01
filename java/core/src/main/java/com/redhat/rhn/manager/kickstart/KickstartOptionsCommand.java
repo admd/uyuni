@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -76,6 +78,10 @@ public class KickstartOptionsCommand  extends BaseKickstartCommand {
             String name = cn.getName();
             if (getKickstartData().getInstallType().isRhel9OrGreater() && name.equals("install")) {
                 log.debug("install is not supported on RHEL 9 or greater, don't show it");
+                continue;
+            }
+            if (getKickstartData().getInstallType().isRhel10OrGreater() && "auth".equals(name)) {
+                log.debug("auth is not supported on RHEL 10 or greater, don't show it");
                 continue;
             }
             boolean added = false;

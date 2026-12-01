@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -21,24 +23,28 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.user.User;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
+import com.redhat.rhn.testing.SaltTestCaseExtension;
 import com.redhat.rhn.testing.TestUtils;
 import com.redhat.rhn.testing.UserTestUtils;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 /**
  * ConfigActionTest
  */
-public class ConfigActionTest extends RhnBaseTestCase {
+@ExtendWith(SaltTestCaseExtension.class)
+public class ConfigActionTest extends BaseTestCase {
 
     @Test
     public void testCreate() throws Exception {
         User usr = UserTestUtils.createUser(this);
 
         ConfigAction testAction = (ConfigAction)ActionFactoryTest.createAction(usr,
-                ActionFactory.TYPE_CONFIGFILES_DEPLOY);
+                ActionTypeEnum.TYPE_CONFIGFILES_DEPLOY);
         ConfigRevisionActionTest.createTestRevision(usr, testAction);
         ActionFactory.save(testAction);
         TestUtils.flushAndEvict(testAction);
@@ -60,7 +66,7 @@ public class ConfigActionTest extends RhnBaseTestCase {
     @Test
     public void testCreateConfigDeployAction() throws Exception {
         User user = UserTestUtils.createUser(this);
-        Action a = ActionFactoryTest.createAction(user, ActionFactory.TYPE_CONFIGFILES_DEPLOY);
+        Action a = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_CONFIGFILES_DEPLOY);
 
         assertNotNull(a);
         assertInstanceOf(ConfigAction.class, a);
@@ -71,7 +77,7 @@ public class ConfigActionTest extends RhnBaseTestCase {
     @Test
     public void testCreateConfigVerifyAction() throws Exception {
         User user = UserTestUtils.createUser(this);
-        Action a = ActionFactoryTest.createAction(user, ActionFactory.TYPE_CONFIGFILES_VERIFY);
+        Action a = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_CONFIGFILES_VERIFY);
 
         assertNotNull(a);
         assertInstanceOf(ConfigAction.class, a);
@@ -82,7 +88,7 @@ public class ConfigActionTest extends RhnBaseTestCase {
     @Test
     public void testCreateConfigDiffAction() throws Exception {
         User user = UserTestUtils.createUser(this);
-        Action a = ActionFactoryTest.createAction(user, ActionFactory.TYPE_CONFIGFILES_DIFF);
+        Action a = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_CONFIGFILES_DIFF);
 
         assertNotNull(a);
         assertInstanceOf(ConfigAction.class, a);

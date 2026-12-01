@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 
 package com.suse.manager.model.products.migration;
@@ -18,7 +20,7 @@ import com.redhat.rhn.domain.channel.ChannelFamily;
 import com.redhat.rhn.domain.product.SUSEProduct;
 import com.redhat.rhn.domain.product.SUSEProductSet;
 import com.redhat.rhn.domain.product.SUSEProductTestUtils;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -28,7 +30,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
-public class MigrationDataFactoryTest extends RhnBaseTestCase {
+public class MigrationDataFactoryTest extends BaseTestCase {
 
     private MigrationDataFactory migrationDataFactory;
 
@@ -41,11 +43,8 @@ public class MigrationDataFactoryTest extends RhnBaseTestCase {
     private SUSEProduct serverApps;
     private SUSEProduct publicCloud;
 
-    @Override
     @BeforeEach
     protected void setUp() throws Exception {
-        super.setUp();
-
         ChannelFamily channelFamily = createTestChannelFamily();
 
         // Setup some products

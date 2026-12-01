@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { Component } from "react";
 
 import { Button } from "components/buttons";
@@ -73,6 +79,7 @@ type State = {
   sectionsExpanded: SectionState;
   searchCriteria: string;
   loading: boolean;
+  saving: boolean;
 };
 
 class FormulaForm extends Component<Props, State> {
@@ -92,6 +99,7 @@ class FormulaForm extends Component<Props, State> {
       sectionsExpanded: SectionState.Collapsed,
       searchCriteria: "",
       loading: true,
+      saving: false,
     };
 
     window.addEventListener("beforeunload", (e) => {
@@ -102,7 +110,9 @@ class FormulaForm extends Component<Props, State> {
       e.returnValue = confirmationMessage;
       return confirmationMessage;
     });
+  }
 
+  componentDidMount() {
     this.init();
   }
 
@@ -152,7 +162,7 @@ class FormulaForm extends Component<Props, State> {
   };
 
   saveFormula = (data) => {
-    this.setState({ formulaChanged: false });
+    this.setState({ formulaChanged: false, saving: true });
     const scope = this.props.scope;
     let formType = scope.toUpperCase();
     if (formType === "SYSTEM") {
@@ -170,6 +180,7 @@ class FormulaForm extends Component<Props, State> {
       this.setState({
         messages: [],
         errors: messages,
+        saving: false,
       });
     } else {
       const formData = {
@@ -179,24 +190,26 @@ class FormulaForm extends Component<Props, State> {
         content: data.values,
       };
 
-      Network.post(this.props.saveUrl, formData).then(
-        function (this: FormulaForm, data) {
-          if (data instanceof Array) {
-            this.setState({ messages: data.map((msg) => this.getMessageText(msg)), errors: [] });
-          }
-        }.bind(this),
-        function (this: FormulaForm, error) {
-          try {
-            this.setState({
-              errors: [JSON.parse(error.responseText)],
-            });
-          } catch (_) {
-            this.setState({
-              errors: Network.errorMessageByStatus(error.status),
-            });
-          }
-        }.bind(this)
-      );
+      Network.post(this.props.saveUrl, formData)
+        .then(
+          function (this: FormulaForm, data) {
+            if (data instanceof Array) {
+              this.setState({ messages: data.map((msg) => this.getMessageText(msg)), errors: [] });
+            }
+          }.bind(this),
+          function (this: FormulaForm, error) {
+            try {
+              this.setState({
+                errors: [JSON.parse(error.responseText)],
+              });
+            } catch (_) {
+              this.setState({
+                errors: Network.errorMessageByStatus(error.status),
+              });
+            }
+          }.bind(this)
+        )
+        .finally(() => this.setState({ saving: false }));
       window.scrollTo(0, 0);
     }
   };
@@ -257,19 +270,15 @@ class FormulaForm extends Component<Props, State> {
       if (this.props.addFormulaNavBar !== undefined) {
         this.props.addFormulaNavBar(this.state.formulaList, this.props.formulaId);
       }
-      const nextHref = this.props.getFormulaUrl(this.props.formulaId + 1);
-      const prevHref = this.props.getFormulaUrl(this.props.formulaId - 1);
-      const showAllButton = (
+      const isExpanded = this.state.sectionsExpanded === SectionState.Expanded;
+      const toggleButton = (
         <Button
-          handler={() => this.setState({ sectionsExpanded: SectionState.Expanded })}
-          text={t("Expand All Sections")}
-          className="btn-tertiary"
-        />
-      );
-      const hideAllButton = (
-        <Button
-          handler={() => this.setState({ sectionsExpanded: SectionState.Collapsed })}
-          text={t("Collapse All Sections")}
+          handler={() =>
+            this.setState({
+              sectionsExpanded: isExpanded ? SectionState.Collapsed : SectionState.Expanded,
+            })
+          }
+          text={isExpanded ? t("Collapse All Sections") : t("Expand All Sections")}
           className="btn-tertiary"
         />
       );
@@ -288,26 +297,6 @@ class FormulaForm extends Component<Props, State> {
             {messages}
             <div className="form-horizontal">
               <SectionToolbar>
-                <div className="btn-group">
-                  <button
-                    id="prev-btn"
-                    type="button"
-                    onClick={() => (window.location.href = prevHref)}
-                    disabled={this.props.formulaId === 0}
-                    className="btn btn-default"
-                  >
-                    <i className="fa fa-arrow-left" /> Prev
-                  </button>
-                  <button
-                    id="next-btn"
-                    type="button"
-                    onClick={() => (window.location.href = nextHref)}
-                    disabled={this.props.formulaId >= this.state.formulaList.length - 1}
-                    className="btn btn-default"
-                  >
-                    Next <i className="fa fa-arrow-right fa-right" />
-                  </button>
-                </div>
                 <div className="action-button-wrapper">
                   <FormulaFormContext.Consumer>
                     {({ validate, clearValues }: { validate: any; clearValues: any }) => (
@@ -323,10 +312,11 @@ class FormulaForm extends Component<Props, State> {
                         />
                         <Button
                           id="save-btn"
-                          icon="fa-floppy-o"
+                          icon={this.state.saving ? "fa-circle-o-notch fa-spin" : "fa-floppy-o"}
                           text="Save Formula"
                           className={"btn btn-primary"}
                           handler={() => this.saveFormula(validate?.())}
+                          disabled={this.state.saving}
                         />
                       </div>
                     )}
@@ -334,20 +324,19 @@ class FormulaForm extends Component<Props, State> {
                 </div>
               </SectionToolbar>
               <BootstrapPanel
-                title={capitalize(get(this.state.formulaName, t("Unnamed")))}
-                buttons={
-                  <div>
-                    {showAllButton} | {hideAllButton}
+                header={
+                  <div className="ms-4">
+                    <SearchField
+                      placeholder={t("Search by formula's group name")}
+                      criteria={this.state.searchCriteria}
+                      onSearch={(v) => this.setState({ searchCriteria: v, sectionsExpanded: SectionState.Expanded })}
+                    />
                   </div>
                 }
+                buttons={<div>{toggleButton}</div>}
               >
                 <div className="formula-content">
-                  <SearchField
-                    placeholder={t("Search by formula's group name")}
-                    criteria={this.state.searchCriteria}
-                    onSearch={(v) => this.setState({ searchCriteria: v, sectionsExpanded: SectionState.Expanded })}
-                  />
-                  <hr />
+                  <h2>{capitalize(get(this.state.formulaName, t("Unnamed")))}</h2>
                   <p>{text(this.state.formulaMetadata.description)}</p>
                   <hr />
                   <FormulaFormRenderer />

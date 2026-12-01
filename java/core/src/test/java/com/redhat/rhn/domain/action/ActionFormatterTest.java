@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -21,32 +23,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.redhat.rhn.domain.action.server.ServerAction;
 import com.redhat.rhn.domain.errata.ErrataFactory;
 import com.redhat.rhn.domain.user.User;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
+import com.redhat.rhn.testing.SaltTestCaseExtension;
 import com.redhat.rhn.testing.TestUtils;
-import com.redhat.rhn.testing.UserTestUtils;
+import com.redhat.rhn.testing.UserForTest;
+import com.redhat.rhn.testing.UserForTestCaseExtension;
 
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 /**
  * ActionFormatterTest  - test the formatters associated with the Actions.
  */
-public class ActionFormatterTest extends RhnBaseTestCase {
+@ExtendWith(SaltTestCaseExtension.class)
+@ExtendWith(UserForTestCaseExtension.class)
+public class ActionFormatterTest extends BaseTestCase {
 
-    private User user;
-
-    @Override
-    @BeforeEach
-    public void setUp() throws Exception {
-        super.setUp();
-        user = UserTestUtils.createUser(this);
-    }
-
-    @AfterEach
-    public void tearDown() throws Exception {
-        super.tearDown();
-    }
+    @UserForTest(useClassNameForOrg = true)
+    protected User user;
 
     /**
      * Test formatting an Action
@@ -54,8 +48,7 @@ public class ActionFormatterTest extends RhnBaseTestCase {
      */
     @Test
     public void testActionFormatter() throws Exception {
-        Action a = ActionFactoryTest.createAction(user,
-                ActionFactory.TYPE_HARDWARE_REFRESH_LIST);
+        Action a = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_HARDWARE_REFRESH_LIST);
         a.setSchedulerUser(user);
 
         ActionFormatter af = a.getFormatter();
@@ -75,8 +68,7 @@ public class ActionFormatterTest extends RhnBaseTestCase {
     @Test
     public void testActionLinks() throws Exception {
         // We know that TYPE_REBOOT has ServerActions associated with it
-        Action areboot = ActionFactoryTest.createAction(user,
-                ActionFactory.TYPE_REBOOT);
+        Action areboot = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_REBOOT);
         ActionFormatter af = areboot.getFormatter();
         ServerAction sa = (ServerAction) areboot.getServerActions().toArray()[0];
         sa.setStatusFailed();
@@ -87,7 +79,7 @@ public class ActionFormatterTest extends RhnBaseTestCase {
                 ">1 system</a></strong> failed to complete this action.<br/><br/>"));
 
         sa.setStatusCompleted();
-        sa = TestUtils.saveAndReload(sa);
+        TestUtils.saveAndReload(sa); //reassign variable if still needed
         assertTrue(af.getNotes().startsWith(
                 "<a href=\"/rhn/schedule/CompletedSystems.do?aid="));
         assertTrue(af.getNotes().endsWith(
@@ -102,7 +94,7 @@ public class ActionFormatterTest extends RhnBaseTestCase {
     @Test
     public void testErrataFormatter() throws Exception {
 
-        Action a = ActionFactoryTest.createAction(user, ActionFactory.TYPE_ERRATA);
+        Action a = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_ERRATA);
         ActionFormatter af = a.getFormatter();
         assertNotNull(af);
         assertEquals("Patch Update", af.getActionType());
@@ -121,7 +113,7 @@ public class ActionFormatterTest extends RhnBaseTestCase {
     @Test
     public void testScriptFormatter() throws Exception {
 
-        Action a = ActionFactoryTest.createAction(user, ActionFactory.TYPE_SCRIPT_RUN);
+        Action a = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_SCRIPT_RUN);
         a = TestUtils.reload(a);
         a.setSchedulerUser(user);
         ActionFormatter af = a.getFormatter();

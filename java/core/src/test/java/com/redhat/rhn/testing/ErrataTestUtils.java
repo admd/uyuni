@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -46,8 +48,11 @@ import com.redhat.rhn.domain.server.ServerFactoryTest;
 import com.redhat.rhn.domain.user.User;
 import com.redhat.rhn.frontend.action.channel.manage.ErrataHelper;
 
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -137,7 +142,7 @@ public class ErrataTestUtils {
         Channel channel = createTestChannel(user);
         channel.setParentChannel(parent);
         Channel managed = TestUtils.saveAndFlush(channel);
-        parent = TestUtils.saveAndFlush(parent);
+        TestUtils.saveAndFlush(parent); //reassign variable if still needed
 
         return managed;
     }
@@ -245,6 +250,47 @@ public class ErrataTestUtils {
     }
 
     /**
+     * Creates a test errata object
+     * @param advisory the advisory
+     * @param type the advisory type
+     * @param issuedDate the errata issued date
+     * @param release the advisory release
+     * @return the test errata object
+     */
+    public static Errata createTestErrata(String advisory, String type, LocalDate issuedDate, Long release) {
+        final Errata errata = new Errata();
+
+        if (issuedDate != null) {
+            errata.setIssueDate(Date.from(issuedDate.atStartOfDay(ZoneOffset.systemDefault()).toInstant()));
+        }
+
+        errata.setAdvisory(advisory);
+        errata.setAdvisoryRel(release);
+        errata.setAdvisoryType(type);
+        return errata;
+    }
+
+    /**
+     * Creates a test errata object with one channel owning an update tag
+     * @param updateTag the update tag
+     * @param advisory the advisory
+     * @param type the advisory type
+     * @param issuedDate the errata issued date
+     * @param release the advisory release
+     * @return the test errata object
+     */
+    public static Errata createTestErrataWithUpdateTag(String updateTag,
+                                               String advisory, String type, LocalDate issuedDate, Long release) {
+        final Errata errata = createTestErrata(advisory, type, issuedDate, release);
+
+        Channel ch = new Channel();
+        ch.setUpdateTag(updateTag);
+        ch.addErrata(errata);
+
+        return errata;
+    }
+
+    /**
      * Create a clone of a given {@link Errata}.
      * @param user the errata owner
      * @param original the original errata to clone from
@@ -333,7 +379,7 @@ public class ErrataTestUtils {
         m.executeUpdate(params, list);
         HibernateFactory.getSession().refresh(channel);
 
-        channel = TestUtils.saveAndFlush(channel);
+        TestUtils.saveAndFlush(channel); //reassign variable if still needed
 
         if (errata != null) {
             errata.addPackage(result);
@@ -550,6 +596,6 @@ public class ErrataTestUtils {
         copy.setLastModified(original.getLastModified());
 
         // Copy the packages
-        copy.setPackages(new HashSet<>(original.getPackages()));
+        copy.replacePackages(new HashSet<>(original.getPackages()));
     }
 }

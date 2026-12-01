@@ -1,4 +1,8 @@
-import { Fragment } from "react";
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
 
 import { isOrgAdmin } from "core/auth/auth.utils";
 import useRoles from "core/auth/use-roles";
@@ -75,10 +79,10 @@ const PropertiesEdit = (props: Props) => {
       }}
       onCancel={() => cancelAction()}
       renderContent={() => (
-        <Fragment>
+        <>
           {messages.messages}
           <PropertiesView properties={propertiesToShow} />
-        </Fragment>
+        </>
       )}
       renderCreationContent={({ item, setItem, errors }) => {
         if (isLoading) {

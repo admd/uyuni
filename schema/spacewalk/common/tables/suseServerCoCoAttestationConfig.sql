@@ -8,6 +8,8 @@
 -- along with this software; if not, see
 -- http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 --
+-- SPDX-License-Identifier: GPL-2.0-only
+--
 
 CREATE TABLE suseServerCoCoAttestationConfig
 (
@@ -18,6 +20,7 @@ CREATE TABLE suseServerCoCoAttestationConfig
                                 REFERENCES rhnServer (id) ON DELETE CASCADE,
     enabled             BOOLEAN NOT NULL DEFAULT FALSE,
     env_type            NUMERIC NULL,
+    in_data             JSONB NOT NULL default '{}',
     attest_on_boot      BOOLEAN NOT NULL DEFAULT FALSE
 );
 

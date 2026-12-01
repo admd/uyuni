@@ -1,7 +1,11 @@
+# SPDX-FileCopyrightText: 2026 SUSE LLC and contributors
+#
+# SPDX-License-Identifier: MIT
+
 #
 # spec file for package uyuni-payg-timer
 #
-# Copyright (c) 2025 SUSE LLC
+# Copyright (c) 2026 SUSE LLC
 #
 # All modifications and additions to the file contributed by third parties
 # remain the property of their copyright owners, unless otherwise agreed
@@ -24,7 +28,7 @@
   %define _fillupdir %{_localstatedir}/adm/fillup-templates
 %endif
 Name:           uyuni-payg-timer
-Version:        5.2.1
+Version:        5.3.3
 Release:        0
 Summary:        %{productprettyname} PAYG Timer Package
 License:        GPL-2.0-only

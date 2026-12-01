@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -158,7 +160,7 @@ public class ConfigChannelListProcessor implements Serializable {
     public void validateUserAccess(User user, List<ConfigChannel> cfgChannels) {
         ConfigurationManager cm = ConfigurationManager.getInstance();
         for (ConfigChannel cc : cfgChannels) {
-            if (!user.isMemberOf(AccessGroupFactory.ACTIVATION_KEY_ADMIN) &&
+            if (!user.isMemberOf(AccessGroupFactory.getActivationKeyAdmin()) &&
                         !cm.accessToChannel(user.getId(), cc.getId())) {
                 LocalizationService ls = LocalizationService.getInstance();
                 throw new LookupException(

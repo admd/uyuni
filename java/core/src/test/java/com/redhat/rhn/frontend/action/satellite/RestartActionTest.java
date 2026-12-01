@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -34,10 +36,8 @@ public class RestartActionTest extends RhnPostMockStrutsTestCase {
     /**
      * {@inheritDoc}
      */
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         user.getOrg().addRole(RoleFactory.SAT_ADMIN);
         user.addPermanentRole(RoleFactory.SAT_ADMIN);
         setRequestPathInfo("/admin/config/Restart");
@@ -61,7 +61,7 @@ public class RestartActionTest extends RhnPostMockStrutsTestCase {
         addRequestParameter(RhnAction.SUBMITTED, Boolean.TRUE.toString());
         addRequestParameter(RestartAction.RESTART, Boolean.TRUE.toString());
         actionPerform();
-        verifyActionMessages(new String[]{"restart.config.success"});
+        testActionHasMessages(new String[]{"restart.config.success"});
         assertEquals(request.getParameter(RestartAction.RESTART), Boolean.TRUE.toString());
     }
 
@@ -71,7 +71,7 @@ public class RestartActionTest extends RhnPostMockStrutsTestCase {
         addRequestParameter(RhnAction.SUBMITTED, Boolean.TRUE.toString());
         addRequestParameter(RestartAction.RESTART, Boolean.FALSE.toString());
         actionPerform();
-        verifyActionMessages(new String[]{"restart.config.norestart"});
+        testActionHasMessages(new String[]{"restart.config.norestart"});
         assertEquals(request.getParameter(RestartAction.RESTART), Boolean.FALSE.toString());
     }
 
@@ -82,7 +82,7 @@ public class RestartActionTest extends RhnPostMockStrutsTestCase {
         addRequestParameter(RestartAction.RESTART, Boolean.FALSE.toString());
         addRequestParameter(RestartAction.RESTARTED, Boolean.TRUE.toString());
         actionPerform();
-        verifyActionMessages(new String[]{"restart.config.restarted"});
+        testActionHasMessages(new String[]{"restart.config.restarted"});
     }
 }
 

@@ -1,5 +1,5 @@
 # Copyright (c) 2023 SUSE LLC.
-# Licensed under the terms of the MIT license.
+# SPDX-License-Identifier: MIT
 
 require 'erb'
 
@@ -24,8 +24,9 @@ def generate_certificate(name, fqdn)
     name: "uyuni-#{name}",
     secret_name: "uyuni-#{name}-cert",
     fqdn: fqdn,
-    issuer_name: 'uyuni-ca-issuer',
-    issuer_kind: 'Issuer',
+    # RKE2 deploys a cluster-wide issuer instead of the namespaced 'uyuni-ca-issuer'
+    issuer_name: $is_rke2 ? 'uyuni-issuer' : 'uyuni-ca-issuer',
+    issuer_kind: $is_rke2 ? 'ClusterIssuer' : 'Issuer',
     subject: { country: 'DE', province: 'Bayern', locality: 'Nuernberg', org: 'SUSE', ou: 'SUSE', email: 'galaxy-noise@suse.de' }
   )
   _out, return_code = get_target('server').run_local("cat <<'CERT_EOF' | kubectl apply -f -\n#{certificate}\nCERT_EOF")
@@ -98,24 +99,93 @@ def get_tftp_node_port(target)
   port
 end
 
+# Returns the port where the ReportDB is reachable from outside the server.
+# On RKE2 the reportdb service is a NodePort: a Traefik route would hide the
+# client IP from PostgreSQL (bsc#1270038), so nothing serves the ReportDB on 5432.
+#
+# @return [Integer] The external ReportDB port.
+def reportdb_external_port
+  return 5432 unless $is_rke2
+
+  cmd = "kubectl get svc reportdb -n uyuni -o jsonpath='{.spec.ports[0].nodePort}'"
+  out, code = get_target('server').run_local(cmd)
+  raise 'Failed to query ReportDB NodePort' unless code.zero?
+
+  port = out.strip.to_i
+  raise 'ReportDB service has no NodePort assigned (expected services.reportdb.type: NodePort)' if port.zero?
+
+  port
+end
+
 # Polls the Kubernetes Deployment status until all replicas are ready or a timeout is reached.
 #
 # @param target [String] The target host where the kubectl command will be run.
 # @param deploy_name [String] The name of the deployment to check.
+# @param namespace [String] The name of the namespace where to check the pods.
 # @param timeout_mins [Integer] The maximum time to wait in minutes. Defaults to 15.
 # @return [Boolean] Returns true if the deployment becomes ready.
 # @raise [RuntimeError] If the timeout is reached before the deployment is ready.
-def wait_for_deployment(target, deploy_name, timeout_mins = 15)
+def wait_for_deployment(target, deploy_name, namespace, timeout_mins = 15)
   start_time = Time.now
   loop do
     raise "Timeout: #{deploy_name} on #{target} not ready" if (Time.now - start_time) > (timeout_mins * 60)
 
-    out, _code = get_target(target).run_local("kubectl get deployment #{deploy_name} -n uyuni -o json")
+    out, _code = get_target(target).run_local("kubectl get deployment #{deploy_name} -n #{namespace} -o json")
     data = JSON.parse(out)
 
     return true if data.dig('status', 'readyReplicas') == data.dig('spec', 'replicas')
 
     puts "Waiting for #{deploy_name} on #{target}... (#{(Time.now - start_time).to_i}s)"
+    sleep 10
+  end
+end
+
+# Polls the Kubernetes Pods status until all pods are ready or a timeout is reached.
+#
+# @param target [String] The target host where the kubectl command will be run.
+# @param pod_name [String] The pod name or name prefix to check.
+# @param namespace [String] The name of the namespace where to check the pods.
+# @param timeout_mins [Integer] The maximum time to wait in minutes. Defaults to 15.
+# @return [Boolean] Returns true if the pod becomes ready.
+# @raise [RuntimeError] If the timeout is reached before the pod is ready.
+def wait_for_pods(target, pod_name, namespace, timeout_mins = 15)
+  start_time = Time.now
+  loop do
+    raise "Timeout: #{pod_name} on #{target} not ready" if (Time.now - start_time) > (timeout_mins * 60)
+
+    out, code = get_target(target).run_local("kubectl get pods -n #{namespace} -o json", check_errors: false)
+    unless code.zero?
+      puts "Waiting for #{pod_name} on #{target}... (pod not found yet)"
+      sleep 10
+      next
+    end
+
+    data = JSON.parse(out)
+    pods =
+      (data['items'] || []).select do |pod|
+        name = pod.dig('metadata', 'name').to_s
+        name == pod_name || name.start_with?("#{pod_name}-")
+      end
+
+    if pods.empty?
+      puts "Waiting for #{pod_name} on #{target}... (matching pod not found yet)"
+      sleep 10
+      next
+    end
+
+    # A pod is considered up when it is Running and has Ready=True.
+    all_ready = pods.any? && pods.all? do |pod|
+      phase_running = pod.dig('status', 'phase') == 'Running'
+      ready_condition =
+        pod.dig('status', 'conditions')&.any? do |cond|
+          cond['type'] == 'Ready' && cond['status'] == 'True'
+        end
+      phase_running && ready_condition
+    end
+
+    return true if all_ready
+
+    puts "Waiting for #{pod_name} on #{target}... (#{(Time.now - start_time).to_i}s)"
     sleep 10
   end
 end

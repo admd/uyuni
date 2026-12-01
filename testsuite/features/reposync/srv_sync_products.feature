@@ -1,6 +1,7 @@
 # Copyright (c) 2017-2026 SUSE LLC
-# Licensed under the terms of the MIT license.
+# SPDX-License-Identifier: MIT
 
+@long_running
 Feature: Synchronize products in the products page of the Setup Wizard
 
 @scc_credentials
@@ -60,6 +61,8 @@ Feature: Synchronize products in the products page of the Setup Wizard
     And I should see the "Basesystem Module 15 SP7 x86_64" selected
     And I should see the "Server Applications Module 15 SP7 x86_64" selected
     And I should see the "SUSE Multi-Linux Manager Client Tools for SLE 15 x86_64" selected
+    And I should see that the "SUSE Linux Enterprise Server 15 SP7 x86_64" product is partially selected
+    And I should see that the "Basesystem Module 15 SP7 x86_64" product is partially selected
     When I select "Desktop Applications Module 15 SP7 x86_64" as a product
     And I select "Development Tools Module 15 SP7 x86_64" as a product
     Then I should see the "Desktop Applications Module 15 SP7 x86_64" selected
@@ -78,7 +81,8 @@ Feature: Synchronize products in the products page of the Setup Wizard
     When I use spacewalk-common-channel to add channel "opensuse_tumbleweed" with arch "x86_64"
     And I kill running spacewalk-repo-sync for "opensuse_tumbleweed-x86_64" channel
     And I use spacewalk-repo-sync to sync channel "opensuse_tumbleweed-x86_64" including only client tools dependencies
-    And I use spacewalk-common-channel to add all "tumbleweed-client-tools-x86_64" channels with arch "x86_64"
+    Then the channel "opensuse_tumbleweed-x86_64" should not be empty
+    When I use spacewalk-common-channel to add all "tumbleweed-client-tools-x86_64" channels with arch "x86_64"
     When I wait until all synchronized channels for "tumbleweed" have finished
 
 @containerized_server
@@ -161,29 +165,48 @@ Feature: Synchronize products in the products page of the Setup Wizard
     And I enter "SUSE Linux Micro 6.2" as the filtered product description
     When I open the sub-list of the product "SUSE Linux Micro 6.2 x86_64"
     And I select "SUSE Linux Micro 6.2 x86_64" as a product
-    And I select "SUSE Multi-Linux Manager Proxy Extension 5.2 x86_64 (BETA)" as a product
-    Then I should see the "SUSE Multi-Linux Manager Proxy Extension 5.2 x86_64 (BETA)" selected
+    And I select "SUSE Multi-Linux Manager Proxy Extension 5.2 x86_64" as a product
+    Then I should see the "SUSE Multi-Linux Manager Proxy Extension 5.2 x86_64" selected
     When I click the Add Product button
     And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
-    And I wait until I see "SUSE Multi-Linux Manager Proxy Extension 5.2 x86_64 (BETA)" product has been added
+    And I wait until I see "SUSE Multi-Linux Manager Proxy Extension 5.2 x86_64" product has been added
     And I wait until all synchronized channels for "suse-multi-linux-manager-proxy-52" have finished
+
+# A hub with a peripheral serves the Server product to it, so the hub needs its channels too.
+@peripheral1
+@susemanager
+@transactional_server
+  Scenario: Add SUSE MLM Server Extension 5.2 with SL Micro 6.2 as base OS for the peripheral
+    Given I am authorized for the "Admin" section
+    When I follow the left menu "Admin > Setup Wizard > Products"
+    And I wait until I do not see "currently running" text
+    And I wait until I do not see "Loading" text
+    And I enter "SUSE Linux Micro 6.2" as the filtered product description
+    When I open the sub-list of the product "SUSE Linux Micro 6.2 x86_64"
+    And I select "SUSE Linux Micro 6.2 x86_64" as a product
+    And I select "SUSE Multi-Linux Manager Server Extension 5.2 x86_64" as a product
+    Then I should see the "SUSE Multi-Linux Manager Server Extension 5.2 x86_64" selected
+    When I click the Add Product button
+    And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
+    And I wait until I see "SUSE Multi-Linux Manager Server Extension 5.2 x86_64" product has been added
+    And I wait until all synchronized channels for "suse-multi-linux-manager-server-52" have finished
 
 @proxy
 @susemanager
 @skip_if_transactional_server
-  Scenario: Add SUSE MLM Proxy Extension 5.1 with SLES 15 SP7 as base OS
+  Scenario: Add SUSE MLM Proxy Extension 5.2 with SLES 15 SP7 as base OS
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
     And I wait until I do not see "currently running" text
     And I wait until I do not see "Loading" text
     And I enter "SUSE Linux Enterprise Server 15 SP7" as the filtered product description
     When I open the sub-list of the product "SUSE Linux Enterprise Server 15 SP7 x86_64"
-    And I select "SUSE Multi-Linux Manager Proxy Extension 5.1 x86_64" as a product
-    Then I should see the "SUSE Multi-Linux Manager Proxy Extension 5.1 x86_64" selected
+    And I select "SUSE Multi-Linux Manager Proxy Extension 5.2 x86_64" as a product
+    Then I should see the "SUSE Multi-Linux Manager Proxy Extension 5.2 x86_64" selected
     When I click the Add Product button
     And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
-    And I wait until I see "SUSE Multi-Linux Manager Proxy Extension 5.1 x86_64" product has been added
-    And I wait until all synchronized channels for "suse-multi-linux-manager-proxy-51-sp7" have finished
+    And I wait until I see "SUSE Multi-Linux Manager Proxy Extension 5.2 x86_64" product has been added
+    And I wait until all synchronized channels for "suse-multi-linux-manager-proxy-52-sp7" have finished
 
 @proxy
 @susemanager
@@ -196,29 +219,29 @@ Feature: Synchronize products in the products page of the Setup Wizard
     And I enter "SUSE Linux Micro 6.2" as the filtered product description
     When I open the sub-list of the product "SUSE Linux Micro 6.2 x86_64"
     And I select "SUSE Linux Micro 6.2 x86_64" as a product
-    And I select "SUSE Multi-Linux Manager Retail Branch Server Extension 5.2 x86_64 (BETA)" as a product
-    Then I should see the "SUSE Multi-Linux Manager Retail Branch Server Extension 5.2 x86_64 (BETA)" selected
+    And I select "SUSE Multi-Linux Manager Retail Branch Server Extension 5.2 x86_64" as a product
+    Then I should see the "SUSE Multi-Linux Manager Retail Branch Server Extension 5.2 x86_64" selected
     When I click the Add Product button
     And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
-    And I wait until I see "SUSE Multi-Linux Manager Retail Branch Server Extension 5.2 x86_64 (BETA)" product has been added
+    And I wait until I see "SUSE Multi-Linux Manager Retail Branch Server Extension 5.2 x86_64" product has been added
     And I wait until all synchronized channels for "suse-multi-linux-manager-retail-branch-server-52" have finished
 
 @proxy
 @susemanager
 @skip_if_transactional_server
-  Scenario: Add SUSE MLM Retail Branch Server Extension 5.1 with SLES 15 SP7 as base OS
+  Scenario: Add SUSE MLM Retail Branch Server Extension 5.2 with SLES 15 SP7 as base OS
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
     And I wait until I do not see "currently running" text
     And I wait until I do not see "Loading" text
     And I enter "SUSE Linux Enterprise Server 15 SP7" as the filtered product description
     When I open the sub-list of the product "SUSE Linux Enterprise Server 15 SP7 x86_64"
-    And I select "SUSE Multi-Linux Manager Retail Branch Server Extension 5.1 x86_64" as a product
-    Then I should see the "SUSE Multi-Linux Manager Retail Branch Server Extension 5.1 x86_64" selected
+    And I select "SUSE Multi-Linux Manager Retail Branch Server Extension 5.2 x86_64" as a product
+    Then I should see the "SUSE Multi-Linux Manager Retail Branch Server Extension 5.2 x86_64" selected
     When I click the Add Product button
     And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
-    And I wait until I see "SUSE Multi-Linux Manager Retail Branch Server Extension 5.1 x86_64" product has been added
-    And I wait until all synchronized channels for "suma-retail-branch-server-extension-51-sp7" have finished
+    And I wait until I see "SUSE Multi-Linux Manager Retail Branch Server Extension 5.2 x86_64" product has been added
+    And I wait until all synchronized channels for "suma-retail-branch-server-extension-52-sp7" have finished
 
 @scc_credentials
 @susemanager

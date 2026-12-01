@@ -8,14 +8,14 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
  */
 
 package com.suse.manager.webui.utils.gson;
-
-import com.redhat.rhn.common.db.datasource.DataResult;
 
 import java.util.Collections;
 import java.util.List;
@@ -33,16 +33,6 @@ public class PagedDataResultJson<T, K> {
     private final long total;
 
     private final Set<K> selectedIds;
-
-    /**
-     * Create an instance from a {@link DataResult}
-     *
-     * @param data the current page of data
-     * @param selectedIdsIn list of SSM selected items
-     */
-    public PagedDataResultJson(DataResult<T> data, Set<K> selectedIdsIn) {
-        this(data, data.getTotalSize(), selectedIdsIn);
-    }
 
     /**
      * Create an instance from a list and the total number of items

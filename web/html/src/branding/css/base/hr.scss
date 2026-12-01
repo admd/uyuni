@@ -1,7 +1,13 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 hr {
   margin-top: 21px !important;
   margin-bottom: 21px !important;
   border: 0 !important;
-  border-top: 1px solid $eos-bc-gray-100 !important;
+  border-top: 1px solid $hr-border !important;
   opacity: 1;
 }

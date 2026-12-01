@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -303,7 +305,7 @@ public class ErrataSearchAction extends BaseSearchAction {
             // small number of Errata to operate on.
             for (ErrataOverview eo : unsorted) {
                 DataResult<CVE> dr = ErrataManager.errataCVEs(eo.getId());
-                eo.setCves(dr);
+                eo.setCves(dr.stream().map(CVE::getName).toList());
             }
         }
         List<ErrataOverview> filtered = new ArrayList<>();
@@ -326,7 +328,7 @@ public class ErrataSearchAction extends BaseSearchAction {
             LOG.debug("{} records have passed being filtered and will be displayed.", filtered.size());
         }
 
-        // TODO: need to figure out a way to properly sort the
+        // OLDTODO: need to figure out a way to properly sort the
         // errata from a package search. What we get back from the
         // search server is pid, pkg-name in relevant order.
         // What we get back from searchByPackageIds, is an unsorted

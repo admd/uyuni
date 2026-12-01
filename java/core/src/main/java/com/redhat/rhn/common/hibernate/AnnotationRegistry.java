@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 package com.redhat.rhn.common.hibernate;
 
@@ -27,6 +29,7 @@ import com.redhat.rhn.domain.action.RebootAction;
 import com.redhat.rhn.domain.action.RollbackAction;
 import com.redhat.rhn.domain.action.RollbackConfigAction;
 import com.redhat.rhn.domain.action.RollbackListTransactionsAction;
+import com.redhat.rhn.domain.action.SnapshotRefreshAction;
 import com.redhat.rhn.domain.action.Up2DateConfigGetAction;
 import com.redhat.rhn.domain.action.Up2DateConfigUpdateAction;
 import com.redhat.rhn.domain.action.VirtualInstanceRefreshAction;
@@ -245,10 +248,12 @@ import com.redhat.rhn.domain.product.SUSEProductExtension;
 import com.redhat.rhn.domain.product.SUSEProductUpgrade;
 import com.redhat.rhn.domain.recurringactions.GroupRecurringAction;
 import com.redhat.rhn.domain.recurringactions.MinionRecurringAction;
+import com.redhat.rhn.domain.recurringactions.NoEntityRecurringAction;
 import com.redhat.rhn.domain.recurringactions.OrgRecurringAction;
 import com.redhat.rhn.domain.recurringactions.state.InternalState;
 import com.redhat.rhn.domain.recurringactions.state.RecurringConfigChannel;
 import com.redhat.rhn.domain.recurringactions.state.RecurringInternalState;
+import com.redhat.rhn.domain.recurringactions.type.RecurringContentLifecycleType;
 import com.redhat.rhn.domain.recurringactions.type.RecurringHighstate;
 import com.redhat.rhn.domain.recurringactions.type.RecurringPlaybook;
 import com.redhat.rhn.domain.recurringactions.type.RecurringScapPolicy;
@@ -311,7 +316,9 @@ import com.redhat.rhn.domain.server.ManagedServerGroup;
 import com.redhat.rhn.domain.server.MgrServerInfo;
 import com.redhat.rhn.domain.server.MinionServer;
 import com.redhat.rhn.domain.server.MinionServerFactory;
+import com.redhat.rhn.domain.server.MinionSnapshotInfo;
 import com.redhat.rhn.domain.server.MinionSummary;
+import com.redhat.rhn.domain.server.MinionTransactionalActionHistory;
 import com.redhat.rhn.domain.server.NetworkInterface;
 import com.redhat.rhn.domain.server.Note;
 import com.redhat.rhn.domain.server.Pillar;
@@ -590,11 +597,14 @@ public class AnnotationRegistry {
             MinionRecurringAction.class,
             MinionServer.class,
             MinionServerFactory.class,
+            MinionSnapshotInfo.class,
             MinionSummary.class,
+            MinionTransactionalActionHistory.class,
             Modules.class,
             ModuleFilter.class,
             Namespace.class,
             NetworkInterface.class,
+            NoEntityRecurringAction.class,
             Note.class,
             NotificationMessage.class,
             OrgAdminManagement.class,
@@ -672,6 +682,7 @@ public class AnnotationRegistry {
             RepoMetadata.class,
             RhnConfiguration.class,
             RecurringConfigChannel.class,
+            RecurringContentLifecycleType.class,
             RecurringHighstate.class,
             RecurringInternalState.class,
             RecurringPlaybook.class,
@@ -734,6 +745,7 @@ public class AnnotationRegistry {
             SoftwareEnvironmentTarget.class,
             SoftwareProjectSource.class,
             SourceRpm.class,
+            SnapshotRefreshAction.class,
             SslContentSource.class,
             SslCryptoKey.class,
             State.class,

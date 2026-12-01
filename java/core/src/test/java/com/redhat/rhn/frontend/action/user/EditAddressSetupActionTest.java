@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -21,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import com.redhat.rhn.domain.user.Address;
 import com.redhat.rhn.domain.user.User;
 import com.redhat.rhn.testing.ActionHelper;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 import com.redhat.rhn.testing.RhnMockDynaActionForm;
 
 import org.junit.jupiter.api.Test;
@@ -29,18 +31,18 @@ import org.junit.jupiter.api.Test;
 /**
  * EditAddressActionTest
  */
-public class EditAddressSetupActionTest extends RhnBaseTestCase {
+public class EditAddressSetupActionTest extends BaseTestCase {
 
     @Test
     public void testPerformExecuteWithAddr() throws Exception {
         EditAddressSetupAction action = new EditAddressSetupAction();
         ActionHelper sah = new ActionHelper();
         sah.setUpAction(action);
-        sah.getRequest().addParameter("type", Address.TYPE_MARKETING);
 
         User user = sah.getUser();
-        user.setPhone("555-1212");
-        user.setFax("555-1212");
+        Address address = user.getAddress();
+        address.setPhone("555-1212");
+        address.setFax("555-1212");
 
         sah.executeAction();
 
@@ -48,14 +50,14 @@ public class EditAddressSetupActionTest extends RhnBaseTestCase {
         RhnMockDynaActionForm form = sah.getForm();
         assertAll(
                 "Check if the user information is correct",
-                () -> assertEquals(user.getAddress1(), form.get("address1")),
-                () -> assertEquals(user.getAddress2(), form.get("address2")),
-                () -> assertEquals(user.getPhone(), form.get("phone")),
-                () -> assertEquals(user.getFax(), form.get("fax")),
-                () -> assertEquals(user.getCity(), form.get("city")),
-                () -> assertEquals(user.getState(), form.get("state")),
-                () -> assertEquals(user.getCountry(), form.get("country")),
-                () -> assertEquals(user.getZip(), form.get("zip"))
+                () -> assertEquals(address.getAddress1(), form.get("address1")),
+                () -> assertEquals(address.getAddress2(), form.get("address2")),
+                () -> assertEquals(address.getPhone(), form.get("phone")),
+                () -> assertEquals(address.getFax(), form.get("fax")),
+                () -> assertEquals(address.getCity(), form.get("city")),
+                () -> assertEquals(address.getState(), form.get("state")),
+                () -> assertEquals(address.getCountry(), form.get("country")),
+                () -> assertEquals(address.getZip(), form.get("zip"))
         );
     }
 

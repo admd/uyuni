@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -16,7 +18,6 @@
 package com.redhat.rhn.manager.system.proxycontainerconfig;
 
 import static com.redhat.rhn.common.ErrorReportingStrategies.raiseAndLog;
-import static com.suse.utils.Predicates.allProvided;
 import static com.suse.utils.Predicates.isAbsent;
 
 import com.redhat.rhn.common.RhnRuntimeException;
@@ -77,24 +78,17 @@ public class ProxyContainerConfigCreateAcquisitor implements ProxyContainerConfi
         SSLCertPair proxyPair = context.getProxyCertKey();
         String rootCaCert = context.getRootCA();
         if (ConfigDefaults.get().isSsl() && (proxyPair == null || !proxyPair.isComplete())) {
-            proxyPair = context.getCertManager().generateCertificate(
-                    context.getCaPair(),
-                    context.getCaPassword(),
-                    context.getCertData()
-            );
-            rootCaCert = context.getCaPair().getCertificate();
+            if (context.getCaPair() != null) {
+                proxyPair = context.getCertManager().generateCertificate(
+                        context.getCaPair(),
+                        context.getCaPassword(),
+                        context.getCertData()
+                );
+                rootCaCert = context.getCaPair().getCertificate();
+            }
         }
         context.setProxyPair(proxyPair);
         context.setRootCaCert(rootCaCert);
-
-        SSLCertPair proxyCertKey = context.getProxyCertKey();
-        if (proxyCertKey != null && proxyCertKey.getCertificate() != null) {
-            // Get the cnames from the certificate using openssl
-            fqdns.addAll(context.getCertManager().getNamesFromSslCert(proxyCertKey.getCertificate()));
-        }
-        else if (context.getCertData() != null) {
-            fqdns.addAll(context.getCertData().getAllCnames());
-        }
 
         if (rootCaCert != null && proxyPair != null) {
             // Check the SSL files using mgr-ssl-cert-setup
@@ -235,7 +229,7 @@ public class ProxyContainerConfigCreateAcquisitor implements ProxyContainerConfi
                 .orElseThrow(raiseAndLog(this, "Could not find specified server named " + serverFqdn +
                         " in the organization."));
 
-        if (!allProvided(serverServer.getProxyInfo(), serverServer.getProxyInfo().getSshPublicKey())) {
+        if (serverServer.getProxyInfo() == null || serverServer.getProxyInfo().getSshPublicKey() == null) {
             raiseAndLog(this, "Could not find the public SSH key for the server.").get();
         }
 

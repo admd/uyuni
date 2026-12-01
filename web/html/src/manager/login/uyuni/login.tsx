@@ -1,4 +1,10 @@
-import { Fragment, useState } from "react";
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
+import { useState } from "react";
 
 import { docsLocale, productName } from "core/user-preferences";
 
@@ -22,7 +28,7 @@ const UyuniThemeLogin = (props: ThemeProps) => {
   const { product } = props;
 
   return (
-    <Fragment>
+    <>
       <header className="navbar-pf navbar" role="presentation" />
       <div className="spacewalk-main-column-layout">
         <section className={styles.contentArea}>
@@ -121,7 +127,9 @@ const UyuniThemeLogin = (props: ThemeProps) => {
               {t("{productName} release {versionNumber}", {
                 productName,
                 versionNumber: (
-                  <a href={`/docs/${docsLocale}/release-notes/release-notes-server.html`}>{props.webVersion}</a>
+                  <a key="version" href={`/docs/${docsLocale}/release-notes/release-notes-server.html`}>
+                    {props.webVersion}
+                  </a>
                 ),
               })}
             </div>
@@ -132,7 +140,7 @@ const UyuniThemeLogin = (props: ThemeProps) => {
           </div>
         </div>
       </div>
-    </Fragment>
+    </>
   );
 };
 

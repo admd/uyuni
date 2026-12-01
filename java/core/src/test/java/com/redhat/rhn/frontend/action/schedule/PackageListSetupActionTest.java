@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -20,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.server.ServerActionTest;
 import com.redhat.rhn.domain.role.RoleFactory;
 import com.redhat.rhn.domain.server.Server;
@@ -39,7 +42,7 @@ public class PackageListSetupActionTest extends RhnMockStrutsTestCase {
         setRequestPathInfo("/schedule/PackageList");
 
         user.addPermanentRole(RoleFactory.ORG_ADMIN);
-        Action a = ActionFactoryTest.createAction(user, ActionFactory.TYPE_ERRATA);
+        Action a = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_ERRATA);
         Server server = ServerFactoryTest.createTestServer(user, true);
         ServerActionTest.createServerAction(server, a);
         ActionFactory.save(a);

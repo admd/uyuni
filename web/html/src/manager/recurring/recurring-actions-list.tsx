@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { type RefObject, Component, createRef } from "react";
 
 import { pageSize } from "core/user-preferences";
@@ -36,6 +42,8 @@ type State = {
 
 class RecurringActionsList extends Component<Props, State> {
   tableRef: RefObject<any>;
+  private isComponentMounted = false;
+
   constructor(props) {
     super(props);
     this.tableRef = createRef();
@@ -46,6 +54,8 @@ class RecurringActionsList extends Component<Props, State> {
   }
 
   componentDidMount = () => {
+    this.isComponentMounted = true;
+
     const { isFilteredList } = this.props;
     // only fetch data if it is a filtered list, otherwise the Table component will fetch the data.
     if (isFilteredList) {
@@ -53,11 +63,19 @@ class RecurringActionsList extends Component<Props, State> {
     }
   };
 
+  componentWillUnmount() {
+    this.isComponentMounted = false;
+  }
+
   getRecurringScheduleList = () => {
     const entityParams = inferEntityParams();
     const endpoint = "/rhn/manager/api/recurringactions" + entityParams;
     return Network.get(endpoint)
       .then((schedules) => {
+        if (!this.isComponentMounted) {
+          return;
+        }
+
         this.setState({
           schedules: schedules,
         });
@@ -68,9 +86,13 @@ class RecurringActionsList extends Component<Props, State> {
   deleteSchedule = (item, tableRef) => {
     return Network.del("/rhn/manager/api/recurringactions/" + item.recurringActionId + "/delete")
       .then(() => {
+        if (!this.isComponentMounted) {
+          return;
+        }
+
         this.props.onSetMessages(MessagesUtils.info("Schedule '" + item.scheduleName + "' has been deleted."));
         this.getRecurringScheduleList();
-        if (tableRef) {
+        if (tableRef?.current) {
           tableRef.current.refresh();
         }
       })
@@ -81,6 +103,10 @@ class RecurringActionsList extends Component<Props, State> {
     Object.assign(schedule, { active: !schedule.active });
     return Network.post("/rhn/manager/api/recurringactions/save", schedule)
       .then(() => {
+        if (!this.isComponentMounted) {
+          return;
+        }
+
         this.props.onSetMessages(MessagesUtils.info(t("Schedule successfully updated.")));
       })
       .catch(this.props.onError);
@@ -94,8 +120,14 @@ class RecurringActionsList extends Component<Props, State> {
 
   render() {
     const { isFilteredList } = this.props;
+    const isClm = window.entityType === "CLM";
     const disableCreate = !isFilteredList;
-    const emptyListText = `No schedules created.${disableCreate ? "" : " Use Create to add a schedule."}`;
+    const emptyListText = isClm
+      ? "No recurring actions configured for Content Lifecycle."
+      : `No schedules created.${disableCreate ? "" : " Use Create to add a schedule."}`;
+    const pageTitle = isClm ? t("Content Lifecycle Recurring Actions") : t(" Recurring Actions ");
+    const pageIcon = isClm ? "spacewalk-icon-lifecycle" : "spacewalk-icon-salt";
+    const pageHelpUrl = isClm ? "reference/clm/clm-projects.html" : "reference/schedule/recurring-actions.html";
 
     const buttons = [
       <div className="btn-group pull-right" key="buttons-right">
@@ -112,24 +144,18 @@ class RecurringActionsList extends Component<Props, State> {
     return (
       <>
         <h1>
-          <IconTag type="spacewalk-icon-salt" />
-          {t(" Recurring Actions ")}
-          <HelpLink url="reference/schedule/recurring-actions.html" />
+          <IconTag type={pageIcon} />
+          {" " + pageTitle + " "}
+          <HelpLink url={pageHelpUrl} />
         </h1>
-        <p>
-          {
-            <>
-              <p>{t("The following recurring actions have been created.")}</p>
-              {disableCreate ? (
-                <p>
-                  {t(
-                    "To create new recurring actions head to the system, group or organization you want to create the action for."
-                  )}
-                </p>
-              ) : null}
-            </>
-          }
-        </p>
+        <p>{t("The following recurring actions have been created.")}</p>
+        {!isClm && disableCreate ? (
+          <p>
+            {t(
+              "To create new recurring actions head to the system, group or organization you want to create the action for."
+            )}
+          </p>
+        ) : null}
         {/* We only want to display the help icon in the 'Schedule > Recurring Actions' page so we use disableCreate as */}
         {/* an indicator whether we currently render this page */}
         <div className="pull-right btn-group">{disableCreate ? [] : buttons}</div>
@@ -183,7 +209,15 @@ class RecurringActionsList extends Component<Props, State> {
             columnKey={isFilteredList ? "targetName" : "target_name"}
             comparator={Utils.sortByText}
             header={t("Target Name")}
-            cell={(row) => targetNameLink(row.targetName, row.targetType, row.targetId, row.targetAccessible)}
+            cell={(row) =>
+              targetNameLink(
+                row.targetName,
+                row.targetType,
+                row.targetId,
+                row.targetAccessible,
+                row.projectLabel ?? row.project_label
+              )
+            }
           />
           <Column
             columnClass="text-center"

@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 
 package com.suse.manager.webui.controllers;
@@ -117,7 +119,7 @@ public class ImageProfileController {
      */
     public static ModelAndView listView(Request req, Response res, User user) {
         Map<String, Object> data = new HashMap<>();
-        data.put("isAdmin", user.isMemberOf(AccessGroupFactory.IMAGE_ADMIN));
+        data.put("isAdmin", user.isMemberOf(AccessGroupFactory.getImageAdmin()));
         return new ModelAndView(data, "templates/content_management/list-profiles.jade");
     }
 
@@ -244,7 +246,8 @@ public class ImageProfileController {
                 ImageProfileFactory.lookupByIdAndOrg(profileId, user.getOrg());
 
         return profile.map(
-                p -> result(res, ResultJson.success(ImageProfileJson.fromImageProfile(p)), new TypeToken<>() { }))
+                p -> result(res, ResultJson.success(ImageProfileJson.fromImageProfile(p,
+                        ActivationKeyFactory.lookupByToken(p.getToken()))), new TypeToken<>() { }))
                 .orElseGet(() -> result(res, ResultJson.error("not_found"), new TypeToken<>() { }));
     }
 
@@ -263,7 +266,8 @@ public class ImageProfileController {
                 ImageProfileFactory.lookupByLabelAndOrg(profileLabel, user.getOrg());
 
         return profile.map(
-                p -> json(res, ResultJson.success(ImageProfileJson.fromImageProfile(p)), new TypeToken<>() { }))
+                p -> json(res, ResultJson.success(ImageProfileJson.fromImageProfile(p,
+                        ActivationKeyFactory.lookupByToken(p.getToken()))), new TypeToken<>() { }))
                 .orElseGet(() -> result(res, ResultJson.error("not_found"), new TypeToken<>() { }));
     }
 

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -21,10 +23,11 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.server.Server;
 import com.redhat.rhn.domain.server.ServerFactoryTest;
 import com.redhat.rhn.domain.user.User;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 import com.redhat.rhn.testing.TestUtils;
 import com.redhat.rhn.testing.UserTestUtils;
 
@@ -39,12 +42,12 @@ import java.util.GregorianCalendar;
  * ScriptActionTest
  * Test suite for ScriptAction and ScriptResult
  */
-public class ScriptRunActionTest extends RhnBaseTestCase {
+public class ScriptRunActionTest extends BaseTestCase {
 
     @Test
     public void testScriptAction() throws Exception {
         User usr = UserTestUtils.createUser(this);
-        Action newA = ActionFactoryTest.createAction(usr, ActionFactory.TYPE_SCRIPT_RUN);
+        Action newA = ActionFactoryTest.createAction(usr, ActionTypeEnum.TYPE_SCRIPT_RUN);
         Long id = newA.getId();
         assertInstanceOf(ScriptRunAction.class, newA);
         ScriptRunAction action = (ScriptRunAction) newA;
@@ -104,7 +107,7 @@ public class ScriptRunActionTest extends RhnBaseTestCase {
     @Test
     public void testScriptActionDetails() throws Exception {
         User usr = UserTestUtils.createUser(this);
-        Action newA = ActionFactoryTest.createAction(usr, ActionFactory.TYPE_SCRIPT_RUN);
+        Action newA = ActionFactoryTest.createAction(usr, ActionTypeEnum.TYPE_SCRIPT_RUN);
         Long id = newA.getId();
         assertInstanceOf(ScriptRunAction.class, newA);
         ScriptRunAction action = (ScriptRunAction) newA;

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -49,9 +51,9 @@ public class ChannelPackageMenuAction extends RhnAction {
         long cid = requestContext.getRequiredParam("cid");
 
         Channel chan = ChannelFactory.lookupByIdAndUser(cid, user);
-        if (!user.isMemberOf(AccessGroupFactory.CHANNEL_ADMIN) &&
+        if (!user.isMemberOf(AccessGroupFactory.getChannelAdmin()) &&
                 !UserManager.verifyChannelAdmin(user, chan)) {
-            throw new PermissionCheckFailureException(AccessGroupFactory.CHANNEL_ADMIN);
+            throw new PermissionCheckFailureException(AccessGroupFactory.getChannelAdmin());
         }
 
         request.setAttribute("channel_name", chan.getName());

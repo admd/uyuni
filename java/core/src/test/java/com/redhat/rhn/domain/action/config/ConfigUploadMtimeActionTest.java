@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -21,20 +23,21 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.server.ServerActionTest;
 import com.redhat.rhn.domain.config.ConfigChannel;
 import com.redhat.rhn.domain.config.ConfigRevision;
 import com.redhat.rhn.domain.server.Server;
 import com.redhat.rhn.domain.server.ServerFactoryTest;
 import com.redhat.rhn.domain.user.User;
+import com.redhat.rhn.testing.BaseTestCase;
 import com.redhat.rhn.testing.ConfigTestUtils;
-import com.redhat.rhn.testing.RhnBaseTestCase;
 import com.redhat.rhn.testing.TestUtils;
 import com.redhat.rhn.testing.UserTestUtils;
 
 import org.junit.jupiter.api.Test;
 
-public class ConfigUploadMtimeActionTest extends RhnBaseTestCase {
+public class ConfigUploadMtimeActionTest extends BaseTestCase {
 
     /**
      * Test fetching a ConfigUploadAction
@@ -43,7 +46,7 @@ public class ConfigUploadMtimeActionTest extends RhnBaseTestCase {
     @Test
     public void testLookupConfigUploadAction() throws Exception {
         User user = UserTestUtils.createUser(this);
-        Action newA = ActionFactoryTest.createAction(user, ActionFactory.TYPE_CONFIGFILES_MTIME_UPLOAD);
+        Action newA = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_CONFIGFILES_MTIME_UPLOAD);
         Long id = newA.getId();
         Action a = ActionFactory.lookupById(id);
 
@@ -76,7 +79,7 @@ public class ConfigUploadMtimeActionTest extends RhnBaseTestCase {
         User usr = UserTestUtils.createUser(this);
 
         ConfigUploadMtimeAction testAction = (ConfigUploadMtimeAction) ActionFactoryTest
-                .createAction(usr, ActionFactory.TYPE_CONFIGFILES_MTIME_UPLOAD);
+                .createAction(usr, ActionTypeEnum.TYPE_CONFIGFILES_MTIME_UPLOAD);
 
         ConfigDateFileAction cfda = new ConfigDateFileAction();
         cfda.setFileName("/tmp/rhn-java-" + TestUtils.randomString());

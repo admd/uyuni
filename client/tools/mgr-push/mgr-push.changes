@@ -1,4 +1,25 @@
 -------------------------------------------------------------------
+Tue Nov 24 14:21:52 CET 2026 - antonio.garofalo@suse.com
+
+- version 5.3.3-0
+  * Introduce handling of license handling using reuse
+  * Remove unused mgr-push patches
+
+-------------------------------------------------------------------
+Thu Oct 08 01:02:34 CEST 2026 - marina.latini@suse.com
+
+- version 5.3.2-0
+  * Fix lint errors in client tools
+
+-------------------------------------------------------------------
+Wed Aug 05 12:24:34 CEST 2026 - antonio.garofalo@suse.com
+
+- version 5.3.1-0
+  * Remove token based authentication mechanism for package_push
+    (bsc#1230949)
+  * Bump Version to 5.3.0
+
+-------------------------------------------------------------------
 Fri May 22 08:47:12 CEST 2026 - michael.calmer@suse.com
 
 - version 5.2.4-0

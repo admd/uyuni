@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -42,7 +44,8 @@ class ErrorReportingStrategiesTest {
         LoggerContext context = (LoggerContext) LogManager.getContext(false);
 
         assertFalse(hasLogger(context, expectedLoggerName));
-        RhnRuntimeException exception = ErrorReportingStrategies.raiseAndLog(new Dummy(), testMessage).get();
+        RhnRuntimeException exception = assertThrows(RhnRuntimeException.class,
+                () -> ErrorReportingStrategies.raiseAndLog(new Dummy(), testMessage).get());
         assertTrue(exception.getMessage().contains(testMessage));
         assertTrue(hasLogger(context, expectedLoggerName));
     }

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021 SUSE LLC
+ * Copyright (c) 2021--2026 SUSE LLC
  *
  * This software is licensed to you under the GNU General Public License,
  * version 2 (GPLv2). There is NO WARRANTY for this software, express or
@@ -8,9 +8,7 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
- * Red Hat trademarks are not licensed under GPLv2. No permission is
- * granted to use or replicate Red Hat trademarks that are incorporated
- * in this software or its documentation.
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 package com.redhat.rhn.manager.errata.cache;
 
@@ -56,10 +54,8 @@ public class RetractedPatchesCacheManagerTest extends BaseTestCaseWithUser {
     private Package newerPkg;
     private Package newestPkg;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
 
         server = ServerFactoryTest.createTestServer(user);
 
@@ -81,7 +77,7 @@ public class RetractedPatchesCacheManagerTest extends BaseTestCaseWithUser {
     @Test
     public void testRetractedPatchesInCache() throws Exception {
         // channel has all packages
-        subscribedChannel.getPackages().addAll(List.of(oldPkg, newerPkg, newestPkg));
+        subscribedChannel.addPackages(List.of(oldPkg, newerPkg, newestPkg));
 
         // oldest is installed on the server
         PackageTestUtils.installPackageOnServer(oldPkg, server);
@@ -118,7 +114,7 @@ public class RetractedPatchesCacheManagerTest extends BaseTestCaseWithUser {
     @Test
     public void testRetractedPackagesInCache() throws Exception {
         // channel has all packages
-        subscribedChannel.getPackages().addAll(List.of(oldPkg, newerPkg, newestPkg));
+        subscribedChannel.addPackages(List.of(oldPkg, newerPkg, newestPkg));
 
         // oldest is installed on the server
         PackageTestUtils.installPackageOnServer(oldPkg, server);
@@ -154,11 +150,11 @@ public class RetractedPatchesCacheManagerTest extends BaseTestCaseWithUser {
         // create a null-org patch with a newest package and add it to the channel
         Errata vendorPatch = ErrataFactoryTest.createTestErrata(null);
         vendorPatch.addPackage(newestPkg);
-        vendorPatch.addChannel(subscribedChannel);
+        subscribedChannel.addErrata(vendorPatch);
         ErrataFactory.save(vendorPatch);
 
         // channel has all 3 packages
-        subscribedChannel.getPackages().addAll(List.of(oldPkg, newerPkg, newestPkg));
+        subscribedChannel.addPackages(List.of(oldPkg, newerPkg, newestPkg));
 
         // clone the channel
         CloneChannelCommand ccc = new CloneChannelCommand(CURRENT_STATE, subscribedChannel);

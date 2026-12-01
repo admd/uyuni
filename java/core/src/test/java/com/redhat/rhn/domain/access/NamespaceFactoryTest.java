@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -15,7 +17,11 @@
 
 package com.redhat.rhn.domain.access;
 
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.redhat.rhn.testing.BaseTestCase;
 
 import org.junit.jupiter.api.Test;
 
@@ -24,7 +30,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-public class NamespaceFactoryTest extends RhnBaseTestCase {
+public class NamespaceFactoryTest extends BaseTestCase {
 
     @Test
     public void generatedCoverageTestList() {
@@ -51,6 +57,24 @@ public class NamespaceFactoryTest extends RhnBaseTestCase {
         // feel free to modify and/or complete it
         Set<Namespace.AccessMode> arg1 = new HashSet<>();
         NamespaceFactory.find("", arg1);
+    }
+
+    @Test
+    public void testFindNamespaceWithUnderscore() {
+        List<Namespace> found = NamespaceFactory.find("systems.activation_keys.list", Set.of(Namespace.AccessMode.R));
+
+        assertEquals(1, found.size());
+        assertEquals("systems.activation_keys.list", found.get(0).getNamespace());
+        assertEquals(Namespace.AccessMode.R, found.get(0).getAccessMode());
+    }
+
+    @Test
+    public void testFindTreatsOnlyAsteriskAsWildcard() {
+        List<String> found = NamespaceFactory.find("*_config").stream().map(Namespace::getNamespace).toList();
+
+        assertTrue(found.contains("users.group_config"));
+        assertFalse(found.contains("admin.config"));
+        assertTrue(NamespaceFactory.find("%").isEmpty());
     }
 
     @Test

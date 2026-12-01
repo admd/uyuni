@@ -40,7 +40,7 @@ if [ -f "${SRPM_PKG_DIR}/Chart.yaml" ]; then
         CHART_TAR=$(ls ${SRPM_PKG_DIR}/*.tar)
         mkdir ${SRPM_PKG_DIR}/tar
         tar xf $CHART_TAR -C ${SRPM_PKG_DIR}/tar
-        sed "s/^repository: .\+$/repository: registry.suse.com\/suse\/multi-linux-manager\/${VERSION}/" -i ${SRPM_PKG_DIR}/tar/values.yaml
+        sed "s/^repository: .\+$/repository: /" -i ${SRPM_PKG_DIR}/tar/values.yaml
         tar cf $CHART_TAR -C ${SRPM_PKG_DIR}/tar --sort=name --mtime="@0" --owner=0 --group=0 --numeric-owner --pax-option="delete=atime,delete=ctime" .
         rm -rf ${SRPM_PKG_DIR}/tar
         NAME="suse\/multi-linux-manager\/${VERSION}\/${NAME}"
@@ -48,7 +48,7 @@ if [ -f "${SRPM_PKG_DIR}/Chart.yaml" ]; then
         NAME="uyuni\/${NAME}"
     fi
 
-    sed "/^version:.\+$/aappVersion: \"${PRODUCT_VERSION}\"" -i ${SRPM_PKG_DIR}/Chart.yaml
+    sed "s/^appVersion:.\+$/appVersion: \"${PRODUCT_VERSION}\"/" -i ${SRPM_PKG_DIR}/Chart.yaml
     # Remove leading zero from Uyuni release and add potentially missing micro part
     # The regexp needs to convert versions like:
     #    2025.02 to 2025.2.0
@@ -59,4 +59,3 @@ if [ -f "${SRPM_PKG_DIR}/Chart.yaml" ]; then
 
     rm ${SRPM_PKG_DIR}/${PKG_NAME}.spec
 fi
-

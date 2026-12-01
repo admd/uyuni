@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 
 package com.suse.proxy;
@@ -67,9 +69,8 @@ public class ProxyConfigUpdateInitializerTest extends JMockBaseTestCaseWithUser 
     private MinionServer mockMinionServer;
 
     @BeforeEach
-    @Override
     public void setUp() throws Exception {
-        super.setUp();
+
         setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
         this.mockMinionServer = mock(MinionServer.class);
     }
@@ -270,7 +271,7 @@ public class ProxyConfigUpdateInitializerTest extends JMockBaseTestCaseWithUser 
         Server server = ServerTestUtils.createTestSystem(user);
         Package pkg = PackageTest.createTestPackage(user.getOrg(), MGRPXY);
         Channel channelWithMgrpxy = ChannelTestUtils.createChildChannel(user, server.getBaseChannel());
-        channelWithMgrpxy.getPackages().add(pkg);
+        channelWithMgrpxy.addPackage(pkg);
 
         context().checking(new Expectations() {{
             oneOf(mockMinionServer).getProxyInfo();

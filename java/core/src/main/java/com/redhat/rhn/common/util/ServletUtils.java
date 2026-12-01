@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -131,7 +133,7 @@ public class ServletUtils {
      */
     public static String requestParamsToQueryString(ServletRequest request) {
 
-        StringBuffer queryString = new StringBuffer();
+        StringBuilder queryString = new StringBuilder();
 
         String paramName;
         String paramValue;
@@ -164,7 +166,7 @@ public class ServletUtils {
         return URLEncoder.encode(string, StandardCharsets.UTF_8);
     }
 
-    private static boolean endsWith(StringBuffer buffer, char c) {
+    private static boolean endsWith(StringBuilder buffer, char c) {
         if (buffer.length() == 0) {
             return false;
         }

@@ -9,6 +9,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -20,14 +22,18 @@ import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFormatter;
 import com.redhat.rhn.domain.action.server.ServerAction;
+import com.redhat.rhn.domain.action.server.ServerActionFactory;
 import com.redhat.rhn.domain.server.Server;
 import com.redhat.rhn.domain.server.ServerHistoryEvent;
+import com.redhat.rhn.domain.user.User;
 import com.redhat.rhn.frontend.struts.RequestContext;
 import com.redhat.rhn.frontend.struts.RhnAction;
 import com.redhat.rhn.frontend.struts.RhnHelper;
 import com.redhat.rhn.manager.action.ActionManager;
 import com.redhat.rhn.taskomatic.TaskomaticApi;
 import com.redhat.rhn.taskomatic.TaskomaticApiException;
+
+import com.suse.manager.action.TransactionalActionManager;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -60,6 +66,8 @@ public class SystemHistoryEventAction extends RhnAction {
 
         RequestContext requestContext = new RequestContext(request);
         Server server = requestContext.lookupAndBindServer();
+        User user = requestContext.getCurrentUser();
+        SdcHelper.ssmCheck(request, server.getId(), user);
         Long aid = requestContext.getRequiredParam("aid");
 
         request.setAttribute("aid", aid);
@@ -71,7 +79,7 @@ public class SystemHistoryEventAction extends RhnAction {
         ServerAction serverAction;
         try {
             action = ActionManager.lookupAction(requestContext.getCurrentUser(), aid);
-            serverAction = ActionFactory.getServerActionForServerAndAction(server, action);
+            serverAction = ServerActionFactory.getServerActionForServerAndAction(server, action);
             if (serverAction == null) {
                 throw new LookupException("Could not find server action with id: " + action.getId());
             }
@@ -98,12 +106,20 @@ public class SystemHistoryEventAction extends RhnAction {
         request.setAttribute("earliestaction", af.getEarliestDate());
         request.setAttribute("actionnotes", af.getDetails(server,
                 requestContext.getCurrentUser()));
+        request.setAttribute("actionDescription", action.getActionDescription());
         request.setAttribute("failed",
                 serverAction.isStatusFailed());
         request.setAttribute("pickedup",
                 serverAction.isStatusPickedUp());
         request.setAttribute("completed",
                 serverAction.isStatusCompleted());
+        TransactionalActionManager.findTransactionalActionHistory(server.getId(), action.getId())
+                .ifPresent(history -> {
+                    request.setAttribute("transactionalProgressEntries",
+                            TransactionalActionManager.getProgressEntries(action, history));
+                    TransactionalActionManager.getPrerequisiteResult(history)
+                            .ifPresent(result -> request.setAttribute("transactionalPrerequisiteResult", result));
+                });
 
         boolean typeDistUpgradeDryRun = action.setRequestAttributeDryRun(request);
 
@@ -128,7 +144,7 @@ public class SystemHistoryEventAction extends RhnAction {
             }
             createMessage(request, "system.event.rescheduled", action.getName(),
                     action.getId().toString());
-            ActionFactory.rescheduleSingleServerAction(action, 5L, server.getId());
+            ServerActionFactory.rescheduleSingleServerAction(action, 5L, server.getId());
             try {
                 TASKOMATIC_API.scheduleActionExecution(action);
             }

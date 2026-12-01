@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 SUSE LLC
+//
+// SPDX-License-Identifier: Apache-2.0
+
 import Redis from 'ioredis';
 
 const main = async () => {
@@ -15,7 +19,7 @@ const main = async () => {
         const tests = new Set();
 
         for (const filepath of changedFiles) {
-            const classpath = filepath.replace('java/src/main/java/', '');
+            const classpath = filepath.replace('java/core/src/main/java/', '');
             const testNames = await redis.smembers(classpath);
             testNames.forEach(test => tests.add(test));
         }

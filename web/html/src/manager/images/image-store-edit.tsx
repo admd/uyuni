@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { Component } from "react";
 
 import SpaRenderer from "core/spa/spa-renderer";
@@ -274,7 +280,7 @@ class CreateImageStore extends Component<Props, State> {
             divClass="col-md-6"
           />
           {this.renderTypeInputs(this.state.model.storeType)}
-          <div className="form-group">
+          <div className="row">
             <div className="col-md-offset-3 offset-md-3 col-md-6">{this.renderButtons()}</div>
           </div>
         </Form>

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -38,10 +40,8 @@ public class DebReleaseWriterTest extends BaseTestCaseWithUser {
 
     private String prefix;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         prefix = Files.createTempDirectory("debreleasewriter").toAbsolutePath() + File.separator;
     }
 
@@ -95,10 +95,8 @@ public class DebReleaseWriterTest extends BaseTestCaseWithUser {
         assertEquals(rel, releaseContent.replaceAll(" [^ ]+ [^ ]+ Packages.gz\n", ""));
     }
 
-    @Override
-    @AfterEach
+        @AfterEach
     public void tearDown() throws Exception {
-        super.tearDown();
         org.apache.commons.io.FileUtils.deleteDirectory(new File(prefix));
     }
 }

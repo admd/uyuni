@@ -9,6 +9,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -54,15 +56,13 @@ import java.util.Set;
 public class ActivationKeyManagerTest extends BaseTestCaseWithUser {
     private ActivationKeyManager manager;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         manager = ActivationKeyManager.getInstance();
     }
     @Test
     public void testDelete() {
-        user.addToGroup(AccessGroupFactory.ACTIVATION_KEY_ADMIN);
+        user.addToGroup(AccessGroupFactory.getActivationKeyAdmin());
         ActivationKey key = manager.createNewActivationKey(user, "Test");
         ActivationKey temp = manager.lookupByKey(key.getKey(), user);
         assertNotNull(temp);
@@ -78,7 +78,7 @@ public class ActivationKeyManagerTest extends BaseTestCaseWithUser {
     }
     @Test
     public void testDeployConfig() throws Exception {
-        UserTestUtils.addAccessGroup(user, AccessGroupFactory.ACTIVATION_KEY_ADMIN);
+        UserTestUtils.addAccessGroup(user, AccessGroupFactory.getActivationKeyAdmin());
 
         //need a tools channel for config deploy
         Channel base = ChannelTestUtils.createBaseChannel(user);
@@ -96,7 +96,7 @@ public class ActivationKeyManagerTest extends BaseTestCaseWithUser {
     }
     @Test
     public void testConfigPermissions() throws Exception {
-        UserTestUtils.addAccessGroup(user, AccessGroupFactory.ACTIVATION_KEY_ADMIN);
+        UserTestUtils.addAccessGroup(user, AccessGroupFactory.getActivationKeyAdmin());
         ActivationKey key = createActivationKey();
 
         //need a tools channel for config deploy
@@ -117,7 +117,7 @@ public class ActivationKeyManagerTest extends BaseTestCaseWithUser {
     @Test
     public void testLookup() {
         //first lets just check on permissions...
-        user.addToGroup(AccessGroupFactory.ACTIVATION_KEY_ADMIN);
+        user.addToGroup(AccessGroupFactory.getActivationKeyAdmin());
         final ActivationKey key = manager.createNewActivationKey(user, "Test");
         ActivationKey temp;
         //we make newuser
@@ -187,7 +187,7 @@ public class ActivationKeyManagerTest extends BaseTestCaseWithUser {
 
     @Test
     public void testCreate() throws Exception {
-        user.addToGroup(AccessGroupFactory.ACTIVATION_KEY_ADMIN);
+        user.addToGroup(AccessGroupFactory.getActivationKeyAdmin());
         String note = "Test";
         final ActivationKey key = manager.createNewActivationKey(user, note);
         assertEquals(user.getOrg(), key.getOrg());
@@ -283,7 +283,7 @@ public class ActivationKeyManagerTest extends BaseTestCaseWithUser {
     }
 
     public ActivationKey createActivationKey() {
-        user.addToGroup(AccessGroupFactory.ACTIVATION_KEY_ADMIN);
+        user.addToGroup(AccessGroupFactory.getActivationKeyAdmin());
         return  manager.createNewActivationKey(user, TestUtils.randomString());
     }
 

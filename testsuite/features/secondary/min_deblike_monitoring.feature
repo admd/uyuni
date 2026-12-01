@@ -1,11 +1,12 @@
-# Copyright (c) 2022-2004 SUSE LLC
-# Licensed under the terms of the MIT license.
+# Copyright (c) 2022-2026 SUSE LLC
+# SPDX-License-Identifier: MIT
 # This feature depends on:
 # - features/secondary/srv_monitoring.feature: as this feature disables/re-enables monitoring capabilities
 # - sumaform: as it is configuring monitoring to be enabled after deployment
 
 @scope_monitoring
 @scope_res
+@scope_deblike
 @deblike_minion
 Feature: Monitor MLM environment with Prometheus on a Debian-like Salt minion
   In order to monitor Uyuni server

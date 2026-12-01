@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -70,7 +72,7 @@ public class SystemAclHandler extends BaseHandler {
     }
 
     /**
-     * TODO: Right now this method calls a small little query
+     * OLDTODO: Right now this method calls a small little query
      * very similar to how the perl code decides this acl.
      * IMO, there is a better way, and we should fix this when
      * we migrate the channels tab.

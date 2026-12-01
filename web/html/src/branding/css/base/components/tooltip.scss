@@ -1,13 +1,19 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 .tooltip {
-  background-color: $eos-bc-gray-1000;
-  color: $white;
+  background-color: $tooltip-bg;
+  color: $tooltip-color;
   font-size: 11px;
   font-weight: 600;
   border-radius: 3px;
   pointer-events: none;
 
   .tooltip-arrow::before {
-    --bs-tooltip-bg: #{$eos-bc-gray-1000};
+    --bs-tooltip-bg: #{$tooltip-bg};
   }
 }
 

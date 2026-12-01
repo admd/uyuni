@@ -9,6 +9,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -19,6 +21,7 @@ import com.redhat.rhn.common.localization.LocalizationService;
 import com.redhat.rhn.common.util.StringUtil;
 import com.redhat.rhn.domain.BaseDomainHelper;
 import com.redhat.rhn.domain.action.server.ServerAction;
+import com.redhat.rhn.domain.action.server.ServerActionFactory;
 import com.redhat.rhn.domain.org.Org;
 import com.redhat.rhn.domain.server.MinionServerFactory;
 import com.redhat.rhn.domain.server.MinionSummary;
@@ -87,6 +90,7 @@ public class Action extends BaseDomainHelper implements Serializable, WebSocketA
     protected static final Logger LOG = LogManager.getLogger(Action.class);
 
     public static final Integer NAME_LENGTH_LIMIT = 128;
+    public static final Integer ACTION_DESCRIPTION_LENGTH_LIMIT = 1000;
 
     @Serial
     private static final long serialVersionUID = 1L;
@@ -98,6 +102,9 @@ public class Action extends BaseDomainHelper implements Serializable, WebSocketA
 
     @Column
     private String name;
+
+    @Column(name = "action_description")
+    private String actionDescription;
 
     @Column(name = "earliest_action")
     private Date earliestAction;
@@ -175,6 +182,26 @@ public class Action extends BaseDomainHelper implements Serializable, WebSocketA
     */
     public String getName() {
         return this.name;
+    }
+
+    /**
+     * Getter for actionDescription
+     * @return String to get
+    */
+    public String getActionDescription() {
+        return this.actionDescription;
+    }
+
+    /**
+     * Setter for actionDescription
+     * @param actionDescriptionIn to set
+    */
+    public void setActionDescription(String actionDescriptionIn) {
+        if (actionDescriptionIn != null && actionDescriptionIn.length() > ACTION_DESCRIPTION_LENGTH_LIMIT) {
+            throw new IllegalArgumentException("Action description cannot exceed " +
+                    ACTION_DESCRIPTION_LENGTH_LIMIT + " characters.");
+        }
+        this.actionDescription = actionDescriptionIn;
     }
 
     /**
@@ -383,7 +410,7 @@ public class Action extends BaseDomainHelper implements Serializable, WebSocketA
     // Get the number of ServerAction objects that match
     // the passed in ActionStatus
     private long getActionStatusCount(ActionStatus status) {
-        return ActionFactory.getServerActionCountByStatus(this, status);
+        return ServerActionFactory.getServerActionCountByStatus(this, status);
     }
 
     /**
@@ -588,7 +615,7 @@ public class Action extends BaseDomainHelper implements Serializable, WebSocketA
             LOG.error("To manage BYOS or DC servers from SUSE Multi-Linux Manager PAYG, SCC credentials must be " +
                     "in place.");
             Object[] args = {formatByosListToStringErrorMsg(byosMinions)};
-            ActionFactory.rejectScheduledActions(List.of(getId()),
+            ServerActionFactory.rejectScheduledActions(List.of(getId()),
                     LocalizationService.getInstance()
                             .getMessage("task.action.rejection.notcompliantPaygByos", args));
             return true;
@@ -675,6 +702,15 @@ public class Action extends BaseDomainHelper implements Serializable, WebSocketA
      */
     public boolean clientExecutionReturnsYamlFormat() {
         return false; //default
+    }
+
+    /**
+     * checks whether the action is ready to run: if not, the action execution will be postponed by some seconds
+     * see MinionActionExecutor.execute()
+     * @return true if the action is ready to run
+     */
+    public boolean isReadyToRun() {
+        return true; //default
     }
 
 }

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -29,7 +31,7 @@ import com.redhat.rhn.domain.kickstart.KickstartableTree;
 import com.redhat.rhn.domain.kickstart.KickstartableTreeTest;
 import com.redhat.rhn.domain.token.ActivationKey;
 import com.redhat.rhn.domain.token.ActivationKeyFactory;
-import com.redhat.rhn.testing.BaseTestCaseWithUser;
+import com.redhat.rhn.testing.KickstartBaseTest;
 import com.redhat.rhn.testing.TestUtils;
 
 import org.junit.jupiter.api.Test;
@@ -39,7 +41,7 @@ import java.util.List;
 /**
  * KickstartWizardCommandTest
  */
-public class KickstartWizardCommandTest extends BaseTestCaseWithUser {
+public class KickstartWizardCommandTest extends KickstartBaseTest {
 
     @Test
     public void testWizTrees() throws Exception {
@@ -50,7 +52,7 @@ public class KickstartWizardCommandTest extends BaseTestCaseWithUser {
         KickstartableTree tree  = KickstartableTreeTest.createTestKickstartableTree(c);
         tree.setChannel(c);
         tree = TestUtils.saveAndFlush(tree);
-        c = TestUtils.saveAndFlush(c);
+        TestUtils.saveAndFlush(c); //reassign variable if still needed
 
         KickstartWizardHelper cmd = new KickstartWizardHelper(user);
         List trees = cmd.getKickstartableTrees();

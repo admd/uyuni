@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -19,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.redhat.rhn.common.util.StringUtil;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 
 import org.apache.commons.beanutils.BeanUtils;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,11 +33,10 @@ import java.util.Map;
  *
  * MapBuilderTest
  */
-public class MapBuilderTest extends RhnBaseTestCase {
+public class MapBuilderTest extends BaseTestCase {
     private MapBuilder builder;
     private TestBean bean;
 
-    @Override
     @BeforeEach
     public void setUp() {
         builder = new MapBuilder();

@@ -42,7 +42,7 @@
         "version": "10"
       },
       {
-        "arch": null,
+        "arch": "unknown",
         "cpe": null,
         "description": null,
         "eula_url": "",
@@ -138,7 +138,7 @@
         "version": "10"
       },
       {
-        "arch": null,
+        "arch": "unknown",
         "cpe": null,
         "description": null,
         "eula_url": "",

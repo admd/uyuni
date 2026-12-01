@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 
 package com.redhat.rhn.domain.product;
@@ -18,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.redhat.rhn.domain.channel.ChannelFamily;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -27,7 +29,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Comparator;
 import java.util.List;
 
-public class SUSEProductSetTest extends RhnBaseTestCase {
+public class SUSEProductSetTest extends BaseTestCase {
 
     private SUSEProduct baseProduct;
     private SUSEProduct alternativeBase;
@@ -39,11 +41,8 @@ public class SUSEProductSetTest extends RhnBaseTestCase {
     private SUSEProduct serverApps;
     private SUSEProduct publicCloud;
 
-    @Override
     @BeforeEach
     protected void setUp() throws Exception {
-        super.setUp();
-
         ChannelFamily channelFamily = createTestChannelFamily();
 
         // Setup some products

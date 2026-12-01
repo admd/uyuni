@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -18,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import com.redhat.rhn.domain.rhnset.RhnSetImpl;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 import com.redhat.rhn.testing.TagTestHelper;
 
 import org.junit.jupiter.api.Test;
@@ -29,7 +31,7 @@ import jakarta.servlet.jsp.tagext.TagSupport;
 /**
  * SetTagTest
  */
-public class SetTagTest extends RhnBaseTestCase {
+public class SetTagTest extends BaseTestCase {
 
     @Test
     public void testCopyConstructor() {

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -41,8 +43,6 @@ import org.junit.jupiter.api.Test;
 import java.util.Date;
 import java.util.Optional;
 
-import servletunit.HttpServletRequestSimulator;
-
 /**
  * Tests SsmKSScheduleAction.
  */
@@ -73,10 +73,10 @@ public class SsmKSScheduleActionTest extends RhnMockStrutsTestCase {
         addDispatchCall(SsmKSScheduleAction.CREATE_RECORDS_BUTTON);
 
         setRequestPathInfo("/systems/ssm/kickstart/ScheduleByProfile");
-        request.setMethod(HttpServletRequestSimulator.POST);
+        request.setMethod("POST");
         actionPerform();
 
-        assertEquals(302, getMockResponse().getStatusCode());
+        assertEquals(302, getResponse().getStatus());
 
         SystemRecord record1 = SystemRecord.lookupById(connection, server1.getCobblerId());
         assertNotNull(record1);
@@ -120,10 +120,10 @@ public class SsmKSScheduleActionTest extends RhnMockStrutsTestCase {
         addDispatchCall(SsmKSScheduleAction.CREATE_RECORDS_BUTTON);
 
         setRequestPathInfo("/systems/ssm/kickstart/ScheduleByIp");
-        request.setMethod(HttpServletRequestSimulator.POST);
+        request.setMethod("POST");
         actionPerform();
 
-        assertEquals(302, getMockResponse().getStatusCode());
+        assertEquals(302, getResponse().getStatus());
 
         SystemRecord record1 = SystemRecord.lookupById(connection, server1.getCobblerId());
         assertNotNull(record1);
@@ -149,10 +149,10 @@ public class SsmKSScheduleActionTest extends RhnMockStrutsTestCase {
         addDispatchCall(SsmKSScheduleAction.CREATE_RECORDS_BUTTON);
 
         setRequestPathInfo("/systems/ssm/kickstart/ScheduleByProfile");
-        request.setMethod(HttpServletRequestSimulator.POST);
+        request.setMethod("POST");
         actionPerform();
 
-        assertEquals(302, getMockResponse().getStatusCode());
+        assertEquals(302, getResponse().getStatus());
 
         SystemRecord record1 = SystemRecord.lookupById(connection, server.getCobblerId());
         assertNull(record1);
@@ -196,10 +196,10 @@ public class SsmKSScheduleActionTest extends RhnMockStrutsTestCase {
         addDispatchCall(SsmKSScheduleAction.CREATE_RECORDS_BUTTON);
 
         setRequestPathInfo("/systems/ssm/kickstart/ScheduleByIp");
-        request.setMethod(HttpServletRequestSimulator.POST);
+        request.setMethod("POST");
         actionPerform();
 
-        assertEquals(302, getMockResponse().getStatusCode());
+        assertEquals(302, getResponse().getStatus());
 
         SystemRecord systemRecord = SystemRecord.lookupById(connection, server.getCobblerId());
         assertNotNull(systemRecord);

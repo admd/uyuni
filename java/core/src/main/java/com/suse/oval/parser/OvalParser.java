@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 
 package com.suse.oval.parser;
@@ -64,7 +66,7 @@ import javax.xml.stream.events.XMLEvent;
 public class OvalParser {
 
     private static final Logger LOG = LogManager.getLogger(OvalParser.class);
-    private static final List<String> TEST_TYPES = List.of("rpminfo_test", "dpkginfo_test");
+    private static final List<String> TEST_TYPES = List.of("rpminfo_test", "dpkginfo_test", "uname_test");
     private static final List<String> OBJECT_TYPES = List.of("rpminfo_object", "dpkginfo_object");
     private static final List<String> STATE_TYPES = List.of("rpminfo_state", "dpkginfo_state");
 
@@ -401,6 +403,9 @@ public class OvalParser {
                 }
                 else if (element.equals("dpkginfo_test_test")) {
                     tests.add(parseTestType(nextEvent.asStartElement(), reader, PackageType.DEB));
+                }
+                else if (element.equals("uname_test")) {
+                    tests.add(parseTestType(nextEvent.asStartElement(), reader, PackageType.RPM));
                 }
             }
 

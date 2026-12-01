@@ -1,4 +1,5 @@
 /*
+ * Copyright (c) 2026 SUSE LCC
  * Copyright (c) 2009--2014 Red Hat, Inc.
  *
  * This software is licensed to you under the GNU General Public License,
@@ -7,6 +8,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
@@ -20,7 +23,7 @@ import com.redhat.rhn.domain.user.Address;
 import com.redhat.rhn.frontend.action.user.AddressesAction;
 import com.redhat.rhn.frontend.struts.RhnHelper;
 import com.redhat.rhn.testing.ActionHelper;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 import com.redhat.rhn.testing.RhnMockJspWriter;
 import com.redhat.rhn.testing.TagTestHelper;
 import com.redhat.rhn.testing.TagTestUtils;
@@ -33,7 +36,7 @@ import jakarta.servlet.jsp.tagext.Tag;
 /**
  * AddressMenuTagTest
  */
-public class AddressTagTest extends RhnBaseTestCase {
+public class AddressTagTest extends BaseTestCase {
 
     private ActionHelper sah;
 
@@ -41,7 +44,6 @@ public class AddressTagTest extends RhnBaseTestCase {
      * Called once per test method.
      * @throws Exception if an error occurs during setup.
      */
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
         sah = new ActionHelper();
@@ -63,10 +65,9 @@ public class AddressTagTest extends RhnBaseTestCase {
         // setup mock objects
         RhnMockJspWriter out = (RhnMockJspWriter)tth.getPageContext().getOut();
         String expectedData = getPopulatedReturnValue(sah.getUser().getId());
-        addtg.setType(Address.TYPE_MARKETING);
         addtg.setUser(sah.getUser());
         addtg.setAddress(
-                (Address) sah.getRequest().getAttribute(RhnHelper.TARGET_ADDRESS_MARKETING));
+                (Address) sah.getRequest().getAttribute(RhnHelper.TARGET_ADDRESS));
 
         // ok let's test the tag
         tth.assertDoStartTag(Tag.SKIP_BODY);
@@ -83,9 +84,7 @@ public class AddressTagTest extends RhnBaseTestCase {
         RhnMockJspWriter out = (RhnMockJspWriter)tth.getPageContext().getOut();
         String expectedData = getEmptyReturnValue(sah.getUser().getId());
 
-        // The test User in the super class shouldn't have
-        // a SHIPPING address
-        addtg.setType(Address.TYPE_MARKETING);
+        // The test User should not have an address
         addtg.setUser(sah.getUser());
         // ok let's test the tag
         tth.assertDoStartTag(Tag.SKIP_BODY);
@@ -100,14 +99,14 @@ public class AddressTagTest extends RhnBaseTestCase {
                 "Phone: 650-555-1212<br />" +
                 "Fax: 650-555-1212<br />" +
                 "</address>" +
-                "<a class=\"btn btn-default\" href=\"/EditAddress.do?type=M&amp;uid=" +
+                "<a class=\"btn btn-default\" href=\"/EditAddress.do?uid=" +
                 uid + "\">" + "Edit</a>";
     }
 
     private String getEmptyReturnValue(Long uid) {
         return "<strong>Mailing Address</strong>" +
                 "<div class=\"alert alert-info\">Address not filled in</div>" +
-                "<a class=\"btn btn-default\" href=\"/EditAddress.do?type=M&amp;uid=" +
+                "<a class=\"btn btn-default\" href=\"/EditAddress.do?uid=" +
                 uid + "\">Add address</a>";
     }
 

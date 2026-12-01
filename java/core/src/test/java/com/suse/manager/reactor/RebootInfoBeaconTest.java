@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 package com.suse.manager.reactor;
 
@@ -17,8 +19,10 @@ import com.redhat.rhn.domain.action.script.ScriptRunAction;
 import com.redhat.rhn.domain.server.MinionServer;
 import com.redhat.rhn.domain.server.MinionServerFactoryTest;
 import com.redhat.rhn.domain.user.User;
-import com.redhat.rhn.testing.RhnJmockBaseTestCase;
-import com.redhat.rhn.testing.UserTestUtils;
+import com.redhat.rhn.testing.BaseTestCase;
+import com.redhat.rhn.testing.SaltTestCaseExtension;
+import com.redhat.rhn.testing.UserForTest;
+import com.redhat.rhn.testing.UserForTestCaseExtension;
 
 import com.suse.cloud.CloudPaygManager;
 import com.suse.cloud.TestCloudPaygManagerBuilder;
@@ -42,21 +46,22 @@ import com.google.gson.reflect.TypeToken;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.util.Optional;
 
-public class RebootInfoBeaconTest extends RhnJmockBaseTestCase {
+@ExtendWith(SaltTestCaseExtension.class)
+@ExtendWith(UserForTestCaseExtension.class)
+public class RebootInfoBeaconTest extends BaseTestCase {
 
     private SaltReactor reactor;
-    private User user;
     private JsonParser<Event> eventParser;
 
-    @BeforeEach
-    @Override
-    public void setUp() throws Exception {
-        super.setUp();
+    @UserForTest(useClassNameForOrg = true)
+    private User user;
 
-        user = UserTestUtils.createUser(this);
+    @BeforeEach
+    public void setUp() throws Exception {
         this.eventParser = new JsonParser<>(new TypeToken<>() {
         });
         SaltService saltService = createSaltService();

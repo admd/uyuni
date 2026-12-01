@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 package com.suse.manager.model.hub;
 
@@ -48,10 +50,8 @@ public class HubFactoryTest extends BaseTestCaseWithUser {
 
     private HubFactory hubFactory;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         hubFactory = new HubFactory();
     }
 
@@ -504,7 +504,7 @@ public class HubFactoryTest extends BaseTestCaseWithUser {
 
         // First just sort all the items in ascending order
         resultList = hubFactory.listPaginatedPeripherals(new PageControl(1, 10, "fqdn"));
-        assertNotEmpty(resultList);
+        TestUtils.assertNotEmpty(resultList);
         assertEquals(
             List.of("alpha", "beta", "delta", "epsilon", "gamma"),
             resultList.stream().map(ph -> ph.getFqdn().split("-")[0]).toList()
@@ -512,7 +512,7 @@ public class HubFactoryTest extends BaseTestCaseWithUser {
 
         // Sort descending and limit
         resultList = hubFactory.listPaginatedPeripherals(new PageControl(1, 2, "fqdn", true));
-        assertNotEmpty(resultList);
+        TestUtils.assertNotEmpty(resultList);
         assertEquals(
             List.of("gamma", "epsilon"),
             resultList.stream().map(ph -> ph.getFqdn().split("-")[0]).toList()
@@ -520,7 +520,7 @@ public class HubFactoryTest extends BaseTestCaseWithUser {
 
         // Filter, sort ascending and limit
         resultList = hubFactory.listPaginatedPeripherals(new PageControl(1, 2, "fqdn", false, "fqdn", "local"));
-        assertNotEmpty(resultList);
+        TestUtils.assertNotEmpty(resultList);
         assertEquals(
             List.of("alpha", "beta"),
             resultList.stream().map(ph -> ph.getFqdn().split("-")[0]).toList()
@@ -528,7 +528,7 @@ public class HubFactoryTest extends BaseTestCaseWithUser {
 
         // Filter, sort descending and limit, getting second page
         resultList = hubFactory.listPaginatedPeripherals(new PageControl(2, 1, "fqdn", true, "fqdn", "03"));
-        assertNotEmpty(resultList);
+        TestUtils.assertNotEmpty(resultList);
         assertEquals(
             List.of("epsilon"),
             resultList.stream().map(ph -> ph.getFqdn().split("-")[0]).toList()

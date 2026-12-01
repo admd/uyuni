@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -92,10 +94,8 @@ public class ContentManagerChannelAlignmentTest extends BaseTestCaseWithUser {
      *
      * @throws Exception if anything goes wrong
      */
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         contentManager = new ContentManager();
         user.addPermanentRole(ORG_ADMIN);
 
@@ -120,7 +120,7 @@ public class ContentManagerChannelAlignmentTest extends BaseTestCaseWithUser {
     @Test
     public void testAlignEntities() {
         // let's add a package to the target. it should be removed after aligning
-        tgtChannel.getPackages().add(PackageTest.createTestPackage(user.getOrg()));
+        tgtChannel.addPackage(PackageTest.createTestPackage(user.getOrg()));
         contentManager.alignEnvironmentTargetSync(emptyList(), srcChannel, tgtChannel, user);
 
         // check that newest packages cache has been updated
@@ -144,7 +144,7 @@ public class ContentManagerChannelAlignmentTest extends BaseTestCaseWithUser {
     public void testNewestPackagesCacheRefreshed() {
         Package pack2 = PackageTest.createTestPackage(user.getOrg());
 
-        tgtChannel.getPackages().add(pack2);
+        tgtChannel.addPackage(pack2);
         ChannelFactory.refreshNewestPackageCache(tgtChannel, "java::alignPackages");
         assertEquals(pack2.getId(),
                 ChannelManager.getLatestPackageEqual(tgtChannel.getId(), pack2.getPackageName().getName()));
@@ -179,10 +179,10 @@ public class ContentManagerChannelAlignmentTest extends BaseTestCaseWithUser {
         ChannelTestUtility.testAddPackage(srcChannel, pack4);
         ChannelTestUtility.testAddPackage(srcChannel, pack5);
 
-        tgtChannel.getPackages().add(pack2);
-        tgtChannel.getPackages().add(pack3);
-        tgtChannel.getPackages().add(pack5);
-        tgtChannel.getPackages().add(pack6);
+        tgtChannel.addPackage(pack2);
+        tgtChannel.addPackage(pack3);
+        tgtChannel.addPackage(pack5);
+        tgtChannel.addPackage(pack6);
 
         ChannelFactory.refreshNewestPackageCache(tgtChannel, "java::alignPackages");
 
@@ -198,8 +198,8 @@ public class ContentManagerChannelAlignmentTest extends BaseTestCaseWithUser {
                 .map(p -> (Long) p.get("id"))
                 .collect(Collectors.toList());
         assertEquals(2, ids.size());
-        assertContains(ids, pack4.getId());
-        assertContains(ids, pack5.getId());
+        TestUtils.assertContains(ids, pack4.getId());
+        TestUtils.assertContains(ids, pack5.getId());
     }
 
     /**
@@ -231,7 +231,7 @@ public class ContentManagerChannelAlignmentTest extends BaseTestCaseWithUser {
         Server server = ServerFactoryTest.createTestServer(user);
         SystemManager.subscribeServerToChannel(user, server, tgtChannel);
         // we want to test the cache update when channel with no errata is used
-        srcChannel.getErratas().clear();
+        srcChannel.clearErratas();
 
         InstalledPackage olderPkg = copyPackage(pkg, of("0.9.9"));
         setInstalledPackage(server, olderPkg);
@@ -254,7 +254,7 @@ public class ContentManagerChannelAlignmentTest extends BaseTestCaseWithUser {
     public void testServerNeededCacheRemovedNoErrata() throws Exception {
         Server server = ServerFactoryTest.createTestServer(user);
         // we want to test the cache update when channel with no errata is used
-        srcChannel.getErratas().clear();
+        srcChannel.clearErratas();
 
         Package otherPkg = PackageTest.createTestPackage(user.getOrg());
         ChannelTestUtility.testAddPackage(tgtChannel, otherPkg);
@@ -412,8 +412,8 @@ public class ContentManagerChannelAlignmentTest extends BaseTestCaseWithUser {
 
         // check that packages and errata have been aligned
         assertEquals(srcChannel.getPackages(), tgtChannel.getPackages());
-        assertContains(errata.getChannels(), srcChannel);
-        assertContains(errata.getChannels(), tgtChannel);
+        TestUtils.assertContains(errata.getChannels(), srcChannel);
+        TestUtils.assertContains(errata.getChannels(), tgtChannel);
     }
 
     /**
@@ -478,8 +478,8 @@ public class ContentManagerChannelAlignmentTest extends BaseTestCaseWithUser {
 
         assertEquals(2, tgtChan.getErrataCount());
         tgtChan = TestUtils.reload(tgtChan);
-        assertContains(tgtChan.getErratas(), e1);
-        assertContains(tgtChan.getErratas(), e5);
+        TestUtils.assertContains(tgtChan.getErratas(), e1);
+        TestUtils.assertContains(tgtChan.getErratas(), e5);
     }
 
     // nothing exciting, allow filter should have no effect
@@ -597,7 +597,7 @@ public class ContentManagerChannelAlignmentTest extends BaseTestCaseWithUser {
 
         assertEquals(1, tgtChannel.getPackageCount());
         assertEquals(0, tgtChannel.getErrataCount());
-        assertContains(tgtChannel.getPackages(), olderPkg);
+        TestUtils.assertContains(tgtChannel.getPackages(), olderPkg);
     }
 
     /**
@@ -651,7 +651,7 @@ public class ContentManagerChannelAlignmentTest extends BaseTestCaseWithUser {
         setInstalledPackage(server, installedPkg);
 
         // clear the existing patch
-        srcChannel.getErratas().clear();
+        srcChannel.clearErratas();
 
         // pkg2 is a part of a retracted patch
         Package pkg2 = PackageTest.createTestPackage(user.getOrg());

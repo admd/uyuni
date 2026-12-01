@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -16,8 +18,8 @@ package com.redhat.rhn.domain.action.config;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.config.ConfigRevision;
 import com.redhat.rhn.testing.BaseTestCaseWithUser;
 
@@ -37,7 +39,7 @@ public class ConfigActionFormatterTest extends BaseTestCaseWithUser {
     @Test
     public void testGetRelatedObjectDescription() throws Exception {
         ConfigAction action = (ConfigAction) ActionFactoryTest.createAction(user,
-            ActionFactory.TYPE_CONFIGFILES_DEPLOY);
+                ActionTypeEnum.TYPE_CONFIGFILES_DEPLOY);
         ConfigActionFormatter formatter = new ConfigActionFormatter(action);
 
         ConfigRevision revision = action.getConfigRevisionActions().iterator().next()

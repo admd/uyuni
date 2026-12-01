@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 type Project = {
   /** Project label */
   left: string;
@@ -42,4 +48,5 @@ export type FilterFormType = {
   kernelId?: number;
   kernelName?: string;
   channelId?: number;
+  hasInvalidDateFormat?: boolean;
 };

@@ -9,6 +9,8 @@
 # along with this software; if not, see
 # http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 #
+# SPDX-License-Identifier: GPL-2.0-only
+#
 # Dependencies for table objects in this (namespace) directory.
 # See: ../../README for details.
 # No TABS, PLEASE!
@@ -217,6 +219,7 @@ rhnActionSubChannelsList           :: rhnActionSubChannels rhnChannel
 rhnActionSubChannelsTokens         :: suseChannelAccessToken rhnActionSubChannels
 suseChannelAccessToken             :: suseMinionInfo
 suseChannelAccessTokenChannel      :: suseChannelAccessToken rhnChannel
+suseClmDiffQueue                   :: suseContentProject rhnChannel
 suseCoCoAttestationResult          :: suseServerCoCoAttestationReport
 suseContentProject                 :: web_customer
 suseContentProject_alters          :: suseContentEnvironment
@@ -286,7 +289,7 @@ suseOrgStateRevision               :: web_customer suseStateRevision
 web_contact                        :: web_customer
 web_contact_all                    :: web_contact
 web_user_contact_permission        :: web_contact
-web_user_site_info                 :: web_contact web_user_site_type
+web_user_site_info                 :: web_contact
 web_user_personal_info             :: web_contact web_user_prefix
 suseScapContent                    ::
 suseScapTailoringFile              :: web_customer
@@ -305,6 +308,7 @@ rhnResetPassword                   :: web_contact
 suseUserNotification               :: suseNotificationMessage web_contact
 suseRecurringAction                :: web_customer web_contact rhnServerGroup suseMinionInfo
 suseRecurringScapPolicy            :: suseRecurringAction suseScapPolicy
+suseRecurringContentAction         :: suseRecurringAction suseContentProject suseContentEnvironment
 suseAnsiblePath                    :: rhnServer
 rhnActionPlaybook                  :: rhnAction
 susePaygDimensionResult            :: billing_dimension_t susePaygDimensionComputation

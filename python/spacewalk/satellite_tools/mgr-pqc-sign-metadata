@@ -1,0 +1,184 @@
+#! /bin/bash
+
+# SPDX-FileCopyrightText: 2026 SUSE LLC
+#
+# SPDX-License-Identifier: GPL-2.0-only
+
+set -e
+
+PQC_MIN_OPENSSL_VER="3.5.0"
+PQC_SIGNATURE_EXTENSION="p7s"
+PQC_DEFAULT_KEYS_DIR="/root/.pqkeys"
+PQC_DEFAULT_PRIVATE_KEY_FILE="$PQC_DEFAULT_KEYS_DIR/mgr-pqc-priv.pem"
+PQC_DEFAULT_PUBLIC_KEY_FILE="$PQC_DEFAULT_KEYS_DIR/mgr-pqc-pub.pem"
+PQC_DEFAULT_CERTIFICATE_FILE="$PQC_DEFAULT_KEYS_DIR/mgr-pqc-cert.pem"
+
+SIGNING_CONF="/etc/rhn/signing.conf"
+PQC_SIGNING_CONF_PRIVATE_KEY_PASSWD_ENTRY="PQCPASS"
+PQC_SIGNING_CONF_PRIVATE_KEY_FILE_ENTRY="PQCPRIVKEYFILE"
+PQC_SIGNING_CONF_PUBLIC_KEY_FILE_ENTRY="PQCPUBKEYFILE"
+PQC_SIGNING_CONF_CERTIFICATE_FILE_ENTRY="PQCCERTFILE"
+
+function check_openssl_available {
+    if command -v /usr/bin/openssl >&2>/dev/null; then
+        #openssl is available
+        :
+    else
+        echo "Error: /usr/bin/openssl is not available"
+        exit 1
+    fi
+}
+
+function check_openssl_min_version {
+    OPENSSL_VER=$(rpm -qf --queryformat='%{VERSION}' /usr/bin/openssl)
+
+    if { echo "$PQC_MIN_OPENSSL_VER"; echo "$OPENSSL_VER"; } | sort --version-sort --check ; then
+        #version is ok
+        :
+    else
+        echo "Error: /usr/bin/openssl must be at least of version ${PQC_MIN_OPENSSL_VER}"
+        exit 1
+    fi
+}
+
+function check_arguments {
+    #check <input_file_to_sign> has been provided
+    if [ -z "$PDC_FILE_TO_SIGN" ]; then
+        echo "No <input_file_to_sign> provided" >&2
+        usage
+        exit 1
+    fi
+    #check <input_file_to_sign> exists and it's readable
+    if [ !  -r  "$PDC_FILE_TO_SIGN" ]; then
+        echo "No readable <input_file_to_sign> found ($PDC_FILE_TO_SIGN)" >&2
+        usage
+        exit 1
+    fi
+
+    #check <pqc_certificate> has been provided
+    if [ -z "$PQC_CERTIFICATE_FILE" ]; then
+        echo "No <pqc_certificate> provided" >&2
+        usage
+        exit 1
+    fi
+    #check <pqc_certificate> exists and it's readable
+    if [ ! -r "$PQC_CERTIFICATE_FILE" ]; then
+        echo "No readable <pqc_certificate> found ($PQC_CERTIFICATE_FILE)" >&2
+        usage
+        exit 1
+    fi
+
+    #check <pqc_private_key> has been provided
+    if [ -z "$PQC_PRIVATE_KEY_FILE" ]; then
+        echo "No <pqc_private_key> provided" >&2
+        usage
+        exit 1
+    fi
+    #check <pqc_private_key> exists and it's readable
+    if [ ! -r "$PQC_PRIVATE_KEY_FILE" ]; then
+        echo "No readable <pqc_private_key> found ($PQC_PRIVATE_KEY_FILE)" >&2
+        usage
+        exit 1
+    fi
+}
+
+function sign_metadata {
+    #sign
+    export ENV_PQC_KEY_PWD="$PQC_PRIVATE_KEY_PASSWD"
+    /usr/bin/openssl cms -sign -signer "$PQC_CERTIFICATE_FILE" -inkey "$PQC_PRIVATE_KEY_FILE" -md sha512 -in "$PDC_FILE_TO_SIGN" -outform DER -nocerts -out "$PDC_SIGNATURE_FILE" -passin env:ENV_PQC_KEY_PWD
+    unset ENV_PQC_KEY_PWD
+}
+
+function check_expired_certificate {
+    #check the certificate is not expiring in the next 24 hours
+    if ! /usr/bin/openssl x509 -in "$PQC_CERTIFICATE_FILE" -noout -checkend 86400 >/dev/null; then
+        echo "WARNING PQC Certificate ($PQC_CERTIFICATE_FILE) is expired!"
+        CERTIFICATE_DATES=$(openssl x509 -in "$PQC_CERTIFICATE_FILE" -noout -dates)
+        echo "$CERTIFICATE_DATES"
+        exit 1
+    fi
+}
+
+function read_from_config_file {
+    source $SIGNING_CONF
+
+    #check for variables to exists AND not to be empty
+    if [[ -z "${!PQC_SIGNING_CONF_PRIVATE_KEY_PASSWD_ENTRY:-}" ]]; then
+      echo "Unable to find PQC password in config file $SIGNING_CONF" >&2
+      exit 1
+    fi
+    if [[ -z "${!PQC_SIGNING_CONF_PRIVATE_KEY_FILE_ENTRY:-}" ]]; then
+      echo "Unable to find PQC private key file in config file $SIGNING_CONF" >&2
+      exit 1
+    fi
+    if [[ -z "${!PQC_SIGNING_CONF_PUBLIC_KEY_FILE_ENTRY:-}" ]]; then
+      echo "Unable to find PQC public key file in config file $SIGNING_CONF" >&2
+      exit 1
+    fi
+    if [[ -z "${!PQC_SIGNING_CONF_CERTIFICATE_FILE_ENTRY:-}" ]]; then
+      echo "Unable to find PQC certificate key file in config file $SIGNING_CONF" >&2
+      exit 1
+    fi
+
+    PQC_PRIVATE_KEY_PASSWD="${!PQC_SIGNING_CONF_PRIVATE_KEY_PASSWD_ENTRY}"
+    PQC_PRIVATE_KEY_FILE="${!PQC_SIGNING_CONF_PRIVATE_KEY_FILE_ENTRY}"
+    PQC_PUBLIC_KEY_FILE="${!PQC_SIGNING_CONF_PUBLIC_KEY_FILE_ENTRY}"
+    PQC_CERTIFICATE_FILE="${!PQC_SIGNING_CONF_CERTIFICATE_FILE_ENTRY}"
+}
+
+function usage {
+    echo ""
+    echo "Usage: mgr-pqc-sign-metadata <input_file_to_sign>"
+    echo "  <input_file_to_sign>           File to sign"
+    echo "Optional Arguments:"
+    echo "  -h,--help                      Show this help message."
+    echo ""
+}
+
+
+#check openssl is available
+check_openssl_available
+
+#check openssl is at least of version >= 3.5
+check_openssl_min_version
+
+#defaults
+PQC_PRIVATE_KEY_FILE=$PQC_DEFAULT_PRIVATE_KEY_FILE
+PQC_CERTIFICATE_FILE=$PQC_DEFAULT_CERTIFICATE_FILE
+
+PDC_FILE_TO_SIGN="$1"
+shift $(( 1 > $# ? $# : 1))
+
+# Parse command line arguments
+while [[ $# -gt 0 ]]; do
+    opt="$1"
+    case $opt in
+         -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: $1" >&2
+            usage
+            exit 1
+            ;;
+    esac
+done
+
+# read info from config file
+read_from_config_file
+
+#check arguments validity
+check_arguments
+
+#compute signature file name if not provided
+[ -z "$PDC_SIGNATURE_FILE" ] && PDC_SIGNATURE_FILE="$PDC_FILE_TO_SIGN.$PQC_SIGNATURE_EXTENSION"
+
+check_expired_certificate
+
+#sign
+sign_metadata
+
+exit 0
+
+

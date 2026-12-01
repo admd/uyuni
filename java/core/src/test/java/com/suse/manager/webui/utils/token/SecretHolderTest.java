@@ -7,11 +7,12 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 
 package com.suse.manager.webui.utils.token;
 
-import static com.redhat.rhn.testing.RhnBaseTestCase.assertContains;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -58,7 +59,7 @@ public class SecretHolderTest {
             fail("secret should be a hex string");
         }
         catch (IllegalArgumentException e) {
-            assertContains(e.getMessage(), "Odd number of characters.");
+            TestUtils.assertContains(e.getMessage(), "Odd number of characters");
         }
     }
 }

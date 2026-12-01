@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -42,6 +44,7 @@ import com.redhat.rhn.domain.contentmgmt.modulemd.Module;
 import com.redhat.rhn.domain.contentmgmt.modulemd.ModuleNotFoundException;
 import com.redhat.rhn.domain.contentmgmt.modulemd.ModulePackagesResponse;
 import com.redhat.rhn.testing.BaseTestCaseWithUser;
+import com.redhat.rhn.testing.TestUtils;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -57,10 +60,8 @@ public class DependencyResolverTest extends BaseTestCaseWithUser {
     private DependencyResolver resolver;
     private MockModulemdApi api;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
 
         user.addPermanentRole(ORG_ADMIN);
 
@@ -117,7 +118,7 @@ public class DependencyResolverTest extends BaseTestCaseWithUser {
         assertEquals(singletonList(new Module("postgresql", "10")), modules);
 
         List<ContentFilter> filters = result.getFilters();
-        assertNotEmpty(filters);
+        TestUtils.assertNotEmpty(filters);
         // The original module filter must be absent
         assertTrue(filters.stream().noneMatch(filter1::equals));
         // The package filter must be unmodified
@@ -254,7 +255,7 @@ public class DependencyResolverTest extends BaseTestCaseWithUser {
         ContentFilter filter = contentManager.createFilter("perl-5.26-filter", ALLOW, MODULE, criteria, user);
 
         List<ContentFilter> result = resolver.resolveFilters(singletonList(filter)).getFilters();
-        assertNotEmpty(result);
+        TestUtils.assertNotEmpty(result);
         // Since "perl" is not served as a modular package, there shouldn't be any deny filters for name "perl"
         assertTrue(result.stream().noneMatch(f -> isDenyNameMatches(f, "perl")));
         // No override should exist for perl-5.26
@@ -275,7 +276,7 @@ public class DependencyResolverTest extends BaseTestCaseWithUser {
         ContentFilter filter = contentManager.createFilter("perl-5.24-filter", ALLOW, MODULE, criteria, user);
 
         List<ContentFilter> result = resolver.resolveFilters(singletonList(filter)).getFilters();
-        assertNotEmpty(result);
+        TestUtils.assertNotEmpty(result);
         // Filter out every "perl" in all sources (including perl-5.26)
         assertTrue(result.stream().anyMatch(f -> isDenyNameMatches(f, "perl")));
         // Override perl-5.24 to be in the target

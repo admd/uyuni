@@ -1,3 +1,10 @@
+<%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
 <%@ taglib uri="http://rhn.redhat.com/rhn" prefix="rhn" %>
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="http://struts.apache.org/tags-html" prefix="html" %>
@@ -26,7 +33,7 @@
                 <rl:csv dataset="pageList"
                     name="packageList"
                     exportColumns="id, nvrea, summary, provider"/>
-                <button type="submit" name="confirm" class="btn btn-danger">
+                <button type="submit" name="confirm" class="btn btn-danger" value="confirmremove">
                     <bean:message key='channel.jsp.package.confirmbutton'/>
                 </button>
             </div>

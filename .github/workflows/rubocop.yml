@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 SUSE LLC
+#
+# SPDX-License-Identifier: Apache-2.0
+
 name: RuboCop
 
 on:
@@ -5,6 +9,7 @@ on:
     paths:
       - '.github/workflows/rubocop.yml'
       - 'testsuite/features/**.rb'
+      - 'testsuite/ext-tools/**.rb'
       - 'testsuite/.rubocop.yml'
       - 'testsuite/.rubocop_todo.yml'
       - 'testsuite/Gemfile'
@@ -15,14 +20,14 @@ permissions:
 
 jobs:
   rubocop:
-
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
-    - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 #v5.0.0
-    - uses: ruby/setup-ruby@8aeb6ff8030dd539317f8e1769a044873b56ea71 #v1.268.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 #v1.346.0
       with:
-        ruby-version: '3.3'
+        ruby-version: '4.0'
 
     - name: Install and Run RuboCop
       run: |
@@ -30,4 +35,4 @@ jobs:
         gem install bundler
         bundle install
         bundle exec rubocop --version
-        bundle exec rubocop features/*
+        bundle exec rubocop features Rakefile ext-tools

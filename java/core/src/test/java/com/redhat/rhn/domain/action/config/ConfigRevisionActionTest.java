@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -21,24 +23,28 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.config.ConfigRevision;
 import com.redhat.rhn.domain.config.ConfigurationFactory;
 import com.redhat.rhn.domain.server.Server;
 import com.redhat.rhn.domain.server.ServerFactory;
 import com.redhat.rhn.domain.server.ServerFactoryTest;
 import com.redhat.rhn.domain.user.User;
+import com.redhat.rhn.testing.BaseTestCase;
 import com.redhat.rhn.testing.ConfigTestUtils;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.SaltTestCaseExtension;
 import com.redhat.rhn.testing.UserTestUtils;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.util.Date;
 
 /**
  * ConfigRevisionActionTest
  */
-public class ConfigRevisionActionTest extends RhnBaseTestCase {
+@ExtendWith(SaltTestCaseExtension.class)
+public class ConfigRevisionActionTest extends BaseTestCase {
 
     @Test
     public void testBeanMethods() {
@@ -79,14 +85,14 @@ public class ConfigRevisionActionTest extends RhnBaseTestCase {
     @Test
     public void testLookupConfigRevision() throws Exception {
         User user = UserTestUtils.createUser(this);
-        Action a = ActionFactoryTest.createAction(user, ActionFactory.TYPE_CONFIGFILES_DEPLOY);
+        Action a = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_CONFIGFILES_DEPLOY);
 
         assertNotNull(a);
         assertInstanceOf(ConfigAction.class, a);
         assertNotNull(a.getActionType());
 
         ConfigAction a2 = (ConfigAction) ActionFactoryTest.createAction(user,
-                          ActionFactory.TYPE_CONFIGFILES_DEPLOY);
+                          ActionTypeEnum.TYPE_CONFIGFILES_DEPLOY);
         ActionFactory.save(a2);
         ConfigRevisionAction cra = (ConfigRevisionAction)
             a2.getConfigRevisionActions().toArray()[0];

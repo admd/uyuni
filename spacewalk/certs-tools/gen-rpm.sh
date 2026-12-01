@@ -9,6 +9,8 @@
 # along with this software; if not, see
 # http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 #
+# SPDX-License-Identifier: GPL-2.0-only
+#
 # Red Hat trademarks are not licensed under GPLv2. No permission is
 # granted to use or replicate Red Hat trademarks that are incorporated
 # in this software or its documentation.
@@ -340,8 +342,8 @@ RPMOPTS="--define \"_topdir $RPM_BUILD_DIR\"\
  --define '_specdir     %{_topdir}'\
  --define '_rpmdir      %{_topdir}'\
  --define '_srcrpmdir   %{_topdir}'\
- --define '_source_filedigest_algorithm md5'\
- --define '_binary_filedigest_algorithm md5'\
+ --define '_source_filedigest_algorithm 8'\
+ --define '_binary_filedigest_algorithm 8'\
  --define '_source_payload nil'\
  --define '_binary_payload nil'\
  "

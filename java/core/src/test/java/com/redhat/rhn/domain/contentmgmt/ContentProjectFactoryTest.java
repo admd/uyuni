@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -33,6 +35,7 @@ import com.redhat.rhn.domain.channel.Channel;
 import com.redhat.rhn.domain.channel.ChannelFactory;
 import com.redhat.rhn.domain.channel.ChannelFactoryTest;
 import com.redhat.rhn.domain.channel.ClonedChannel;
+import com.redhat.rhn.domain.kickstart.KickstartTestUtils;
 import com.redhat.rhn.domain.kickstart.KickstartableTreeTest;
 import com.redhat.rhn.domain.org.Org;
 import com.redhat.rhn.domain.org.OrgFactory;
@@ -59,11 +62,10 @@ public class ContentProjectFactoryTest extends BaseTestCaseWithUser {
 
     private ContentManager contentManager;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         contentManager = new ContentManager();
+        KickstartTestUtils.setupTestConfiguration(user);
     }
 
     @Test
@@ -514,15 +516,15 @@ public class ContentProjectFactoryTest extends BaseTestCaseWithUser {
 
         List<EnvironmentTarget> targetsDev = envdev.getTargets();
         assertEquals(2, targetsDev.size());
-        assertContains(targetsDev, target);
-        assertContains(targetsDev, target2);
+        TestUtils.assertContains(targetsDev, target);
+        TestUtils.assertContains(targetsDev, target2);
 
         Channel channel3 = ChannelTestUtils.createBaseChannel(user);
         SoftwareEnvironmentTarget target3 = new SoftwareEnvironmentTarget(envtest, channel3);
         envtest.addTarget(target3);
         List<EnvironmentTarget> targetsTest = envtest.getTargets();
         assertEquals(1, targetsTest.size());
-        assertContains(targetsTest, target3);
+        TestUtils.assertContains(targetsTest, target3);
     }
 
     /**

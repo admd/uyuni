@@ -1,4 +1,72 @@
 -------------------------------------------------------------------
+Tue Nov 24 13:49:46 CET 2026 - antonio.garofalo@suse.com
+
+- version 5.3.5
+  * Remove unused ISSv1 variable ISS_PARENT
+  * Automate CA certificate update on start.
+  * Do not set `pam_auth_service` in `rhn.conf` on container start
+  * Write the global key `default_mail_from` instead of
+    `web.default_mail_from` into `rhn.conf`
+  * Wait for DB in "90-pgsqlFinalize.sh" (bsc#1287172)
+  * Fix healthcheck on long DB reindexing
+  * Fix /tmp SELinux denials on Kubernetes with the Uyuni image
+
+-------------------------------------------------------------------
+Fri Oct 09 15:49:54 CEST 2026 - marina.latini@suse.com
+
+- version 5.3.4
+  * Create reduced SBOM filesize of containers
+
+-------------------------------------------------------------------
+Thu Oct 08 01:10:50 CEST 2026 - marina.latini@suse.com
+
+- version 5.3.3
+  * Add pqcverification-zypp-plugin for post-quantum cryptography
+    for reposync
+  * Remove salt-call from server image healthcheck (bsc#1276498)
+  * Disable internal DB SSL on every container start
+    (bsc#1260806, bsc#1277589)
+  * Fix error handling at buildtime
+  * Ensure GPG directories are accessible by tomcat
+  * Increase start-period (bsc#1271124)
+  * Check disk space on startup
+  * Use correct healthcheck cmd (bsc#1273144)
+  * Drop javamail from the server Dockerfile
+  * Add /var/spacewalk/pqkeys directory for PQC support
+  * Add missing BuildName tag
+
+-------------------------------------------------------------------
+Mon Aug 10 11:47:29 CEST 2026 - marina.latini@suse.com
+
+- version 5.3.2
+  * Detect an existing cgroup2 mount by filesystem type,
+    not mountpoint.
+
+-------------------------------------------------------------------
+Thu Aug 06 12:29:20 CEST 2026 - antonio.garofalo@suse.com
+
+- version 5.3.1
+  * Tolerate an already mounted /sys/fs/cgroup in the entrypoint, so
+    the server container starts on hosts where the container runtime
+    premounts the cgroup filesystem
+  * Add a README file for artifacthub to display
+  * Bump version to 5.3.0
+
+-------------------------------------------------------------------
+Fri Jun 26 14:43:50 CEST 2026 - michael.calmer@suse.com
+
+- version 5.2.14
+  * Regenerate the OS image trusted CA RPM when the server CA changes
+    (bsc#1268892)
+
+-------------------------------------------------------------------
+Wed Jun 17 15:01:14 CEST 2026 - michael.calmer@suse.com
+
+- version 5.2.13
+  * Image rebuilt to the newest version with updated dependencies
+    for SUSE Multi-Linux Manager 5.2.0
+
+-------------------------------------------------------------------
 Wed May 27 16:45:31 CEST 2026 - michael.calmer@suse.com
 
 - version 5.2.12

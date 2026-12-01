@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -123,7 +125,7 @@ public class ActionType implements Serializable {
     /**
      * @return return maintenance mode only
      */
-    public boolean isMaintenancemodeOnly() {
+    public boolean isMaintenanceModeOnly() {
         return maintenancemodeOnly;
     }
 
@@ -150,7 +152,7 @@ public class ActionType implements Serializable {
                                   .append(this.getTriggersnapshot(),
                                           other.getTriggersnapshot())
                                   .append(this.getUnlockedonly(), other.getUnlockedonly())
-                                  .append(this.isMaintenancemodeOnly(), other.isMaintenancemodeOnly())
+                                  .append(this.isMaintenanceModeOnly(), other.isMaintenanceModeOnly())
                                   .isEquals();
     }
 
@@ -173,33 +175,7 @@ public class ActionType implements Serializable {
                                     .append(getLabel())
                                     .append(getTriggersnapshot())
                                     .append(getUnlockedonly())
-                                    .append(isMaintenancemodeOnly())
+                                    .append(isMaintenanceModeOnly())
                                     .toHashCode();
-    }
-
-    /**
-     * Returns a name string from an Action type
-     * @return a name
-     */
-    public String getPackageActionName() {
-        if (equals(ActionFactory.TYPE_PACKAGES_REMOVE)) {
-            return "Package Removal";
-        }
-        else if (equals(ActionFactory.TYPE_PACKAGES_UPDATE)) {
-            return "Package Install/Upgrade";
-        }
-        else if (equals(ActionFactory.TYPE_PACKAGES_VERIFY)) {
-            return "Package Verify";
-        }
-        else if (equals(ActionFactory.TYPE_PACKAGES_REFRESH_LIST)) {
-            return "Package List Refresh";
-        }
-        else if (equals(ActionFactory.TYPE_PACKAGES_DELTA)) {
-            return "Package Synchronization";
-        }
-        else if (equals(ActionFactory.TYPE_PACKAGES_LOCK)) {
-            return "Lock packages";
-        }
-        return "";
     }
 }

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -30,6 +32,7 @@ import com.redhat.rhn.common.util.FileUtils;
 import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.server.ServerAction;
 import com.redhat.rhn.domain.action.server.ServerActionTest;
 import com.redhat.rhn.domain.role.RoleFactory;
@@ -83,10 +86,8 @@ public class MaintenanceManagerTest extends BaseTestCaseWithUser {
     private static final String EXCHANGE_MULTI2_ICS = "maintenance-windows-multi-exchange-2.ics";
     private static final String EXCHANGE_MULTI3_ICS = "maintenance-windows-multi-exchange-3.ics";
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         user.addPermanentRole(RoleFactory.ORG_ADMIN);
         user = TestUtils.saveAndFlush(user);
     }
@@ -98,7 +99,7 @@ public class MaintenanceManagerTest extends BaseTestCaseWithUser {
 
         List<String> names = mm.listScheduleNamesByUser(user);
         assertEquals(1, names.size());
-        assertContains(names, "test server");
+        TestUtils.assertContains(names, "test server");
 
         Optional<MaintenanceSchedule> dbScheduleOpt = mm.lookupScheduleByUserAndName(user, "test server");
         assertNotNull(dbScheduleOpt.orElse(null));
@@ -121,7 +122,7 @@ public class MaintenanceManagerTest extends BaseTestCaseWithUser {
 
         List<String> labels = mm.listCalendarLabelsByUser(user);
         assertEquals(1, labels.size());
-        assertContains(labels, "testcalendar");
+        TestUtils.assertContains(labels, "testcalendar");
 
         Optional<MaintenanceCalendar> dbCalOpt = mm.lookupCalendarByUserAndLabel(user, "testcalendar");
         assertNotNull(dbCalOpt.orElse(null));
@@ -145,7 +146,7 @@ public class MaintenanceManagerTest extends BaseTestCaseWithUser {
 
         List<String> names = mm.listScheduleNamesByUser(user);
         assertEquals(1, names.size());
-        assertContains(names, "test server");
+        TestUtils.assertContains(names, "test server");
 
         Optional<MaintenanceSchedule> dbScheduleOpt = mm.lookupScheduleByUserAndName(user, "test server");
         assertNotNull(dbScheduleOpt.orElse(null));
@@ -290,17 +291,17 @@ public class MaintenanceManagerTest extends BaseTestCaseWithUser {
 
         // assign an action not tied to maintenance mode
         MaintenanceTestUtils.createActionForServerAt(
-                        user, ActionFactory.TYPE_HARDWARE_REFRESH_LIST, sys1, "2020-04-13T08:15:00+02:00");
+                        user, ActionTypeEnum.TYPE_HARDWARE_REFRESH_LIST, sys1, "2020-04-13T08:15:00+02:00");
         assertEquals(1, mm.assignScheduleToSystems(user, schedule, Set.of(sys1.getId()), false));
 
         // assign maintenance window affected action inside a maintenance window
         MaintenanceTestUtils
-                .createActionForServerAt(user, ActionFactory.TYPE_APPLY_STATES, sys1, "2020-07-27T09:00:00+02:00");
+                .createActionForServerAt(user, ActionTypeEnum.TYPE_APPLY_STATES, sys1, "2020-07-27T09:00:00+02:00");
         assertEquals(1, mm.assignScheduleToSystems(user, schedule, Set.of(sys1.getId()), false));
 
         // assign an offending action to one system
         MaintenanceTestUtils
-                .createActionForServerAt(user, ActionFactory.TYPE_APPLY_STATES, sys2, "2020-07-27T11:00:00+02:00");
+                .createActionForServerAt(user, ActionTypeEnum.TYPE_APPLY_STATES, sys2, "2020-07-27T11:00:00+02:00");
 
         assertExceptionThrown(
                 () -> mm.assignScheduleToSystems(user, schedule, Set.of(sys1.getId(), sys2.getId()), false),
@@ -367,7 +368,7 @@ public class MaintenanceManagerTest extends BaseTestCaseWithUser {
 
         Server server = ServerTestUtils.createTestSystem(user);
 
-        Action action = ActionFactoryTest.createAction(user, ActionFactory.TYPE_ERRATA);
+        Action action = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_ERRATA);
         ZonedDateTime start = ZonedDateTime.parse("2020-04-21T09:00:00+02:00", DateTimeFormatter.ISO_OFFSET_DATE_TIME);
         action.setEarliestAction(Date.from(start.toInstant()));
 
@@ -417,18 +418,18 @@ public class MaintenanceManagerTest extends BaseTestCaseWithUser {
 
         //sapAction1
         MaintenanceTestUtils.createActionForServerAt(
-                user, ActionFactory.TYPE_ERRATA, sapServer, "2020-04-13T08:15:00+02:00"); //moved
+                user, ActionTypeEnum.TYPE_ERRATA, sapServer, "2020-04-13T08:15:00+02:00"); //moved
         Action sapActionEx = MaintenanceTestUtils.createActionForServerAt(
-                user, ActionFactory.TYPE_HARDWARE_REFRESH_LIST, sapServer, "2020-04-13T08:15:00+02:00"); //moved
+                user, ActionTypeEnum.TYPE_HARDWARE_REFRESH_LIST, sapServer, "2020-04-13T08:15:00+02:00"); //moved
         Action sapAction2 = MaintenanceTestUtils.createActionForServerAt(
-                user, ActionFactory.TYPE_ERRATA, sapServer, "2020-04-27T08:15:00+02:00"); //stay
+                user, ActionTypeEnum.TYPE_ERRATA, sapServer, "2020-04-27T08:15:00+02:00"); //stay
         Action coreAction1 = MaintenanceTestUtils.createActionForServerAt(
-                user, ActionFactory.TYPE_ERRATA, coreServer, "2020-04-30T09:15:00+02:00"); //stay
+                user, ActionTypeEnum.TYPE_ERRATA, coreServer, "2020-04-30T09:15:00+02:00"); //stay
         Action coreActionEx = MaintenanceTestUtils.createActionForServerAt(
-                user, ActionFactory.TYPE_HARDWARE_REFRESH_LIST, coreServer, "2020-05-21T09:15:00+02:00"); //moved
+                user, ActionTypeEnum.TYPE_HARDWARE_REFRESH_LIST, coreServer, "2020-05-21T09:15:00+02:00"); //moved
         //coreAction2
         MaintenanceTestUtils.createActionForServerAt(
-                user, ActionFactory.TYPE_ERRATA, coreServer, "2020-05-21T09:15:00+02:00"); //moved
+                user, ActionTypeEnum.TYPE_ERRATA, coreServer, "2020-05-21T09:15:00+02:00"); //moved
 
         List sapActionsBefore = ActionFactory.listActionsForServer(user, sapServer);
         List coreActionsBefore = ActionFactory.listActionsForServer(user, coreServer);
@@ -494,18 +495,18 @@ public class MaintenanceManagerTest extends BaseTestCaseWithUser {
         // Action Chain which start inside of the window, but has parts outside of the window
         // Expected Result: No change
         Action sapAction1 = MaintenanceTestUtils.createActionForServerAt(
-                user, ActionFactory.TYPE_ERRATA, sapServer, "2020-04-27T09:59:00+02:00"); //stay (MW end at 10am)
+                user, ActionTypeEnum.TYPE_ERRATA, sapServer, "2020-04-27T09:59:00+02:00"); //stay (MW end at 10am)
         Action sapAction2 = MaintenanceTestUtils.createActionForServerAt(
-                user, ActionFactory.TYPE_REBOOT, sapServer,
+                user, ActionTypeEnum.TYPE_REBOOT, sapServer,
                 "2020-04-27T10:01:00+02:00", sapAction1); //stay (MW end at 10am)
 
         // Action Chain which start with an action not tied to a maintenance window
         // Expected Result: Cancel all Actions
         Action sapAction3 = MaintenanceTestUtils.createActionForServerAt(
-                user, ActionFactory.TYPE_HARDWARE_REFRESH_LIST, sapServer, "2020-04-13T09:59:00+02:00"); //moved
+                user, ActionTypeEnum.TYPE_HARDWARE_REFRESH_LIST, sapServer, "2020-04-13T09:59:00+02:00"); //moved
         //sapAction4
         MaintenanceTestUtils.createActionForServerAt(
-                user, ActionFactory.TYPE_ERRATA, sapServer, "2020-04-13T08:10:02+02:00", sapAction3); //moved
+                user, ActionTypeEnum.TYPE_ERRATA, sapServer, "2020-04-13T08:10:02+02:00", sapAction3); //moved
 
         List<Action> sapActionsBefore = ActionFactory.listActionsForServer(user, sapServer);
         assertEquals(4, sapActionsBefore.size());
@@ -513,17 +514,17 @@ public class MaintenanceManagerTest extends BaseTestCaseWithUser {
         // Action Chain which is inside of a Window but the window gets moved.
         // Expected Result: Cancel all Actions
         Action coreAction1 = MaintenanceTestUtils.createActionForServerAt(
-                user, ActionFactory.TYPE_ERRATA, coreServer, "2020-05-21T09:15:00+02:00"); //moved
+                user, ActionTypeEnum.TYPE_ERRATA, coreServer, "2020-05-21T09:15:00+02:00"); //moved
         //coreAction2
         MaintenanceTestUtils.createActionForServerAt(
-                user, ActionFactory.TYPE_REBOOT, coreServer, "2020-05-21T09:16:00+02:00", coreAction1); //moved
+                user, ActionTypeEnum.TYPE_REBOOT, coreServer, "2020-05-21T09:16:00+02:00", coreAction1); //moved
 
         // Action Chain which start with an action not tied to a maintenance window
         // Expected Result: No change
         Action coreAction3 = MaintenanceTestUtils.createActionForServerAt(
-                user, ActionFactory.TYPE_HARDWARE_REFRESH_LIST, coreServer, "2020-04-30T11:59:30+02:00"); //stay
+                user, ActionTypeEnum.TYPE_HARDWARE_REFRESH_LIST, coreServer, "2020-04-30T11:59:30+02:00"); //stay
         Action coreAction4 = MaintenanceTestUtils.createActionForServerAt(
-                user, ActionFactory.TYPE_ERRATA, coreServer, "2020-04-30T13:01:00+02:00", coreAction3); //stay
+                user, ActionTypeEnum.TYPE_ERRATA, coreServer, "2020-04-30T13:01:00+02:00", coreAction3); //stay
 
         List<Action> coreActionsBefore = ActionFactory.listActionsForServer(user, coreServer);
         assertEquals(4, coreActionsBefore.size());
@@ -541,23 +542,23 @@ public class MaintenanceManagerTest extends BaseTestCaseWithUser {
         /* check results */
         List<Action> sapActionsAfter = ActionFactory.listActionsForServer(user, sapServer);
         assertEquals(2, sapActionsAfter.size()); // First chain should be unchanged, second should be removed.
-        assertContains(sapActionsAfter, sapAction1);
-        assertContains(sapActionsAfter, sapAction2);
+        TestUtils.assertContains(sapActionsAfter, sapAction1);
+        TestUtils.assertContains(sapActionsAfter, sapAction2);
 
         List<Action> coreActionsAfter = ActionFactory.listActionsForServer(user, coreServer);
-        assertContains(coreActionsAfter, coreAction3);
-        assertContains(coreActionsAfter, coreAction4);
+        TestUtils.assertContains(coreActionsAfter, coreAction3);
+        TestUtils.assertContains(coreActionsAfter, coreAction4);
         assertEquals(2, coreActionsAfter.size()); // First chain should be canceled, second stay
         assertEquals(2, upResult.size());
         for (RescheduleResult r : upResult) {
             if (r.getScheduleName().equals("SAP Maintenance Window")) {
                 assertEquals("Cancel", r.getStrategy());
-                assertContains(r.getActionsServers().get(sapAction3), sapServer);
+                TestUtils.assertContains(r.getActionsServers().get(sapAction3), sapServer);
                 // depending actions from a chain are not part of the result
             }
             else if (r.getScheduleName().equals("Core Server Window")) {
                 assertEquals("Cancel", r.getStrategy());
-                assertContains(r.getActionsServers().get(coreAction1), coreServer);
+                TestUtils.assertContains(r.getActionsServers().get(coreAction1), coreServer);
                 // depending actions from a chain are not part of the result
             }
         }
@@ -572,7 +573,7 @@ public class MaintenanceManagerTest extends BaseTestCaseWithUser {
             assertTrue(r.isSuccess());
             if (r.getScheduleName().equals("SAP Maintenance Window")) {
                 r.getActionsServers().keySet().forEach(a -> {
-                    assertEquals(ActionFactory.TYPE_ERRATA, a.getActionType());
+                    assertTrue(ActionTypeEnum.TYPE_ERRATA.equalsType(a.getActionType()));
 
                     assertEquals(sapAction1, a);
                     r.getActionsServers().get(a).forEach(s -> assertEquals(sapServer.getId(), s.getId()));
@@ -580,7 +581,7 @@ public class MaintenanceManagerTest extends BaseTestCaseWithUser {
             }
             else if (r.getScheduleName().equals("Core Server Window")) {
                 r.getActionsServers().keySet().forEach(a -> {
-                    assertEquals(ActionFactory.TYPE_HARDWARE_REFRESH_LIST, a.getActionType());
+                    assertTrue(ActionTypeEnum.TYPE_HARDWARE_REFRESH_LIST.equalsType(a.getActionType()));
 
                     assertEquals(coreAction3, a);
                     r.getActionsServers().get(a).forEach(s -> assertEquals(coreServer.getId(), s.getId()));

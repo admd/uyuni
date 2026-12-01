@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -369,19 +371,18 @@ public class CreateChannelCommand {
 
         // ensure child channel arch is compatible
         ChannelArch ca = affected.getChannelArch();
-        if (parent != null) {
-            List<Map<String, String>> compatibleArches = ChannelManager
-                    .compatibleChildChannelArches(parent.getChannelArch().getLabel());
-            Set<String> compatibleArchLabels = new HashSet<>();
 
-            for (Map<String, String> arch : compatibleArches) {
-                compatibleArchLabels.add(arch.get("label"));
-            }
+        List<Map<String, String>> compatibleArches = ChannelManager
+                .compatibleChildChannelArches(parent.getChannelArch().getLabel());
+        Set<String> compatibleArchLabels = new HashSet<>();
 
-            if (!compatibleArchLabels.contains(ca.getLabel())) {
-                throw new IllegalArgumentException(
-                        "Incompatible parent and child channel architectures");
-            }
+        for (Map<String, String> arch : compatibleArches) {
+            compatibleArchLabels.add(arch.get("label"));
+        }
+
+        if (!compatibleArchLabels.contains(ca.getLabel())) {
+            throw new IllegalArgumentException(
+                    "Incompatible parent and child channel architectures");
         }
 
         // man that's a lot of conditionals :) finally we do what

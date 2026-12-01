@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -31,7 +33,8 @@ import com.redhat.rhn.testing.ActionHelper;
 import com.redhat.rhn.testing.MockObjectTestCase;
 import com.redhat.rhn.testing.RhnMockHttpServletRequest;
 import com.redhat.rhn.testing.RhnMockHttpServletResponse;
-import com.redhat.rhn.testing.SaltTestCaseUtils;
+import com.redhat.rhn.testing.SaltTestCaseExtension;
+import com.redhat.rhn.testing.SaltTestRootPath;
 import com.redhat.rhn.testing.TestUtils;
 
 import org.apache.struts.action.ActionForward;
@@ -39,9 +42,9 @@ import org.apache.struts.action.ActionMapping;
 import org.apache.struts.action.DynaActionForm;
 import org.jmock.Expectations;
 import org.jmock.imposters.ByteBuddyClassImposteriser;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -49,19 +52,15 @@ import java.nio.file.Path;
 /**
  * AffectedSystemsActionTest
  */
-public class AffectedSystemsActionTest extends MockObjectTestCase implements SaltTestCaseUtils {
+@ExtendWith(SaltTestCaseExtension.class)
+public class AffectedSystemsActionTest extends MockObjectTestCase {
+
+    @SaltTestRootPath
     protected Path tmpSaltRoot;
 
     @BeforeEach
     public void setUp() throws IOException {
-        tmpSaltRoot = setupSaltConfigurationForTests();
-
         setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
-    }
-
-    @AfterEach
-    public void tearDown() throws Exception {
-        cleanupSaltConfiguration(tmpSaltRoot);
     }
 
     @Test

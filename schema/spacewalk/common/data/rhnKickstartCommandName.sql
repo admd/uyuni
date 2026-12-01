@@ -7,6 +7,8 @@
 -- FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
 -- along with this software; if not, see
 -- http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+--
+-- SPDX-License-Identifier: GPL-2.0-only
 -- 
 -- Red Hat trademarks are not licensed under GPLv2. No permission is
 -- granted to use or replicate Red Hat trademarks that are incorporated
@@ -77,7 +79,7 @@ insert into rhnKickstartCommandName (id, name, uses_arguments, sort_order, requi
 values (sequence_nextval('rhn_kscommandname_id_seq'), 'timezone', 'Y', 27, 'Y');
 
 insert into rhnKickstartCommandName (id, name, uses_arguments, sort_order, required)
-values (sequence_nextval('rhn_kscommandname_id_seq'), 'auth', 'Y', 28, 'Y');
+values (sequence_nextval('rhn_kscommandname_id_seq'), 'auth', 'Y', 28, 'N');
 
 insert into rhnKickstartCommandName (id, name, uses_arguments, sort_order, required)
 values (sequence_nextval('rhn_kscommandname_id_seq'), 'reboot', 'N', 31, 'N');

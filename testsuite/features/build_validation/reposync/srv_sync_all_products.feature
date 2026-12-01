@@ -1,16 +1,17 @@
 # Copyright 2017-2026 SUSE LLC
-# Licensed under the terms of the MIT license.
+# SPDX-License-Identifier: MIT
 
+@long_running
 Feature: Synchronize products in the products page of the Setup Wizard
 
   Scenario: Refresh SCC
     When I refresh SCC
 
-@sle12sp5_minion
+@sles12sp5_minion
   Scenario: Add SUSE Linux Enterprise Server 12 SP5
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "SUSE Linux Enterprise Server 12 SP5" as the filtered product description
     And I select "SUSE Linux Enterprise Server 12 SP5 x86_64" as a product
@@ -23,45 +24,16 @@ Feature: Synchronize products in the products page of the Setup Wizard
     And I wait until all synchronized channels for "sles12-sp5" have finished
 
 @uyuni
-@sle12sp5_minion
+@sles12sp5_minion
   Scenario: Add SUSE Linux Enterprise Server 12 SP5 Uyuni Client tools
     When I use spacewalk-common-channel to add channel "sles12-sp5-uyuni-client-devel" with arch "x86_64"
     And I wait until the channel "sles12-sp5-uyuni-client-devel-x86_64" has been synced
 
-@sle15sp3_minion
-  Scenario: Add SUSE Linux Enterprise Server 15 SP3
-    Given I am authorized for the "Admin" section
-    When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
-    And I wait until I do not see "Loading" text
-    And I enter "SUSE Linux Enterprise Server 15 SP3" as the filtered product description
-    And I select "SUSE Linux Enterprise Server 15 SP3 x86_64" as a product
-    Then I should see the "SUSE Linux Enterprise Server 15 SP3 x86_64" selected
-    When I open the sub-list of the product "SUSE Linux Enterprise Server 15 SP3 x86_64"
-    And I select "SUSE Linux Enterprise Server LTSS 15 SP3 x86_64" as a product
-    Then I should see the "SUSE Linux Enterprise Server LTSS 15 SP3 x86_64" selected
-    When I open the sub-list of the product "Basesystem Module 15 SP3 x86_64"
-    And I select "Desktop Applications Module 15 SP3 x86_64" as a product
-    Then I should see the "Desktop Applications Module 15 SP3 x86_64" selected
-    When I open the sub-list of the product "Desktop Applications Module 15 SP3 x86_64"
-    And I select "Development Tools Module 15 SP3 x86_64" as a product
-    Then I should see the "Development Tools Module 15 SP3 x86_64" selected
-    When I click the Add Product button
-    And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
-    And I wait until I see "SUSE Linux Enterprise Server 15 SP3 x86_64" product has been added
-    And I wait until all synchronized channels for "sles15-sp3" have finished
-
-@uyuni
-@sle15sp3_minion
-  Scenario: Add SUSE Linux Enterprise Server 15 SP3 Uyuni Client tools
-    When I use spacewalk-common-channel to add channel "sles15-sp3-devel-uyuni-client" with arch "x86_64"
-    And I wait until the channel "sles15-sp3-devel-uyuni-client-x86_64" has been synced
-
-@sle15sp4_minion
+@sles15sp4_minion
   Scenario: Add SUSE Linux Enterprise Server 15 SP4
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "SUSE Linux Enterprise Server 15 SP4" as the filtered product description
     And I select "SUSE Linux Enterprise Server 15 SP4 x86_64" as a product
@@ -84,7 +56,7 @@ Feature: Synchronize products in the products page of the Setup Wizard
     And I wait until all synchronized channels for "sles15-sp4" have finished
 
 @cloud
-@sle15sp4_minion
+@sles15sp4_minion
   Scenario: Add SUSE Linux Enterprise Server 15 SP4 Public Cloud channels
     When I add "sle-module-public-cloud15-sp4-pool-x86_64" channel
     And I wait until the channel "sle-module-public-cloud15-sp4-pool-x86_64" has been synced
@@ -92,16 +64,16 @@ Feature: Synchronize products in the products page of the Setup Wizard
     And I wait until the channel "sle-module-public-cloud15-sp4-updates-x86_64" has been synced
 
 @uyuni
-@sle15sp4_minion
+@sles15sp4_minion
   Scenario: Add SUSE Linux Enterprise Server 15 SP4 Uyuni Client tools
     When I use spacewalk-common-channel to add channel "sles15-sp4-devel-uyuni-client" with arch "x86_64"
     And I wait until the channel "sles15-sp4-devel-uyuni-client-x86_64" has been synced
 
-@sle15sp5_minion
+@sles15sp5_minion
   Scenario: Add SUSE Linux Enterprise Server 15 SP5
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "SUSE Linux Enterprise Server 15 SP5" as the filtered product description
     And I select "SUSE Linux Enterprise Server 15 SP5 x86_64" as a product
@@ -121,7 +93,7 @@ Feature: Synchronize products in the products page of the Setup Wizard
     And I wait until all synchronized channels for "sles15-sp5" have finished
 
 @cloud
-@sle15sp5_minion
+@sles15sp5_minion
   Scenario: Add SUSE Linux Enterprise Server 15 SP5 Public Cloud channels
     When I add "sle-module-public-cloud15-sp5-pool-x86_64" channel
     And I wait until the channel "sle-module-public-cloud15-sp5-pool-x86_64" has been synced
@@ -129,16 +101,16 @@ Feature: Synchronize products in the products page of the Setup Wizard
     And I wait until the channel "sle-module-public-cloud15-sp5-updates-x86_64" has been synced
 
 @uyuni
-@sle15sp5_minion
+@sles15sp5_minion
   Scenario: Add SUSE Linux Enterprise Server 15 SP5 Uyuni Client tools
     When I use spacewalk-common-channel to add channel "sles15-sp5-devel-uyuni-client" with arch "x86_64"
     And I wait until the channel "sles15-sp5-devel-uyuni-client-x86_64" has been synced
 
-@sle15sp6_minion
+@sles15sp6_minion
   Scenario: Add SUSE Linux Enterprise Server 15 SP6
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "SUSE Linux Enterprise Server 15 SP6" as the filtered product description
     And I select "SUSE Linux Enterprise Server 15 SP6 x86_64" as a product
@@ -158,7 +130,7 @@ Feature: Synchronize products in the products page of the Setup Wizard
     And I wait until all synchronized channels for "sles15-sp6" have finished
 
 @cloud
-@sle15sp6_minion
+@sles15sp6_minion
   Scenario: Add SUSE Linux Enterprise Server 15 SP6 Public Cloud channels
     When I add "sle-module-public-cloud15-sp6-pool-x86_64" channel
     And I wait until the channel "sle-module-public-cloud15-sp6-pool-x86_64" has been synced
@@ -166,13 +138,13 @@ Feature: Synchronize products in the products page of the Setup Wizard
     And I wait until the channel "sle-module-public-cloud15-sp6-updates-x86_64" has been synced
 
 @uyuni
-@sle15sp6_minion
+@sles15sp6_minion
   Scenario: Add SUSE Linux Enterprise Server 15 SP6 Uyuni Client tools
     When I use spacewalk-common-channel to add channel "sles15-sp6-devel-uyuni-client" with arch "x86_64"
     And I wait until the channel "sles15-sp6-devel-uyuni-client-x86_64" has been synced
 
 @cloud
-@sle15sp7_minion
+@sles15sp7_minion
   Scenario: Add SUSE Linux Enterprise Server 15 SP7 Public Cloud channels
     When I add "sle-module-public-cloud15-sp7-pool-x86_64" channel
     And I wait until the channel "sle-module-public-cloud15-sp7-pool-x86_64" has been synced
@@ -180,16 +152,16 @@ Feature: Synchronize products in the products page of the Setup Wizard
     And I wait until the channel "sle-module-public-cloud15-sp7-updates-x86_64" has been synced
 
 @uyuni
-@sle15sp7_minion
+@sles15sp7_minion
   Scenario: Add SUSE Linux Enterprise Server 15 SP7 Uyuni Client tools
     When I use spacewalk-common-channel to add channel "sles15-sp7-devel-uyuni-client" with arch "x86_64"
     And I wait until the channel "sles15-sp7-devel-uyuni-client-x86_64" has been synced
 
-@sle160_minion
+@sles160_minion
   Scenario: Add SUSE Linux Enterprise Server 16.0
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "SUSE Linux Enterprise Server 16.0" as the filtered product description
     And I wait until I see "SUSE Linux Enterprise Server 16.0 x86_64" text
@@ -201,66 +173,140 @@ Feature: Synchronize products in the products page of the Setup Wizard
     And I wait until I see "SUSE Linux Enterprise Server 16.0 x86_64" product has been added
     And I wait until all synchronized channels for "sles16" have finished
 
+@sles161_minion
+  Scenario: Add SUSE Linux Enterprise Server 16.1
+    Given I am authorized for the "Admin" section
+    When I follow the left menu "Admin > Setup Wizard > Products"
+    And I wait until I do not see "currently running" text, refreshing the page
+    And I wait until I do not see "Loading" text
+    And I enter "SUSE Linux Enterprise Server 16.1" as the filtered product description
+    And I wait until I see "SUSE Linux Enterprise Server 16.1 x86_64" text
+    And I open the sub-list of the product "SUSE Linux Enterprise Server 16.1 x86_64"
+    When I select "SUSE Linux Enterprise Server 16.1 x86_64" as a product
+    Then I should see the "SUSE Linux Enterprise Server 16.1 x86_64" selected
+    When I click the Add Product button
+    And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
+    And I wait until I see "SUSE Linux Enterprise Server 16.1 x86_64" product has been added
+    And I wait until all synchronized channels for "sles161" have finished
+
 @uyuni
-@sle160_minion
+@sles160_minion
   Scenario: Add SUSE Linux Enterprise Server 16.0 Uyuni Client tools
-    When I use spacewalk-common-channel to add channel "sles16-devel-uyuni-client" with arch "x86_64"
-    And I wait until the channel "sles16-devel-uyuni-client-x86_64" has been synced
+    When I use spacewalk-common-channel to add channel "sles16-0-devel-uyuni-client" with arch "x86_64"
+    And I wait until the channel "sles16-0-devel-uyuni-client-x86_64" has been synced
 
-@susemanager
-@slemicro52_minion
-  Scenario: Add SUSE Linux Enterprise Micro 5.2
+@slesforsap15sp5_minion
+  Scenario: Add SUSE Linux Enterprise Server for SAP Applications 15 SP5
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
-    And I enter "SUSE Linux Enterprise Micro 5.2" as the filtered product description
-    And I select "SUSE Linux Enterprise Micro 5.2 x86_64" as a product
-    Then I should see the "SUSE Linux Enterprise Micro 5.2 x86_64" selected
-    When I open the sub-list of the product "SUSE Linux Enterprise Micro 5.2 x86_64"
-    And I open the sub-list of the product "SUSE Multi-Linux Manager Client Tools for SLE Micro 5 x86_64"
-    And I select "SUSE Multi-Linux Manager Beta Client Tools for SLE Micro 5 x86_64 (BETA)" as a product
-    Then I should see the "SUSE Multi-Linux Manager Beta Client Tools for SLE Micro 5 x86_64 (BETA)" selected
+    And I enter "SUSE Linux Enterprise Server for SAP Applications 15 SP5" as the filtered product description
+    And I select "SUSE Linux Enterprise Server for SAP Applications 15 SP5 x86_64" as a product
+    Then I should see the "SUSE Linux Enterprise Server for SAP Applications 15 SP5 x86_64" selected
+    When I open the sub-list of the product "SUSE Linux Enterprise Server for SAP Applications 15 SP5 x86_64"
+    And I open the sub-list of the product "Basesystem Module 15 SP5 x86_64"
+    And I select "Desktop Applications Module 15 SP5 x86_64" as a product
+    Then I should see the "Desktop Applications Module 15 SP5 x86_64" selected
+    When I open the sub-list of the product "Desktop Applications Module 15 SP5 x86_64"
+    And I select "Development Tools Module 15 SP5 x86_64" as a product
+    Then I should see the "Development Tools Module 15 SP5 x86_64" selected
     When I click the Add Product button
     And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
-    And I wait until I see "SUSE Linux Enterprise Micro 5.2 x86_64" product has been added
-    And I wait until all synchronized channels for "suse-microos-5.2" have finished
+    And I wait until I see "SUSE Linux Enterprise Server for SAP Applications 15 SP5 x86_64" product has been added
+    And I wait until all synchronized channels for "slesforsap15-sp5" have finished
 
-@uyuni
-@slemicro52_minion
-  Scenario: Add SUSE Linux Enterprise Micro 5.2
+@slesforsap15sp6_minion
+  Scenario: Add SUSE Linux Enterprise Server for SAP Applications 15 SP6
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
-    And I enter "SUSE Linux Enterprise Micro 5.2" as the filtered product description
-    And I select "SUSE Linux Enterprise Micro 5.2 x86_64" as a product
-    Then I should see the "SUSE Linux Enterprise Micro 5.2 x86_64" selected
+    And I enter "SUSE Linux Enterprise Server for SAP Applications 15 SP6" as the filtered product description
+    And I select "SUSE Linux Enterprise Server for SAP Applications 15 SP6 x86_64" as a product
+    Then I should see the "SUSE Linux Enterprise Server for SAP Applications 15 SP6 x86_64" selected
+    When I open the sub-list of the product "SUSE Linux Enterprise Server for SAP Applications 15 SP6 x86_64"
+    And I open the sub-list of the product "Basesystem Module 15 SP6 x86_64"
+    And I select "Desktop Applications Module 15 SP6 x86_64" as a product
+    Then I should see the "Desktop Applications Module 15 SP6 x86_64" selected
+    When I open the sub-list of the product "Desktop Applications Module 15 SP6 x86_64"
+    And I select "Development Tools Module 15 SP6 x86_64" as a product
+    Then I should see the "Development Tools Module 15 SP6 x86_64" selected
     When I click the Add Product button
     And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
-    And I wait until I see "SUSE Linux Enterprise Micro 5.2 x86_64" product has been added
-    And I wait until all synchronized channels for "suse-microos-5.2" have finished
+    And I wait until I see "SUSE Linux Enterprise Server for SAP Applications 15 SP6 x86_64" product has been added
+    And I wait until all synchronized channels for "slesforsap15-sp6" have finished
 
-@uyuni
-@slemicro52_minion
-  Scenario: Add SUSE Linux Enterprise Micro 5.2 Uyuni Client tools
-    When I use spacewalk-common-channel to add channel "suse-microos-5.2-devel-uyuni-client" with arch "x86_64"
-    And I wait until the channel "suse-microos-5.2-devel-uyuni-client-x86_64" has been synced
+@slesforsap15sp7_minion
+  Scenario: Add SUSE Linux Enterprise Server for SAP Applications 15 SP7
+    Given I am authorized for the "Admin" section
+    When I follow the left menu "Admin > Setup Wizard > Products"
+    And I wait until I do not see "currently running" text, refreshing the page
+    And I wait until I do not see "Loading" text
+    And I enter "SUSE Linux Enterprise Server for SAP Applications 15 SP7" as the filtered product description
+    And I select "SUSE Linux Enterprise Server for SAP Applications 15 SP7 x86_64" as a product
+    Then I should see the "SUSE Linux Enterprise Server for SAP Applications 15 SP7 x86_64" selected
+    When I open the sub-list of the product "SUSE Linux Enterprise Server for SAP Applications 15 SP7 x86_64"
+    And I open the sub-list of the product "Basesystem Module 15 SP7 x86_64"
+    And I select "Desktop Applications Module 15 SP7 x86_64" as a product
+    Then I should see the "Desktop Applications Module 15 SP7 x86_64" selected
+    When I open the sub-list of the product "Desktop Applications Module 15 SP7 x86_64"
+    And I select "Development Tools Module 15 SP7 x86_64" as a product
+    Then I should see the "Development Tools Module 15 SP7 x86_64" selected
+    When I select "Containers Module 15 SP7 x86_64" as a product
+    Then I should see the "Containers Module 15 SP7 x86_64" selected
+    When I click the Add Product button
+    And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
+    And I wait until I see "SUSE Linux Enterprise Server for SAP Applications 15 SP7 x86_64" product has been added
+    And I wait until all synchronized channels for "slesforsap15-sp7" have finished
+
+@slesforsap160_minion
+  Scenario: Add SUSE Linux Enterprise Server for SAP applications 16.0
+    Given I am authorized for the "Admin" section
+    When I follow the left menu "Admin > Setup Wizard > Products"
+    And I wait until I do not see "currently running" text, refreshing the page
+    And I wait until I do not see "Loading" text
+    And I enter "SUSE Linux Enterprise Server for SAP applications 16.0" as the filtered product description
+    And I wait until I see "SUSE Linux Enterprise Server for SAP applications 16.0 x86_64" text
+    And I open the sub-list of the product "SUSE Linux Enterprise Server for SAP applications 16.0 x86_64"
+    When I select "SUSE Linux Enterprise Server for SAP applications 16.0 x86_64" as a product
+    Then I should see the "SUSE Linux Enterprise Server for SAP applications 16.0 x86_64" selected
+    When I click the Add Product button
+    And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
+    And I wait until I see "SUSE Linux Enterprise Server for SAP applications 16.0 x86_64" product has been added
+    And I wait until all synchronized channels for "slesforsap16" have finished
+
+@slesforsap161_minion
+  Scenario: Add SUSE Linux Enterprise Server for SAP applications 16.1
+    Given I am authorized for the "Admin" section
+    When I follow the left menu "Admin > Setup Wizard > Products"
+    And I wait until I do not see "currently running" text, refreshing the page
+    And I wait until I do not see "Loading" text
+    And I enter "SUSE Linux Enterprise Server for SAP applications 16.1" as the filtered product description
+    And I wait until I see "SUSE Linux Enterprise Server for SAP applications 16.1 x86_64" text
+    And I open the sub-list of the product "SUSE Linux Enterprise Server for SAP applications 16.1 x86_64"
+    When I select "SUSE Linux Enterprise Server for SAP applications 16.1 x86_64" as a product
+    Then I should see the "SUSE Linux Enterprise Server for SAP applications 16.1 x86_64" selected
+    When I click the Add Product button
+    And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
+    And I wait until I see "SUSE Linux Enterprise Server for SAP applications 16.1 x86_64" product has been added
+    And I wait until all synchronized channels for "slesforsap16.1" have finished
 
 @susemanager
 @slemicro53_minion
   Scenario: Add SUSE Linux Enterprise Micro 5.3
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "SUSE Linux Enterprise Micro 5.3" as the filtered product description
     And I select "SUSE Linux Enterprise Micro 5.3 x86_64" as a product
     Then I should see the "SUSE Linux Enterprise Micro 5.3 x86_64" selected
     When I open the sub-list of the product "SUSE Linux Enterprise Micro 5.3 x86_64"
-    And I open the sub-list of the product "SUSE Multi-Linux Manager Client Tools for SLE Micro 5 x86_64"
-    And I select "SUSE Multi-Linux Manager Beta Client Tools for SLE Micro 5 x86_64 (BETA)" as a product
-    Then I should see the "SUSE Multi-Linux Manager Beta Client Tools for SLE Micro 5 x86_64 (BETA)" selected
+    And I select "SUSE Multi-Linux Manager Client Tools for SLE Micro 5 x86_64" as a product
+    Then I should see the "SUSE Multi-Linux Manager Client Tools for SLE Micro 5 x86_64" selected
+    When I open the sub-list of the product "SUSE Multi-Linux Manager Client Tools for SLE Micro 5 x86_64" if present
+    And I select or deselect "SUSE Multi-Linux Manager Beta Client Tools for SLE Micro 5 x86_64 (BETA)" beta client tools
     When I click the Add Product button
     And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
     And I wait until I see "SUSE Linux Enterprise Micro 5.3 x86_64" product has been added
@@ -271,7 +317,7 @@ Feature: Synchronize products in the products page of the Setup Wizard
   Scenario: Add SUSE Linux Enterprise Micro 5.3
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "SUSE Linux Enterprise Micro 5.3" as the filtered product description
     And I select "SUSE Linux Enterprise Micro 5.3 x86_64" as a product
@@ -292,15 +338,16 @@ Feature: Synchronize products in the products page of the Setup Wizard
   Scenario: Add SUSE Linux Enterprise Micro 5.4
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "SUSE Linux Enterprise Micro 5.4" as the filtered product description
     And I select "SUSE Linux Enterprise Micro 5.4 x86_64" as a product
     Then I should see the "SUSE Linux Enterprise Micro 5.4 x86_64" selected
     When I open the sub-list of the product "SUSE Linux Enterprise Micro 5.4 x86_64"
-    And I open the sub-list of the product "SUSE Multi-Linux Manager Client Tools for SLE Micro 5 x86_64"
-    And I select "SUSE Multi-Linux Manager Beta Client Tools for SLE Micro 5 x86_64 (BETA)" as a product
-    Then I should see the "SUSE Multi-Linux Manager Beta Client Tools for SLE Micro 5 x86_64 (BETA)" selected
+    And I select "SUSE Multi-Linux Manager Client Tools for SLE Micro 5 x86_64" as a product
+    Then I should see the "SUSE Multi-Linux Manager Client Tools for SLE Micro 5 x86_64" selected
+    When I open the sub-list of the product "SUSE Multi-Linux Manager Client Tools for SLE Micro 5 x86_64" if present
+    And I select or deselect "SUSE Multi-Linux Manager Beta Client Tools for SLE Micro 5 x86_64 (BETA)" beta client tools
     When I click the Add Product button
     And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
     And I wait until I see "SUSE Linux Enterprise Micro 5.4 x86_64" product has been added
@@ -311,7 +358,7 @@ Feature: Synchronize products in the products page of the Setup Wizard
   Scenario: Add SUSE Linux Enterprise Micro 5.4
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "SUSE Linux Enterprise Micro 5.4" as the filtered product description
     And I select "SUSE Linux Enterprise Micro 5.4 x86_64" as a product
@@ -332,15 +379,16 @@ Feature: Synchronize products in the products page of the Setup Wizard
   Scenario: Add SUSE Linux Enterprise Micro 5.5
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "SUSE Linux Enterprise Micro 5.5" as the filtered product description
     And I select "SUSE Linux Enterprise Micro 5.5 x86_64" as a product
     Then I should see the "SUSE Linux Enterprise Micro 5.5 x86_64" selected
     When I open the sub-list of the product "SUSE Linux Enterprise Micro 5.5 x86_64"
-    And I open the sub-list of the product "SUSE Multi-Linux Manager Client Tools for SLE Micro 5 x86_64"
-    And I select "SUSE Multi-Linux Manager Beta Client Tools for SLE Micro 5 x86_64 (BETA)" as a product
-    Then I should see the "SUSE Multi-Linux Manager Beta Client Tools for SLE Micro 5 x86_64 (BETA)" selected
+    And I select "SUSE Multi-Linux Manager Client Tools for SLE Micro 5 x86_64" as a product
+    Then I should see the "SUSE Multi-Linux Manager Client Tools for SLE Micro 5 x86_64" selected
+    When I open the sub-list of the product "SUSE Multi-Linux Manager Client Tools for SLE Micro 5 x86_64" if present
+    And I select or deselect "SUSE Multi-Linux Manager Beta Client Tools for SLE Micro 5 x86_64 (BETA)" beta client tools
     When I click the Add Product button
     And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
     And I wait until I see "SUSE Linux Enterprise Micro 5.5 x86_64" product has been added
@@ -351,7 +399,7 @@ Feature: Synchronize products in the products page of the Setup Wizard
   Scenario: Add SUSE Linux Enterprise Micro 5.5
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "SUSE Linux Enterprise Micro 5.5" as the filtered product description
     And I select "SUSE Linux Enterprise Micro 5.5 x86_64" as a product
@@ -372,15 +420,16 @@ Feature: Synchronize products in the products page of the Setup Wizard
   Scenario: Add SUSE Linux Micro 6.0
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "SUSE Linux Micro 6.0" as the filtered product description
     And I select "SUSE Linux Micro 6.0 x86_64" as a product
     Then I should see the "SUSE Linux Micro 6.0 x86_64" selected
     When I open the sub-list of the product "SUSE Linux Micro 6.0 x86_64"
-    And I open the sub-list of the product "SUSE Multi-Linux Manager Client Tools for SUSE Linux Micro 6 x86_64"
-    And I select "SUSE Multi-Linux Manager Beta Client Tools for SUSE Linux Micro 6 x86_64 (BETA)" as a product
-    Then I should see the "SUSE Multi-Linux Manager Beta Client Tools for SUSE Linux Micro 6 x86_64 (BETA)" selected
+    And I select "SUSE Multi-Linux Manager Client Tools for SUSE Linux Micro 6 x86_64" as a product
+    Then I should see the "SUSE Multi-Linux Manager Client Tools for SUSE Linux Micro 6 x86_64" selected
+    When I open the sub-list of the product "SUSE Multi-Linux Manager Client Tools for SUSE Linux Micro 6 x86_64" if present
+    And I select or deselect "SUSE Multi-Linux Manager Beta Client Tools for SUSE Linux Micro 6 x86_64 (BETA)" beta client tools
     When I click the Add Product button
     And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
     And I wait until I see "SUSE Linux Micro 6.0 x86_64" product has been added
@@ -391,7 +440,7 @@ Feature: Synchronize products in the products page of the Setup Wizard
   Scenario: Add SUSE Linux Micro 6.0
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "SUSE Linux Micro 6.0" as the filtered product description
     And I select "SUSE Linux Micro 6.0 x86_64" as a product
@@ -412,15 +461,16 @@ Feature: Synchronize products in the products page of the Setup Wizard
   Scenario: Add SUSE Linux Micro 6.1
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "SUSE Linux Micro 6.1" as the filtered product description
     And I select "SUSE Linux Micro 6.1 x86_64" as a product
     Then I should see the "SUSE Linux Micro 6.1 x86_64" selected
     When I open the sub-list of the product "SUSE Linux Micro 6.1 x86_64"
-    And I open the sub-list of the product "SUSE Multi-Linux Manager Client Tools for SUSE Linux Micro 6 x86_64"
-    And I select "SUSE Multi-Linux Manager Beta Client Tools for SUSE Linux Micro 6 x86_64 (BETA)" as a product
-    Then I should see the "SUSE Multi-Linux Manager Beta Client Tools for SUSE Linux Micro 6 x86_64 (BETA)" selected
+    And I select "SUSE Multi-Linux Manager Client Tools for SUSE Linux Micro 6 x86_64" as a product
+    Then I should see the "SUSE Multi-Linux Manager Client Tools for SUSE Linux Micro 6 x86_64" selected
+    When I open the sub-list of the product "SUSE Multi-Linux Manager Client Tools for SUSE Linux Micro 6 x86_64" if present
+    And I select or deselect "SUSE Multi-Linux Manager Beta Client Tools for SUSE Linux Micro 6 x86_64 (BETA)" beta client tools
     When I click the Add Product button
     And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
     And I wait until I see "SUSE Linux Micro 6.1 x86_64" product has been added
@@ -431,7 +481,7 @@ Feature: Synchronize products in the products page of the Setup Wizard
   Scenario: Add SUSE Linux Micro 6.1
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "SUSE Linux Micro 6.1" as the filtered product description
     And I select "SUSE Linux Micro 6.1 x86_64" as a product
@@ -448,52 +498,70 @@ Feature: Synchronize products in the products page of the Setup Wizard
     And I wait until the channel "sl-micro-6.1-devel-uyuni-client-x86_64" has been synced
 
 @susemanager
-@opensuse156arm_minion
-  Scenario: Add openSUSE 15.6 for ARM
+@opensuse161arm_minion
+  Scenario: Add openSUSE 16.1 for ARM
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
-    And I enter "openSUSE Leap 15.6 aarch64" as the filtered product description
-    And I select "openSUSE Leap 15.6 aarch64" as a product
-    Then I should see the "openSUSE Leap 15.6 aarch64" selected
+    And I enter "openSUSE Leap 16.1 aarch64" as the filtered product description
+    And I select "openSUSE Leap 16.1 aarch64" as a product
+    Then I should see the "openSUSE Leap 16.1 aarch64" selected
     When I click the Add Product button
     And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
-    And I wait until I see "openSUSE Leap 15.6 aarch64" product has been added
-    And I wait until all synchronized channels for "leap15.6-aarch64" have finished
+    And I wait until I see "openSUSE Leap 16.1 aarch64" product has been added
+    And I wait until all synchronized channels for "leap16.1-aarch64" have finished
+
+# needed to test Leap 16.1 ARM to SLE 16.1 ARM migrations in BV
+@susemanager
+@opensuse161arm_minion
+  Scenario: Add SUSE Linux Enterprise Server 16.1 for ARM
+    Given I am authorized for the "Admin" section
+    When I follow the left menu "Admin > Setup Wizard > Products"
+    And I wait until I do not see "currently running" text, refreshing the page
+    And I wait until I do not see "Loading" text
+    And I enter "SUSE Linux Enterprise Server 16.1" as the filtered product description
+    And I wait until I see "SUSE Linux Enterprise Server 16.1 aarch64" text
+    And I open the sub-list of the product "SUSE Linux Enterprise Server 16.1 aarch64"
+    When I select "SUSE Linux Enterprise Server 16.1 aarch64" as a product
+    Then I should see the "SUSE Linux Enterprise Server 16.1 aarch64" selected
+    When I click the Add Product button
+    And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
+    And I wait until I see "SUSE Linux Enterprise Server 16.1 aarch64" product has been added
+    And I wait until all synchronized channels for "sles16.1-aarch64" have finished
 
 @uyuni
-@opensuse156arm_minion
-  Scenario: Add openSUSE 15.6 for ARM Uyuni Client tools
-    When I use spacewalk-common-channel to add all "leap15.6" channels with arch "aarch64"
-    And I wait until all synchronized channels for "leap15.6-aarch64" have finished
+@opensuse161arm_minion
+  Scenario: Add openSUSE 16.1 for ARM Uyuni Client tools
+    When I use spacewalk-common-channel to add all "leap16.1" channels with arch "aarch64"
+    And I wait until all synchronized channels for "leap16.1-aarch64" have finished
 
 @susemanager
-@opensuse160arm_minion
-  Scenario: Add openSUSE 16.0 for ARM
+@opensuse161ppc_minion
+  Scenario: Add openSUSE 16.1 for PowerPC
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
-    And I enter "openSUSE Leap 16.0 aarch64" as the filtered product description
-    And I select "openSUSE Leap 16.0 aarch64" as a product
-    Then I should see the "openSUSE Leap 16.0 aarch64" selected
+    And I enter "openSUSE Leap 16.1 ppc64le" as the filtered product description
+    And I select "openSUSE Leap 16.1 ppc64le" as a product
+    Then I should see the "openSUSE Leap 16.1 ppc64le" selected
     When I click the Add Product button
     And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
-    And I wait until I see "openSUSE Leap 16.0 aarch64" product has been added
-    And I wait until all synchronized channels for "leap16.0-aarch64" have finished
+    And I wait until I see "openSUSE Leap 16.1 ppc64le" product has been added
+    And I wait until all synchronized channels for "leap16.1-ppc64le" have finished
 
 @uyuni
-@opensuse160arm_minion
-  Scenario: Add openSUSE 16.0 for ARM Uyuni Client tools
-    When I use spacewalk-common-channel to add all "leap16.0" channels with arch "aarch64"
-    And I wait until all synchronized channels for "leap16.0-aarch64" have finished
+@opensuse161ppc_minion
+  Scenario: Add openSUSE 16.1 for PowerPC Uyuni Client tools
+    When I use spacewalk-common-channel to add all "leap16.1" channels with arch "ppc64le"
+    And I wait until all synchronized channels for "leap16.1-ppc64le" have finished
 
-@sle15sp5s390_minion
+@sles15sp5s390_minion
   Scenario: Add SUSE Linux Enterprise Server 15 SP5 for s390x
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "SUSE Linux Enterprise Server 15 SP5" as the filtered product description
     And I select "SUSE Linux Enterprise Server 15 SP5 s390x" as a product
@@ -504,7 +572,7 @@ Feature: Synchronize products in the products page of the Setup Wizard
     And I wait until all synchronized channels for "sles15-sp5-s390x" have finished
 
 @uyuni
-@sle15sp5s390_minion
+@sles15sp5s390_minion
   Scenario: Add SUSE Linux Enterprise Server 15 SP5 for s390x Uyuni Client tools
     When I use spacewalk-common-channel to add channel "sles15-sp5-devel-uyuni-client" with arch "s390x"
     And I wait until the channel "sles15-sp5-devel-uyuni-client-s390x" has been synced
@@ -514,7 +582,7 @@ Feature: Synchronize products in the products page of the Setup Wizard
   Scenario: Add Alma Linux 8
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "AlmaLinux 8" as the filtered product description
     And I select "AlmaLinux 8 x86_64" as a product
@@ -534,7 +602,7 @@ Feature: Synchronize products in the products page of the Setup Wizard
   Scenario: Add Alma Linux 9
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "AlmaLinux 9" as the filtered product description
     And I select "AlmaLinux 9 x86_64" as a product
@@ -554,7 +622,7 @@ Feature: Synchronize products in the products page of the Setup Wizard
   Scenario: Add Alma Linux 10
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "AlmaLinux 10" as the filtered product description
     And I select "AlmaLinux 10 x86_64" as a product
@@ -568,7 +636,7 @@ Feature: Synchronize products in the products page of the Setup Wizard
   Scenario: Add Amazon Linux 2023
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "Amazon Linux 2023" as the filtered product description
     And I select "Amazon Linux 2023 x86_64" as a product
@@ -584,11 +652,11 @@ Feature: Synchronize products in the products page of the Setup Wizard
     And I wait until all synchronized channels for "amazonlinux2023" have finished
 
 @susemanager
-@centos7_minion
-  Scenario: Add SUSE Liberty Linux 7 LTSS
+@centos7_or_rhel7_minion
+  Scenario: Add SUSE Liberty Linux 7 LTSS for CentOS 7 or RHEL 7
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "SUSE Liberty Linux LTSS 7" as the filtered product description
     And I select "SUSE Liberty Linux LTSS 7 x86_64" as a product
@@ -606,11 +674,11 @@ Feature: Synchronize products in the products page of the Setup Wizard
     And I wait until all synchronized channels for "sll-7-ltss" have finished
 
 @susemanager
-@liberty9_minion
-  Scenario: Add Liberty Linux 9 Base product
+@liberty9_or_rhel9_minion
+  Scenario: Add Liberty Linux 9 Base product for Liberty 9 or RHEL 9
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "RHEL and Liberty 9 Base" as the filtered product description
     And I select "RHEL and Liberty 9 Base" as a product
@@ -620,11 +688,11 @@ Feature: Synchronize products in the products page of the Setup Wizard
     And I wait until all synchronized channels for "el9" have finished
 
 @susemanager
-@liberty9_minion
-  Scenario: Add Liberty Linux 9
+@liberty9_or_rhel9_minion
+  Scenario: Add Liberty Linux 9 for Liberty 9 or RHEL 9
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "RHEL and Liberty 9 Base" as the filtered product description
     And I select "RHEL and Liberty 9 Base" as a product
@@ -637,11 +705,29 @@ Feature: Synchronize products in the products page of the Setup Wizard
     And I wait until all synchronized channels for "sll-9" have finished
 
 @susemanager
+@liberty10_or_rhel10_minion
+  Scenario: Add Liberty Linux 10 for Liberty 10 or RHEL 10
+    Given I am authorized for the "Admin" section
+    When I follow the left menu "Admin > Setup Wizard > Products"
+    And I wait until I do not see "currently running" text, refreshing the page
+    And I wait until I do not see "Loading" text
+    And I enter "RHEL and Liberty 10 Base" as the filtered product description
+    And I select "RHEL and Liberty 10 Base" as a product
+    Then I should see the "RHEL and Liberty 10 Base" selected
+    When I open the sub-list of the product "RHEL and Liberty 10 Base"
+    And I select "SUSE Liberty Linux 10 x86_64" as a product
+    Then I should see the "SUSE Liberty Linux 10 x86_64" selected
+    When I click the Add Product button
+    And I wait until I see "SUSE Liberty Linux 10 x86_64" product has been added
+    And I wait until all synchronized channels for "sll-10" have finished
+    And I wait until all synchronized channels for "el10" have finished
+
+@susemanager
 @oracle9_minion
   Scenario: Add Oracle Linux 9
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "Oracle Linux 9" as the filtered product description
     And I select "Oracle Linux 9 x86_64" as a product
@@ -661,7 +747,7 @@ Feature: Synchronize products in the products page of the Setup Wizard
   Scenario: Add Oracle Linux 10
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "Oracle Linux 10" as the filtered product description
     And I select "Oracle Linux 10 x86_64" as a product
@@ -670,25 +756,57 @@ Feature: Synchronize products in the products page of the Setup Wizard
     And I wait until I see "Oracle Linux 10 x86_64" product has been added
     And I wait until all synchronized channels for "oraclelinux10" have finished
 
-@rhel9_minion
-  Scenario: Add RHEL 9
+@susemanager
+@rhel7_minion
+  Scenario: Add RHEL 7
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
-    And I enter "RHEL and Liberty 9 Base" as the filtered product description
-    And I select "RHEL and Liberty 9 Base" as a product
-    Then I should see the "RHEL and Liberty 9 Base" selected
+    And I enter "RHEL7 Base x86_64" as the filtered product description
+    And I select "RHEL7 Base x86_64" as a product
+    Then I should see the "RHEL7 Base x86_64" selected
     When I click the Add Product button
-    And I wait until I see "RHEL and Liberty 9 Base" product has been added
-    And I wait until all synchronized channels for "el9" have finished
+    And I wait until I see "RHEL7 Base x86_64" product has been added
+    And I wait until all synchronized channels for "el7" have finished
+
+@susemanager
+@rhel8_minion
+  Scenario: Add RHEL 8
+    Given I am authorized for the "Admin" section
+    When I follow the left menu "Admin > Setup Wizard > Products"
+    And I wait until I do not see "currently running" text, refreshing the page
+    And I wait until I do not see "Loading" text
+    And I enter "RHEL and Liberty 8 Base" as the filtered product description
+    And I select "RHEL and Liberty 8 Base" as a product
+    Then I should see the "RHEL and Liberty 8 Base" selected
+    When I click the Add Product button
+    And I wait until I see "RHEL and Liberty 8 Base" product has been added
+    And I wait until all synchronized channels for "el8" have finished
+
+@susemanager
+@rhel8_minion
+  Scenario: Add SUSE Liberty Linux 8 as the migration target of RHEL 8
+    Given I am authorized for the "Admin" section
+    When I follow the left menu "Admin > Setup Wizard > Products"
+    And I wait until I do not see "currently running" text, refreshing the page
+    And I wait until I do not see "Loading" text
+    And I enter "RHEL and Liberty 8 Base" as the filtered product description
+    And I select "RHEL and Liberty 8 Base" as a product
+    Then I should see the "RHEL and Liberty 8 Base" selected
+    When I open the sub-list of the product "RHEL and Liberty 8 Base"
+    And I select "SUSE Liberty Linux 8 x86_64" as a product
+    Then I should see the "SUSE Liberty Linux 8 x86_64" selected
+    When I click the Add Product button
+    And I wait until I see "SUSE Liberty Linux 8 x86_64" product has been added
+    And I wait until all synchronized channels for "sll-8" have finished
 
 @susemanager
 @rocky8_minion
   Scenario: Add Rocky Linux 8
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "Rocky Linux 8" as the filtered product description
     And I select "Rocky Linux 8 x86_64" as a product
@@ -708,7 +826,7 @@ Feature: Synchronize products in the products page of the Setup Wizard
   Scenario: Add Rocky Linux 9
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "Rocky Linux 9" as the filtered product description
     And I select "Rocky Linux 9 x86_64" as a product
@@ -728,7 +846,7 @@ Feature: Synchronize products in the products page of the Setup Wizard
   Scenario: Add Rocky Linux 10
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "Rocky Linux 10" as the filtered product description
     And I select "Rocky Linux 10 x86_64" as a product
@@ -742,7 +860,7 @@ Feature: Synchronize products in the products page of the Setup Wizard
   Scenario: Add Ubuntu 22.04
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "Ubuntu 22.04" as the filtered product description
     And I select "Ubuntu 22.04" as a product
@@ -762,7 +880,7 @@ Feature: Synchronize products in the products page of the Setup Wizard
   Scenario: Add Ubuntu 24.04
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "Ubuntu 24.04" as the filtered product description
     And I select "Ubuntu 24.04" as a product
@@ -778,24 +896,48 @@ Feature: Synchronize products in the products page of the Setup Wizard
     And I wait until all synchronized channels for "ubuntu-2404" have finished
 
 @susemanager
-@debian12_minion
-  Scenario: Add Debian 12
+@ubuntu2604_minion
+  Scenario: Add Ubuntu 26.04
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
-    And I enter "Debian 12" as the filtered product description
-    And I select "Debian 12" as a product
-    Then I should see the "Debian 12" selected
+    And I enter "Ubuntu 26.04" as the filtered product description
+    And I select "Ubuntu 26.04" as a product
+    Then I should see the "Ubuntu 26.04" selected
+    When I open the sub-list of the product "Ubuntu 26.04"
+    Then I should see the "SUSE Multi-Linux Manager Client Tools for Ubuntu 2604 amd64" selected
     When I click the Add Product button
-    And I wait until I see "Debian 12" product has been added
-    And I wait until all synchronized channels for "debian-12" have finished
+    And I wait until I see "Ubuntu 26.04" product has been added
+    And I wait until all synchronized channels for "ubuntu-2604" have finished
 
-@uyuni
-@debian12_minion
-  Scenario: Add Debian 12
-    When I use spacewalk-common-channel to add all "debian-12" channels with arch "amd64-deb"
-    And I wait until all synchronized channels for "debian-12" have finished
+@susemanager
+@debian13_minion
+  Scenario: Add Debian 13
+    Given I am authorized for the "Admin" section
+    When I follow the left menu "Admin > Setup Wizard > Products"
+    And I wait until I do not see "currently running" text, refreshing the page
+    And I wait until I do not see "Loading" text
+    And I enter "Debian 13 amd64" as the filtered product description
+    And I select "Debian 13" as a product
+    Then I should see the "Debian 13" selected
+    When I click the Add Product button
+    And I wait until I see "Debian 13" product has been added
+    And I wait until all synchronized channels for "debian-13" have finished
+
+@susemanager
+@raspios13_minion
+  Scenario: Add Raspberry Pi OS 13
+    Given I am authorized for the "Admin" section
+    When I follow the left menu "Admin > Setup Wizard > Products"
+    And I wait until I do not see "currently running" text, refreshing the page
+    And I wait until I do not see "Loading" text
+    And I enter "Raspberry Pi OS 13" as the filtered product description
+    And I select "Raspberry Pi OS 13" as a product
+    Then I should see the "Raspberry Pi OS 13" selected
+    When I click the Add Product button
+    And I wait until I see "Raspberry Pi OS 13" product has been added
+    And I wait until all synchronized channels for "raspberrypios-13" have finished
 
 @uyuni
 @proxy
@@ -808,7 +950,7 @@ Feature: Synchronize products in the products page of the Setup Wizard
   Scenario: Add SUSE Linux Micro 6.2
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "SUSE Linux Micro 6.2" as the filtered product description
     And I wait until I see "SUSE Linux Micro 6.2 x86_64" text
@@ -828,11 +970,11 @@ Feature: Synchronize products in the products page of the Setup Wizard
     And I wait until the channel "sl-micro-6.2-devel-uyuni-client-x86_64" has been synced
 
 @susemanager
-@run_if_proxy_not_transactional_or_sles15sp7_minion
+@run_if_proxy_not_transactional_or_sles15sp7_minion_or_monitoring_server
   Scenario: Add SUSE Linux Enterprise Server 15 SP7
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "SUSE Linux Enterprise Server 15 SP7" as the filtered product description
     And I wait until I see "SUSE Linux Enterprise Server 15 SP7 x86_64" text
@@ -867,16 +1009,16 @@ Feature: Synchronize products in the products page of the Setup Wizard
   Scenario: Add SUSE Manager Proxy Extension 5.2 on top of SUSE Linux Enterprise Micro 6.2
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
-    And I enter "SUSE Multi-Linux Manager Proxy Extension 5.2 x86_64 (BETA)" as the filtered product description
+    And I enter "SUSE Multi-Linux Manager Proxy Extension 5.2 x86_64" as the filtered product description
     Then I should see the "SUSE Linux Micro 6.2 x86_64" selected
     When I open the sub-list of the product "SUSE Linux Micro 6.2 x86_64"
-    And I select "SUSE Multi-Linux Manager Proxy Extension 5.2 x86_64 (BETA)" as a product
-    Then I should see the "SUSE Multi-Linux Manager Proxy Extension 5.2 x86_64 (BETA)" selected
+    And I select "SUSE Multi-Linux Manager Proxy Extension 5.2 x86_64" as a product
+    Then I should see the "SUSE Multi-Linux Manager Proxy Extension 5.2 x86_64" selected
     When I click the Add Product button
     And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
-    And I wait until I see "SUSE Multi-Linux Manager Proxy Extension 5.2 x86_64 (BETA)" product has been added
+    And I wait until I see "SUSE Multi-Linux Manager Proxy Extension 5.2 x86_64" product has been added
     And I wait until all synchronized channels for "suse-multi-linux-manager-proxy-52" have finished
 
 @uyuni
@@ -888,22 +1030,22 @@ Feature: Synchronize products in the products page of the Setup Wizard
 @susemanager
 @proxy
 @skip_if_transactional_server
-  Scenario: Add SUSE Multi-Linux Manager Proxy Extension 5.1 on top of SUSE Linux Enterprise Server 15 SP7
+  Scenario: Add SUSE Multi-Linux Manager Proxy Extension 5.2 on top of SUSE Linux Enterprise Server 15 SP7
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
-    And I enter "SUSE Multi-Linux Manager Proxy Extension for SLE 5.1 x86_64" as the filtered product description
+    And I enter "SUSE Multi-Linux Manager Proxy Extension for SLE 5.2 x86_64" as the filtered product description
     When I open the sub-list of the product "SUSE Linux Enterprise Server 15 SP7 x86_64"
     And I open the sub-list of the product "Basesystem Module 15 SP7 x86_64"
     And I select "Containers Module 15 SP7 x86_64" as a product
     Then I should see the "Containers Module 15 SP7 x86_64" selected
     When I open the sub-list of the product "Containers Module 15 SP7 x86_64"
-    And I select "SUSE Multi-Linux Manager Proxy Extension for SLE 5.1 x86_64" as a product
-    Then I should see the "SUSE Multi-Linux Manager Proxy Extension for SLE 5.1 x86_64" selected
+    And I select "SUSE Multi-Linux Manager Proxy Extension for SLE 5.2 x86_64" as a product
+    Then I should see the "SUSE Multi-Linux Manager Proxy Extension for SLE 5.2 x86_64" selected
     When I click the Add Product button
     And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
-    And I wait until all synchronized channels for "suse-multi-linux-manager-proxy-51-sp7" have finished
+    And I wait until all synchronized channels for "suse-multi-linux-manager-proxy-52-sp7" have finished
 
 @susemanager
 @proxy
@@ -911,35 +1053,35 @@ Feature: Synchronize products in the products page of the Setup Wizard
   Scenario: Add SUSE Multi-Linux Manager Retail Branch Server Extension 5.2 on top of SUSE Linux Enterprise Micro 6.2
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
     And I enter "SUSE Multi-Linux Manager Retail Branch Server Extension 5.2" as the filtered product description
     Then I should see the "SUSE Linux Micro 6.2 x86_64" selected
     When I open the sub-list of the product "SUSE Linux Micro 6.2 x86_64"
-    And I select "SUSE Multi-Linux Manager Retail Branch Server Extension 5.2 x86_64 (BETA)" as a product
-    Then I should see the "SUSE Multi-Linux Manager Retail Branch Server Extension 5.2 x86_64 (BETA)" selected
+    And I select "SUSE Multi-Linux Manager Retail Branch Server Extension 5.2 x86_64" as a product
+    Then I should see the "SUSE Multi-Linux Manager Retail Branch Server Extension 5.2 x86_64" selected
     When I click the Add Product button
     And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
-    And I wait until I see "SUSE Multi-Linux Manager Proxy Extension 5.2 x86_64 (BETA)" product has been added
+    And I wait until I see "SUSE Multi-Linux Manager Retail Branch Server Extension 5.2 x86_64" product has been added
     And I wait until all synchronized channels for "suse-multi-linux-manager-retail-branch-server-52" have finished
 
 @susemanager
 @proxy
 @skip_if_transactional_server
-  Scenario: Add SUSE Multi-Linux Manager Retail Branch Server Extension 5.1 on top of SUSE Linux Enterprise Server 15 SP7
+  Scenario: Add SUSE Multi-Linux Manager Retail Branch Server Extension 5.2 on top of SUSE Linux Enterprise Server 15 SP7
     Given I am authorized for the "Admin" section
     When I follow the left menu "Admin > Setup Wizard > Products"
-    And I wait until I do not see "currently running" text
+    And I wait until I do not see "currently running" text, refreshing the page
     And I wait until I do not see "Loading" text
-    And I enter "SUSE Multi-Linux Manager Proxy Extension for SLE 5.1 x86_64" as the filtered product description
+    And I enter "SUSE Multi-Linux Manager Retail Branch Server Extension for SLE 5.2 x86_64" as the filtered product description
     When I open the sub-list of the product "SUSE Linux Enterprise Server 15 SP7 x86_64"
     And I open the sub-list of the product "Basesystem Module 15 SP7 x86_64"
     And I open the sub-list of the product "Containers Module 15 SP7 x86_64"
-    And I select "SUSE Multi-Linux Manager Retail Branch Server Extension for SLE 5.1 x86_64" as a product
-    Then I should see the "SUSE Multi-Linux Manager Retail Branch Server Extension for SLE 5.1 x86_64" selected
+    And I select "SUSE Multi-Linux Manager Retail Branch Server Extension for SLE 5.2 x86_64" as a product
+    Then I should see the "SUSE Multi-Linux Manager Retail Branch Server Extension for SLE 5.2 x86_64" selected
     When I click the Add Product button
     And I wait until I see "Selected channels/products were scheduled successfully for syncing." text
-    And I wait until all synchronized channels for "suse-multi-linux-manager-retail-branch-server-51-sp7" have finished
+    And I wait until all synchronized channels for "suse-multi-linux-manager-retail-branch-server-52-sp7" have finished
 
 # There are no channels for Retail under Uyuni
 

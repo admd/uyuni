@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Button } from "components/buttons";
@@ -6,6 +12,8 @@ import { Table } from "components/table/Table";
 
 import { Utils } from "utils/functions";
 import Network from "utils/network";
+
+import { type PermissionType, AccessModeByPermissionType } from "./access-mode";
 
 type Props = {
   state: any;
@@ -18,8 +26,8 @@ const AccessGroupReview = (props: Props) => {
   const [expandCollapseAll, setExpandCollapseAll] = useState(true);
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set());
 
-  const isItemDisabled = useCallback((item, type) => {
-    const requiredAccessMode = type === "view" ? "R" : "W";
+  const isItemDisabled = useCallback((item, type: PermissionType) => {
+    const requiredAccessMode = AccessModeByPermissionType[type];
 
     if (!item.children || item.children.length === 0) {
       return !item.accessMode.includes(requiredAccessMode);

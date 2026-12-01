@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -40,9 +42,7 @@ import com.redhat.rhn.domain.rhnpackage.PackageArch;
 import com.redhat.rhn.domain.rhnpackage.PackageFactory;
 import com.redhat.rhn.domain.rhnpackage.PackageTest;
 import com.redhat.rhn.domain.server.Server;
-import com.redhat.rhn.domain.server.ServerFactory;
 import com.redhat.rhn.domain.server.ServerFactoryTest;
-import com.redhat.rhn.domain.server.ServerGroupFactory;
 import com.redhat.rhn.domain.user.User;
 import com.redhat.rhn.frontend.context.Context;
 import com.redhat.rhn.frontend.dto.ErrataOverview;
@@ -59,9 +59,6 @@ import com.redhat.rhn.frontend.xmlrpc.errata.ErrataHandler;
 import com.redhat.rhn.frontend.xmlrpc.system.XmlRpcSystemHelper;
 import com.redhat.rhn.manager.channel.ChannelManager;
 import com.redhat.rhn.manager.system.SystemManager;
-import com.redhat.rhn.manager.system.entitling.SystemEntitlementManager;
-import com.redhat.rhn.manager.system.entitling.SystemEntitler;
-import com.redhat.rhn.manager.system.entitling.SystemUnentitler;
 import com.redhat.rhn.taskomatic.TaskomaticApi;
 import com.redhat.rhn.testing.TestUtils;
 import com.redhat.rhn.testing.UserTestUtils;
@@ -82,6 +79,7 @@ import org.jmock.imposters.ByteBuddyClassImposteriser;
 import org.jmock.junit5.JUnit5Mockery;
 import org.jmock.lib.concurrent.Synchroniser;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -117,11 +115,6 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
             regularMinionBootstrapper,
             sshMinionBootstrapper
     );
-    private final SystemEntitlementManager systemEntitlementManager = new SystemEntitlementManager(
-            new SystemUnentitler(saltApi), new SystemEntitler(saltApi)
-    );
-    private SystemManager systemManager =
-            new SystemManager(ServerFactory.SINGLETON, ServerGroupFactory.SINGLETON, saltApi);
     private ChannelSoftwareHandler handler = new ChannelSoftwareHandler(taskomaticApi, xmlRpcSystemHelper);
     private ErrataHandler errataHandler = new ErrataHandler();
 
@@ -134,10 +127,8 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
     /**
      * {@inheritDoc}
      */
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
 
         Context ctx = Context.getCurrentContext();
         ctx.setLocale(Locale.getDefault());
@@ -147,7 +138,7 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
 
     public void ignoredtestAddRemovePackages() throws Exception {
 
-        // TODO : GET THIS WORKING
+        // OLDTODO : GET THIS WORKING
         Channel channel = ChannelFactoryTest.createTestChannel(admin);
         Package pkg1 = PackageTest.createTestPackage(admin.getOrg());
         Package pkg2 = PackageTest.createTestPackage(admin.getOrg());
@@ -218,7 +209,7 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
         handler.setGloballySubscribable(admin, channel.getLabel(), true);
         assertTrue(channel.isGloballySubscribable(admin.getOrg()));
 
-        assertFalse(regular.isMemberOf(AccessGroupFactory.CHANNEL_ADMIN));
+        assertFalse(regular.isMemberOf(AccessGroupFactory.getChannelAdmin()));
         try {
             handler.setGloballySubscribable(regular, channel.getLabel(), false);
             fail();
@@ -336,7 +327,7 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
         SystemManager.subscribeServerToChannel(admin, s, c);
         TestUtils.flushAndEvict(s);
         TestUtils.flushAndEvict(c);
-        addAccessGroup(admin, AccessGroupFactory.CHANNEL_ADMIN);
+        addAccessGroup(admin, AccessGroupFactory.getChannelAdmin());
 
         Object[] result = csh.listSubscribedSystems(admin, c.getLabel());
         assertTrue(result.length > 0);
@@ -364,7 +355,7 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
     @Test
     public void testListArches() {
         ChannelSoftwareHandler csh = new ChannelSoftwareHandler(taskomaticApi, xmlRpcSystemHelper);
-        addAccessGroup(admin, AccessGroupFactory.CHANNEL_ADMIN);
+        addAccessGroup(admin, AccessGroupFactory.getChannelAdmin());
         List<ChannelArch> arches = csh.listArches(admin);
         assertNotNull(arches);
         assertFalse(arches.isEmpty());
@@ -386,7 +377,7 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
     @Test
     public void testDeleteChannel() throws Exception {
         ChannelSoftwareHandler csh = getMockedHandler();
-        addAccessGroup(admin, AccessGroupFactory.CHANNEL_ADMIN);
+        addAccessGroup(admin, AccessGroupFactory.getChannelAdmin());
         Channel c = ChannelFactoryTest.createTestChannel(admin);
         String label = c.getLabel();
         c = TestUtils.reload(c);
@@ -407,7 +398,7 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
     @Test
     public void testDeleteClonedChannel() throws Exception {
         ChannelSoftwareHandler csh = getMockedHandler();
-        addAccessGroup(admin, AccessGroupFactory.CHANNEL_ADMIN);
+        addAccessGroup(admin, AccessGroupFactory.getChannelAdmin());
 
         Channel c = ChannelFactoryTest.createTestChannel(admin);
         Channel cClone1 = ChannelFactoryTest.createTestClonedChannel(c, admin);
@@ -423,7 +414,7 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
     @Test
     public void testDeleteChannelWithClones() throws Exception {
         ChannelSoftwareHandler csh = getMockedHandler();
-        addAccessGroup(admin, AccessGroupFactory.CHANNEL_ADMIN);
+        addAccessGroup(admin, AccessGroupFactory.getChannelAdmin());
 
         Channel c = ChannelFactoryTest.createTestChannel(admin);
         Channel cClone1 = ChannelFactoryTest.createTestClonedChannel(c, admin);
@@ -435,7 +426,7 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
         }
         catch (ValidationException exc) {
             assertEquals(exc.getErrorCode(), 2800);
-            assertContains(
+            TestUtils.assertContains(
                     exc.getMessage(),
                     "Unable to delete channel. The channel you have tried to delete has been cloned. " +
                     "You must delete the clones before you can delete this channel.");
@@ -448,7 +439,7 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
     @Test
     public void testIsGloballySubscribable() throws Exception {
         ChannelSoftwareHandler csh = new ChannelSoftwareHandler(taskomaticApi, xmlRpcSystemHelper);
-        addAccessGroup(admin, AccessGroupFactory.CHANNEL_ADMIN);
+        addAccessGroup(admin, AccessGroupFactory.getChannelAdmin());
         Channel c = ChannelFactoryTest.createTestChannel(admin);
         assertEquals(1, csh.isGloballySubscribable(admin, c.getLabel()));
         // should be assertTrue
@@ -457,7 +448,7 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
     @Test
     public void testIsGloballySubscribableNoSuchChannel() {
         ChannelSoftwareHandler csh = new ChannelSoftwareHandler(taskomaticApi, xmlRpcSystemHelper);
-        addAccessGroup(admin, AccessGroupFactory.CHANNEL_ADMIN);
+        addAccessGroup(admin, AccessGroupFactory.getChannelAdmin());
         try {
             csh.isGloballySubscribable(admin, "notareallabel");
             fail();
@@ -470,7 +461,7 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
     @Test
     public void testGetDetails() throws Exception {
         ChannelSoftwareHandler csh = new ChannelSoftwareHandler(taskomaticApi, xmlRpcSystemHelper);
-        addAccessGroup(admin, AccessGroupFactory.CHANNEL_ADMIN);
+        addAccessGroup(admin, AccessGroupFactory.getChannelAdmin());
         Channel c = ChannelFactoryTest.createTestChannel(admin);
         assertNotNull(c);
         assertNull(c.getParentChannel());
@@ -485,7 +476,7 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
     @Test
     public void testSetDetails() throws Exception {
         ChannelSoftwareHandler csh = new ChannelSoftwareHandler(taskomaticApi, xmlRpcSystemHelper);
-        addAccessGroup(admin, AccessGroupFactory.CHANNEL_ADMIN);
+        addAccessGroup(admin, AccessGroupFactory.getChannelAdmin());
         Channel c = ChannelFactoryTest.createTestChannel(admin);
         assertNotNull(c);
         assertNull(c.getParentChannel());
@@ -515,7 +506,7 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
     @Test
    public void testGetChannelLastBuildById() throws Exception {
        ChannelSoftwareHandler csh = new ChannelSoftwareHandler(taskomaticApi, xmlRpcSystemHelper);
-       addAccessGroup(admin, AccessGroupFactory.CHANNEL_ADMIN);
+       addAccessGroup(admin, AccessGroupFactory.getChannelAdmin());
        Channel c = ChannelFactoryTest.createTestChannel(admin);
        assertNotNull(c);
        String lastRepoBuild = csh.getChannelLastBuildById(admin, c.getId().intValue());
@@ -555,7 +546,7 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
     @Test
     public void testCreate() {
         ChannelSoftwareHandler csh = new ChannelSoftwareHandler(taskomaticApi, xmlRpcSystemHelper);
-        addAccessGroup(admin, AccessGroupFactory.CHANNEL_ADMIN);
+        addAccessGroup(admin, AccessGroupFactory.getChannelAdmin());
         int i = csh.create(admin, "api-test-chan-label",
                 "apiTestChanName", "apiTestSummary", "channel-x86_64", null);
         assertEquals(1, i);
@@ -574,7 +565,7 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
     @Test
     public void testCreateWithGPGCheckDisabled() {
         ChannelSoftwareHandler csh = new ChannelSoftwareHandler(taskomaticApi, xmlRpcSystemHelper);
-        addAccessGroup(admin, AccessGroupFactory.CHANNEL_ADMIN);
+        addAccessGroup(admin, AccessGroupFactory.getChannelAdmin());
         int i = csh.create(admin, "api-test-chan-label",
                 "apiTestChanName", "apiTestSummary", "channel-x86_64", null,
                 "sha1", new HashMap<>(), false);
@@ -594,7 +585,7 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
     @Test
     public void testCreateWithChecksum() {
         ChannelSoftwareHandler csh = new ChannelSoftwareHandler(taskomaticApi, xmlRpcSystemHelper);
-        addAccessGroup(admin, AccessGroupFactory.CHANNEL_ADMIN);
+        addAccessGroup(admin, AccessGroupFactory.getChannelAdmin());
         int i = csh.create(admin, "api-test-checksum-chan-label",
                 "apiTestCSChanName", "apiTestSummary", "channel-ia32", null, "sha256");
         assertEquals(1, i);
@@ -630,7 +621,7 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
     @Test
     public void testCreateNullRequiredParams() {
         ChannelSoftwareHandler csh = new ChannelSoftwareHandler(taskomaticApi, xmlRpcSystemHelper);
-        addAccessGroup(admin, AccessGroupFactory.CHANNEL_ADMIN);
+        addAccessGroup(admin, AccessGroupFactory.getChannelAdmin());
         // null label
         try {
             csh.create(admin, null, "api-test-nonnull", "api test summary",
@@ -666,7 +657,7 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
     @Test
     public void testInvalidChannelNameAndLabel() {
         ChannelSoftwareHandler csh = new ChannelSoftwareHandler(taskomaticApi, xmlRpcSystemHelper);
-        addAccessGroup(admin, AccessGroupFactory.CHANNEL_ADMIN);
+        addAccessGroup(admin, AccessGroupFactory.getChannelAdmin());
         int i;
         try {
             i = csh.create(admin, "api-test-chan-label",
@@ -740,16 +731,16 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
     public void xxxtestListPackagesWithoutChannel() throws Exception {
         // Disable this test till we find out why listPackagesWithoutChannel takes
         // *forever*, but only running under this test!
-        Object[] iniailList = handler.listPackagesWithoutChannel(admin);
+        List<Package> initialList = handler.listPackagesWithoutChannel(admin);
 
         PackageTest.createTestPackage(admin.getOrg());
         Package nonOrphan = PackageTest.createTestPackage(admin.getOrg());
         Channel testChan = ChannelFactoryTest.createTestChannel(admin);
         ChannelTestUtility.testAddPackage(testChan, nonOrphan);
 
-        Object[] secondList = handler.listPackagesWithoutChannel(admin);
+        List<Package> secondList = handler.listPackagesWithoutChannel(admin);
 
-        assertEquals(1, secondList.length - iniailList.length);
+        assertEquals(1, secondList.size() - initialList.size());
     }
 
     @Test
@@ -1064,6 +1055,35 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
         result = handler.setAutoSync(admin, channel.getLabel(), false);
         assertFalse(result);
         assertFalse(handler.isAutoSync(admin, channel.getLabel()));
+    }
+
+    @Test
+    @DisplayName("testing listPackagesWithoutChannel, paginated version")
+    public void testPaginatedListPackagesWithoutChannel() {
+        final int numOrphans = 30;
+        for (int i = 0; i < numOrphans; i++) {
+            PackageTest.createTestPackage(regular.getOrg());
+        }
+
+        ChannelSoftwareHandler csh = new ChannelSoftwareHandler(taskomaticApi, xmlRpcSystemHelper);
+
+        //regular case
+        assertEquals(numOrphans, csh.listPackagesWithoutChannel(regular).size());
+        assertEquals(numOrphans, csh.listPackagesWithoutChannel(regular, 0, numOrphans).size());
+        assertEquals(numOrphans, csh.listPackagesWithoutChannel(regular, 0, 2 * numOrphans).size());
+        for (int i = 0; i < numOrphans; i++) {
+            assertEquals(numOrphans - i, csh.listPackagesWithoutChannel(regular, i, 2 * numOrphans).size());
+        }
+        assertEquals(0, csh.listPackagesWithoutChannel(regular, numOrphans, 2 * numOrphans).size());
+
+        //corner cases
+        assertEquals(numOrphans, csh.listPackagesWithoutChannel(regular, 0, Integer.MAX_VALUE).size());
+        assertEquals(numOrphans, csh.listPackagesWithoutChannel(regular, -10, numOrphans).size());
+
+        assertEquals(0, csh.listPackagesWithoutChannel(regular, 0, 0).size());
+        assertEquals(0, csh.listPackagesWithoutChannel(regular, 0, -10).size());
+        assertEquals(0, csh.listPackagesWithoutChannel(regular, -10, -10).size());
+        assertEquals(0, csh.listPackagesWithoutChannel(regular, numOrphans, 200).size());
     }
 
     private ChannelSoftwareHandler getMockedHandler() throws Exception {

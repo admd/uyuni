@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { useState } from "react";
 
 import { LinkButton } from "components/buttons";
@@ -64,7 +70,7 @@ export function VirtualSystems(props: Props) {
             text={t("Download CSV")}
             icon="spacewalk-icon-download-csv"
             className="btn btn-default"
-            data-senna-off="true"
+            disableSenna
           />,
         ]}
       >

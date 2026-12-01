@@ -1,5 +1,11 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 mark {
   padding: 0.2em;
-  background-color: #fcf8e3;
-  color: #000;
+  background-color: $eos-bc-yellow-100;
+  color: $eos-bc-gray-1000;
 }

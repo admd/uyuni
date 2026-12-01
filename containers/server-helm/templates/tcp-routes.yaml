@@ -1,6 +1,19 @@
-{{- if .Values.gateway.enable }}
-{{- $gatewayName := .Values.gateway.name | default "uyuni-gateway" -}}
-{{- if ne (default .Values.services.type .Values.services.salt.type) "NodePort" }}
+# SPDX-FileCopyrightText: 2026 SUSE LLC
+#
+# SPDX-License-Identifier: MIT
+
+{{- $gateway := .Values.gateway | default (dict) -}}
+{{- $db := .Values.db | default (dict) -}}
+{{- $services := .Values.services | default (dict) -}}
+{{- $servicesType := $services.type | default "ClusterIP" -}}
+{{- $salt := $services.salt | default (dict) -}}
+{{- $reportdb := $services.reportdb | default (dict) -}}
+{{- $taskomatic := $services.taskomatic | default (dict) -}}
+{{- $search := $services.search | default (dict) -}}
+{{- $tomcat := $services.tomcat | default (dict) -}}
+{{- if $gateway.enable }}
+{{- $gatewayName := $gateway.name | default "uyuni-gateway" -}}
+{{- if ne ($salt.type | default $servicesType) "NodePort" }}
 apiVersion: gateway.networking.k8s.io/v1alpha2
 kind: TCPRoute
 metadata:
@@ -33,26 +46,8 @@ spec:
       - name: salt
         port: 4506
 {{- end }}
-{{- if and .Values.db.enable (ne (default .Values.services.type .Values.services.reportdb.type) "NodePort") }}
----
-apiVersion: gateway.networking.k8s.io/v1alpha2
-kind: TCPRoute
-metadata:
-  name: reportdb-pgsql
-  namespace: "{{ .Release.Namespace }}"
-  labels:
-    app.kubernetes.io/part-of: uyuni
-spec:
-  parentRefs:
-  - name: {{ $gatewayName }}
-    sectionName: reportdb-pgsql
-  rules:
-    - backendRefs:
-      - name: reportdb
-        port: 5432
-{{- end }}
 {{- if .Values.exposeJavaDebug }}
-{{- if ne (default .Values.services.type .Values.services.taskomatic.type) "NodePort" }}
+{{- if ne ($taskomatic.type | default $servicesType) "NodePort" }}
 ---
 apiVersion: gateway.networking.k8s.io/v1alpha2
 kind: TCPRoute
@@ -70,7 +65,7 @@ spec:
       - name: taskomatic
         port: 8001
 {{- end }}
-{{- if ne (default .Values.services.type .Values.services.search.type) "NodePort" }}
+{{- if ne ($search.type | default $servicesType) "NodePort" }}
 ---
 apiVersion: gateway.networking.k8s.io/v1alpha2
 kind: TCPRoute
@@ -88,7 +83,7 @@ spec:
       - name: search
         port: 8002
 {{- end }}
-{{- if ne (default .Values.services.type .Values.services.tomcat.type) "NodePort" }}
+{{- if ne ($tomcat.type | default $servicesType) "NodePort" }}
 ---
 apiVersion: gateway.networking.k8s.io/v1alpha2
 kind: TCPRoute

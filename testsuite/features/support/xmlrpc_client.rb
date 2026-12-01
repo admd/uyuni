@@ -1,17 +1,18 @@
 # Copyright (c) 2022-2023 SUSE LLC.
-# Licensed under the terms of the MIT license.
+# SPDX-License-Identifier: MIT
 
 require 'xmlrpc/client'
+require_relative 'api_retry'
 
 # Represents an XMLRPC client object that is used to communicate with the Spacewalk server.
 class XmlrpcClient
   # Initializes a new XmlrpcClient object.
   #
   # @param host [String] The hostname of the Spacewalk server.
-  def initialize(host)
+  # @param ssl_verify [Boolean] Whether to verify SSL certificates (default is true).
+  def initialize(host, ssl_verify: true)
     puts 'Activating XML-RPC API'
-    protocol = $debug_mode ? 'http://' : 'https://'
-    @xmlrpc_client = XMLRPC::Client.new2("#{protocol}#{host}/rpc/api", nil, DEFAULT_TIMEOUT)
+    @xmlrpc_client = XmlrpcSslHelper.build_client("#{server_protocol}#{host}/rpc/api", ssl_verify: ssl_verify)
   end
 
   # Calls a remote method with a list of parameters.
@@ -23,7 +24,7 @@ class XmlrpcClient
   # @raise [SystemCallError] If there is an API failure.
   def call(name, params)
     begin
-      @xmlrpc_client.call(name, *params.values)
+      ApiRetry.with_retries(name) { @xmlrpc_client.call(name, *params.values) }
     rescue XMLRPC::FaultException => e
       raise SystemCallError, "API failure: #{e.message}"
     end

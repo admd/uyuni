@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 SUSE LLC
 # Custom entrypoint for Uyuni PostgreSQL container.
 #
 # Behaviour:
@@ -19,6 +20,7 @@ UPSTREAM_ENTRYPOINT="/usr/local/bin/docker-entrypoint.sh"
 IMAGE_REF_FILE="/etc/uyuni-image-ref"
 PGDATA="${PGDATA:-/var/lib/pgsql/data}"
 UPGRADE_HOOKS_DIR="/docker-entrypoint-upgdb.d"
+UPGRADE_IN_PROGRESS="/run/postgresql/upgrade_in_progress"
 
 log() {
     echo "[ENTRYPOINT] $*" >&2
@@ -86,6 +88,7 @@ run_upgrade_scripts() {
     pg_port="${PGPORT:-5432}"
 
     echo "Starting temporary postgres server for upgrade scripts..."
+    touch "$UPGRADE_IN_PROGRESS"
     PGUSER="${PGUSER:-${POSTGRES_USER:-postgres}}" NOTIFY_SOCKET='' \
         pg_ctl -D "$PGDATA" -o "-c listen_addresses='localhost' -p ${pg_port}" -w start
 
@@ -103,6 +106,7 @@ run_upgrade_scripts() {
     if [ "$attempt" -gt "$attempts" ]; then
         log "Temporary postgres did not become ready for upgrades."
         pg_ctl -D "$PGDATA" status || true
+        rm -f "$UPGRADE_IN_PROGRESS"
         return 1
     fi
 
@@ -136,6 +140,7 @@ run_upgrade_scripts() {
 
     echo "Stopping temporary postgres server after upgrade scripts..."
     PGUSER="${PGUSER:-postgres}" pg_ctl -D "$PGDATA" -m fast -w stop
+    rm -f "$UPGRADE_IN_PROGRESS"
 }
 
 main() {
@@ -146,12 +151,22 @@ main() {
         exec "$@"
     fi
 
+    # Check if disk space is critically low before starting up
+    local disk_severity=0
+    /usr/bin/diskcheck.sh || disk_severity=$?
+    if [ "$disk_severity" -eq 3 ]; then
+        log "Startup aborted due to disk space check failure."
+        exit 1
+    fi
+
     if ! db_already_exists; then
         log "No existing database found – running upstream entrypoint: $UPSTREAM_ENTRYPOINT"
         exec "$UPSTREAM_ENTRYPOINT" "$@"
     fi
 
     if [ "$(id -u)" = '0' ]; then
+        log "Running sanity ownership check"
+        /usr/bin/sanity_run.sh
         log "Running as root, dropping privileges to postgres..."
         exec setpriv --reuid=postgres --regid=postgres --clear-groups -- "$BASH_SOURCE" "$@"
     fi

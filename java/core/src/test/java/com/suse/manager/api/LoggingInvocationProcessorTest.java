@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -43,7 +45,7 @@ public class LoggingInvocationProcessorTest {
                 Optional.of(Map.of(param, value)),
                 "127.0.0.1",
                 Optional.empty(),
-                Duration.ofMillis(1234)
+                Optional.of(Duration.ofMillis(1234))
         ).toString(), shouldRedact ? not(containsString(value)) : containsString(value));
     }
 
@@ -87,7 +89,7 @@ public class LoggingInvocationProcessorTest {
         String withExplicitOverride = p.logMessage("test", "method", Optional.of(Map.of(
                 "explicitlyRedacted", "shouldBeRedacted",
                 "explicitlyLoggedPassword", "passwordInLogMessage"
-        )), "127.0.0.1", Optional.empty(), Duration.ZERO).toString();
+        )), "127.0.0.1", Optional.empty(), Optional.of(Duration.ZERO)).toString();
         MatcherAssert.assertThat(withExplicitOverride, containsString("passwordInLogMessage"));
         MatcherAssert.assertThat(withExplicitOverride, not(containsString("shouldBeRedacted")));
 
@@ -99,7 +101,7 @@ public class LoggingInvocationProcessorTest {
         String withoutExplicitOverride = p.logMessage("test", "method", Optional.of(Map.of(
                         "explicitlyRedacted", "shouldBeRedacted",
                         "explicitlyLoggedPassword", "passwordInLogMessage"
-        )), "127.0.0.1", Optional.empty(), Duration.ZERO).toString();
+        )), "127.0.0.1", Optional.empty(), Optional.of(Duration.ZERO)).toString();
         MatcherAssert.assertThat(withoutExplicitOverride, not(containsString("passwordInLogMessage")));
         MatcherAssert.assertThat(withoutExplicitOverride, containsString("shouldBeRedacted"));
     }

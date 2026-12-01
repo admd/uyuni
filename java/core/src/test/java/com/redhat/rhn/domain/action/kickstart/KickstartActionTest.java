@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -21,8 +23,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.common.FileList;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 import com.redhat.rhn.testing.TestUtils;
 import com.redhat.rhn.testing.UserTestUtils;
 
@@ -33,7 +36,7 @@ import java.util.Date;
 /**
  * KickstartActionTest
  */
-public class KickstartActionTest extends RhnBaseTestCase {
+public class KickstartActionTest extends BaseTestCase {
 
     /**
      * Test fetching a KickstartAction
@@ -41,9 +44,8 @@ public class KickstartActionTest extends RhnBaseTestCase {
      */
     @Test
     public void testLookupKickstartAction() throws Exception {
-        Action newA = ActionFactoryTest.createAction(
-                UserTestUtils.createUser(this),
-            ActionFactory.TYPE_KICKSTART_INITIATE);
+        Action newA = ActionFactoryTest.createAction(UserTestUtils.createUser(this),
+                ActionTypeEnum.TYPE_KICKSTART_INITIATE);
         Long id = newA.getId();
         Action a = ActionFactory.lookupById(id);
 
@@ -57,9 +59,8 @@ public class KickstartActionTest extends RhnBaseTestCase {
     @Test
     public void testKickstartInitiateAction() throws Exception {
 
-        Action newA = ActionFactoryTest.createAction(
-                UserTestUtils.createUser(this),
-                ActionFactory.TYPE_KICKSTART_INITIATE);
+        Action newA = ActionFactoryTest.createAction(UserTestUtils.createUser(this),
+                ActionTypeEnum.TYPE_KICKSTART_INITIATE);
         Long id = newA.getId();
         String appendTestString = "Append Test String";
 
@@ -92,9 +93,8 @@ public class KickstartActionTest extends RhnBaseTestCase {
     @Test
     public void testKickstartScheduleSyncAction() throws Exception {
 
-        Action newA = ActionFactoryTest.createAction(
-                UserTestUtils.createUser(this),
-                ActionFactory.TYPE_KICKSTART_SCHEDULE_SYNC);
+        Action newA = ActionFactoryTest.createAction(UserTestUtils.createUser(this),
+                ActionTypeEnum.TYPE_KICKSTART_SCHEDULE_SYNC);
         Long id = newA.getId();
         String appendTestString = "Append Test String";
 

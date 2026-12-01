@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 
 package com.redhat.rhn.taskomatic.task;
@@ -434,7 +436,7 @@ public class ForwardRegistrationTaskTest extends BaseTestCaseWithUser {
             HttpEntity entity = ((HttpPut) request).getEntity(); // example
             String requestBody = EntityUtils.toString(entity);
 
-            assertContains(request.getURI().getPath(), "connect/organizations/systems");
+            TestUtils.assertContains(request.getURI().getPath(), "connect/organizations/systems");
 
             TypeToken<Map<String, List<SCCRegisterSystemItem>>> typeToken = new TypeToken<>() { };
             Map<String, List<SCCRegisterSystemItem>> payload = gson.fromJson(requestBody, typeToken.getType());
@@ -466,10 +468,8 @@ public class ForwardRegistrationTaskTest extends BaseTestCaseWithUser {
         }
     }
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         synchronized (this) {
             systemSize = 15;
             batchSize = 3;

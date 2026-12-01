@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -73,7 +75,7 @@ public class ServerTest extends BaseTestCaseWithUser {
                 "Channel 2", "cfg-channel-2");
         s.subscribeConfigChannels(List.of(channel1, channel2), user);
         long sid = s.getId();
-        s = TestUtils.saveAndFlush(s);
+        TestUtils.saveAndFlush(s); //reassign variable if still needed
         RhnSetDecl.SYSTEMS.get(user).addElement(sid);
         RhnSet ssm = RhnSetDecl.SYSTEMS.get(user);
         ssm.addElement(sid);
@@ -181,7 +183,7 @@ public class ServerTest extends BaseTestCaseWithUser {
     public void testNetworkInterfaces() throws Exception {
         Server s = ServerTestUtils.createTestSystem(user);
         NetworkInterfaceTest.createTestNetworkInterface(s);
-        s = TestUtils.saveAndReload(s);
+        TestUtils.saveAndReload(s); //reassign variable if still needed
         Server s2 = ServerTestUtils.createTestSystem(user);
         s2 = TestUtils.saveAndReload(s2);
         NetworkInterfaceTest.createTestNetworkInterface(s2);

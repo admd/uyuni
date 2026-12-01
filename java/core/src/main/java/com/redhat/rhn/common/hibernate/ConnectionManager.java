@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -33,6 +35,23 @@ public interface ConnectionManager {
      * @param configurator Configurator to override Hibernate configuration.
      **/
     void addConfigurator(Configurator configurator);
+
+    /**
+     * add a listener
+     * @param l the listener to be added
+     */
+    void addCommitListener(HibernateCommitListener l);
+
+    /**
+     * removes a particular listener
+     * @param l the listener to be removed
+     */
+    void removeCommitListener(HibernateCommitListener l);
+
+    /**
+     * removes all listeners
+     */
+    void removeAllCommitListeners();
 
     /**
      * Closes the session factory.

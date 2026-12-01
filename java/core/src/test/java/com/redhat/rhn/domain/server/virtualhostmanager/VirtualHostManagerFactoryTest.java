@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -48,10 +50,8 @@ public class VirtualHostManagerFactoryTest extends BaseTestCaseWithUser {
     /**
      * {@inheritDoc}
      */
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         factory = VirtualHostManagerFactory.getInstance();
     }
 
@@ -176,7 +176,7 @@ public class VirtualHostManagerFactoryTest extends BaseTestCaseWithUser {
         String myLabel = "myLabel";
         VirtualHostManager vhm = createAndSaveVirtualHostManager(myLabel, user.getOrg(),
                 SUSE_CLOUD, config);
-        assertNotEmpty(factory.lookupByLabel(myLabel).getConfigs());
+        TestUtils.assertNotEmpty(factory.lookupByLabel(myLabel).getConfigs());
         assertNotNull(factory.lookupByLabel(myLabel));
 
         factory.delete(vhm);
@@ -223,8 +223,8 @@ public class VirtualHostManagerFactoryTest extends BaseTestCaseWithUser {
         List<VirtualHostManager> managers = factory.listVirtualHostManagers(user.getOrg());
 
         assertEquals(2, managers.size());
-        assertContains(managers, manager1);
-        assertContains(managers, manager2);
+        TestUtils.assertContains(managers, manager1);
+        TestUtils.assertContains(managers, manager2);
     }
 
     /**

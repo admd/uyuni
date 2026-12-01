@@ -1,4 +1,8 @@
-import { Fragment } from "react";
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
 
 import { DEPRECATED_Select, Form, Text } from "components/input";
 
@@ -20,7 +24,7 @@ const EnvironmentForm = (props: Props) => (
       props.onChange(model);
     }}
   >
-    <Fragment>
+    <>
       <div className="row">
         <Text
           required
@@ -58,7 +62,7 @@ const EnvironmentForm = (props: Props) => (
           />
         </div>
       )}
-    </Fragment>
+    </>
   </Form>
 );
 

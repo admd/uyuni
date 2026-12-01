@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -104,8 +106,14 @@ public abstract class BaseTreeAction extends BaseEditAction {
         Channel c = ChannelFactory.lookupByIdAndUser(channelId, operation.getUser());
         bte.setChannel(c);
         bte.setLabel(form.getString(LABEL));
-        KickstartInstallType type = KickstartFactory.
-            lookupKickstartInstallTypeByLabel(form.getString(INSTALL_TYPE));
+
+        String installTypeLabel = form.getString(INSTALL_TYPE);
+        KickstartInstallType type = installTypeLabel == null ? null :
+                KickstartFactory.lookupKickstartInstallTypeByLabel(installTypeLabel);
+        if (type == null) {
+            return new ValidatorError("kickstart.tree.invalidinstalltype",
+                    installTypeLabel);
+        }
         bte.setInstallType(type);
 
         bte.setServerName(request.getLocalName());

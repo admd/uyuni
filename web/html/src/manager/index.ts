@@ -1,4 +1,10 @@
 /*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
+/*
 How to add a new route:
 All the routes exported on the files '<*folder_name*>/index.ts' will be automatically registered.
 Check the file content-management/index.js for an example
@@ -32,7 +38,6 @@ import Salt from "./salt";
 import ScheduleOptions from "./schedule-options";
 import Shared from "./shared";
 import Highstate from "./state";
-import Storybook from "./storybook";
 import Systems from "./systems";
 import ActivationKeys from "./systems/activation-key";
 
@@ -59,7 +64,6 @@ const pages = {
   ...ScheduleOptions,
   ...Shared,
   ...Systems,
-  ...Storybook,
 };
 
 window.spaImportReactPage = function spaImportReactPage(pageName) {

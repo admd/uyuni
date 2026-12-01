@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -15,6 +17,7 @@
 package com.redhat.rhn.frontend.action.systems.sdc;
 
 import com.redhat.rhn.domain.server.Server;
+import com.redhat.rhn.domain.user.User;
 import com.redhat.rhn.frontend.dto.SystemEventDto;
 import com.redhat.rhn.frontend.struts.RequestContext;
 import com.redhat.rhn.frontend.struts.RhnAction;
@@ -48,6 +51,8 @@ public class SystemHistoryAction extends RhnAction implements Listable<SystemEve
         RequestContext context = new RequestContext(request);
         Long sid = context.getRequiredParam("sid");
         Server server = context.lookupAndBindServer();
+        User user = context.getCurrentUser();
+        SdcHelper.ssmCheck(request, sid, user);
 
         ListHelper helper = new ListHelper(this, request);
         helper.execute();

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -193,7 +195,7 @@ public class ProvisionVirtualInstanceCommand extends KickstartScheduleCommand {
 
         KickstartSession ksSession = getKickstartSession();
         Long sessionId = (ksSession != null) ? ksSession.getId() : null;
-        //TODO -- It feels a little dirty to pass in this & this.getExtraOptions,
+        //OLDTODO -- It feels a little dirty to pass in this & this.getExtraOptions,
         //but I don't know that I understand the implications of making getExtraOptions
         //a public method.
         KickstartGuestAction ksAction = ActionManager.scheduleKickstartGuestAction(this,

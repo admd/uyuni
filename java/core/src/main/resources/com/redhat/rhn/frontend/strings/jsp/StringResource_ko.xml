@@ -1537,7 +1537,7 @@
         <context-group name="ctx">
           <context context-type="sourcefile">./includes/header.jsp</context>
         </context-group>
-        <target>Knowledgebase</target>
+        <target state="final">지식 기반</target>
       </trans-unit>
       <trans-unit id="header.jsp.documentation" xml:space="preserve">
         <source>Documentation</source>
@@ -1964,7 +1964,7 @@ button below, and &lt;b&gt;will be unable to log back in&lt;/b&gt;.</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/users/UserDetails</context>
         </context-group>
-        <target state="final">이메일 주소 추가</target>
+        <target state="final">이메일 주소 없음</target>
       </trans-unit>
       <trans-unit id="userdetails.jsp.disable" xml:space="preserve">
         <source>Deactivate User</source>
@@ -3563,14 +3563,6 @@ button below, and &lt;b&gt;will be unable to log back in&lt;/b&gt;.</source>
         </context-group>
         <target>유형</target>
       </trans-unit>
-      <trans-unit id="erratalist.jsp.oval" xml:space="preserve">
-        <source>OVAL</source>
-        <context-group name="ctx">
-          <context context-type="sourcefile">/rhn/errata/RelevantErrata</context>
-          <context context-type="sourcefile">/rhn/errata/AllErrata</context>
-        </context-group>
-        <target>OVAL</target>
-      </trans-unit>
       <trans-unit id="erratalist.jsp.systems" xml:space="preserve">
         <source>Systems</source>
         <context-group name="ctx">
@@ -4568,7 +4560,7 @@ organization. You may grant or remove the organization administrator role in the
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/errata/Search.do</context>
         </context-group>
-        <target>'kernel', 'slessp1-glibc'</target>
+        <target state="final">'kernel', 'slessp1-glibc'</target>
       </trans-unit>
       <trans-unit id="erratasearch.jsp.toolbar" xml:space="preserve">
         <source>Advanced Search</source>
@@ -4912,7 +4904,7 @@ organization. You may grant or remove the organization administrator role in the
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/errata/manage/Create.do</context>
         </context-group>
-        <target>Bugzilla URL:</target>
+        <target state="final">Bugzilla URL:</target>
       </trans-unit>
       <trans-unit id="errata.create.jsp.topic" xml:space="preserve">
         <source>Topic&lt;span class="required-form-field"&gt;*&lt;/span&gt;:</source>
@@ -5440,8 +5432,8 @@ organization. You may grant or remove the organization administrator role in the
         </context-group>
       </trans-unit>
       <trans-unit approved="yes" id="ssm.overview.misc.scap" xml:space="preserve">
-        <source>&lt;a href="/rhn/systems/ssm/audit/ScheduleXccdf.do"&gt;Audit&lt;/a&gt; systems with OpenSCAP</source>
-        <target>OpenSCAP으로 시스템을 &lt;a href="/rhn/systems/ssm/audit/ScheduleXccdf.do"&gt;감사&lt;/a&gt;</target>
+        <source>&lt;a href="/rhn/manager/systems/ssm/audit/schedule-scap-scan"&gt;Audit&lt;/a&gt; systems with OpenSCAP</source>
+        <target state="final">OpenSCAP으로 시스템을 &lt;a href="/rhn/systems/ssm/audit/ScheduleXccdf.do"&gt;감사&lt;/a&gt;</target>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/ssm/Index.do</context>
         </context-group>
@@ -6958,7 +6950,7 @@ organization. You may grant or remove the organization administrator role in the
       </trans-unit>
       <trans-unit approved="yes" id="systems.groups.jsp.remove" xml:space="preserve">
         <source>Leave Groups</source>
-        <target state="final">그룹 나가기</target>
+        <target state="final">그룹 종료</target>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/systems/details/groups/* pages</context>
         </context-group>
@@ -7642,14 +7634,14 @@ organization. You may grant or remove the organization administrator role in the
         <context-group name="ctx">
           <context context-type="sourcefile">/systems/Search</context>
         </context-group>
-        <target>CPU Mhz</target>
+        <target state="final">CPU Mhz</target>
       </trans-unit>
       <trans-unit approved="yes" id="systemsearch_cpu_mhz_gt_column" xml:space="preserve">
         <source>CPU Mhz</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/systems/Search</context>
         </context-group>
-        <target>CPU Mhz</target>
+        <target state="final">CPU Mhz</target>
       </trans-unit>
       <trans-unit approved="yes" id="systemsearch_num_of_cpus_lt_column" xml:space="preserve">
         <source>Number of CPUs</source>
@@ -7837,20 +7829,6 @@ organization. You may grant or remove the organization administrator role in the
         </context-group>
         <target>&lt;a href="/rhn/systems/details/Overview.do?sid={2}"&gt;{3}&lt;/a&gt;에 대해 {0} 패치 설치 작업이 &lt;a href="/rhn/schedule/ActionDetails.do?aid={1}"&gt;스케줄되었습니다.&lt;/a&gt;</target>
       </trans-unit>
-      <trans-unit id="message.xccdfeval" xml:space="preserve">
-        <source>XCCDF scan has been &lt;a href="/rhn/systems/details/history/Pending.do?sid={1}"&gt;scheduled&lt;/a&gt; for &lt;a href="/rhn/systems/details/Overview.do?sid={1}"&gt;{2}&lt;/a&gt;</source>
-        <context-group name="ctx">
-          <context context-type="sourcefile">/rhn/systems/details/audit/ListScap.do</context>
-        </context-group>
-        <target>&lt;a href="/rhn/systems/details/Overview.do?sid={1}"&gt;{2}&lt;/a&gt;에 대해 XCCDF 검사가 &lt;a href="/rhn/schedule/ActionDetails.do?aid={0}"&gt;스케줄되었습니다.&lt;/a&gt;</target>
-      </trans-unit>
-      <trans-unit id="message.xccdfeval.ssm" xml:space="preserve">
-        <source>XCCDF scan has been scheduled successfully.</source>
-        <context-group name="ctx">
-          <context context-type="sourcefile">/rhn/schedule/ActionDetails.do</context>
-        </context-group>
-        <target>XCCDF 검사가 성공적으로 스케줄되었습니다.</target>
-      </trans-unit>
       <trans-unit id="message.xccdfdiff.missing" xml:space="preserve">
         <source>XCCDF scan of id={0} could not be found for user {1}.</source>
         <context-group name="ctx">
@@ -7864,13 +7842,6 @@ organization. You may grant or remove the organization administrator role in the
           <context context-type="sourcefile">/rhn/systems/ssm/audit/ScheduleXccdf.do</context>
         </context-group>
         <target>선택한 시스템 중 하나 또는 그 이상에 {0} 시스템 유형이 없습니다.</target>
-      </trans-unit>
-      <trans-unit id="message.xccdfeval.failed" xml:space="preserve">
-        <source>Action was not scheduled.</source>
-        <context-group name="ctx">
-          <context context-type="sourcefile">/rhn/systems/ssm/audit/ScheduleXccdf.do</context>
-        </context-group>
-        <target>작업이 스케줄되지 않았습니다.</target>
       </trans-unit>
       <trans-unit id="message.capability.missing" xml:space="preserve">
         <source>One or more of the selected systems lack the {0} client-capability.</source>
@@ -8106,11 +8077,12 @@ organization. You may grant or remove the organization administrator role in the
                 before the lock took action and the package is newer, the
                 lock will be canceled.
         </source>
-        <target>
+        <target state="final">
                 이제 패키지를 잠궈 수정하지 못하도록 할 수 있습니다.
                 그러나 잠금 요청이 지연될 수 있음에 유의하십시오. 
                 잠금이 수행되기 전에 패키지가 업데이트되고 패키지가
-                보다 최신 버전인 경우 잠금이 취소됩니다.
+                보다 최신 버전인 경우 
+                잠금이 취소됩니다.
         </target>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/systems/details/packages/LockPackages.do</context>
@@ -9432,13 +9404,14 @@ organization.
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/admin/config/GeneralConfig.do</context>
         </context-group>
-        <target>조직은 @@PRODUCT_NAME@@을(를) 사용하여 관리하는 모든 것 즉 일련의 시스템,
+        <target state="final">조직은 @@PRODUCT_NAME@@을(를) 사용하여 관리하는 모든 것, 즉 일련의 시스템,
 시스템 그룹, 소프트웨어 채널, 서브스크립션, 인타이틀먼트, 자동 설치 프로파일, 활성화 키,
 설정 채널 및 파일, 사용자 등을 구분하는데 사용됩니다. 각 조직은 최소 하나의
 조직 관리자에 의해 관리되고 전체 @@PRODUCT_NAME@@은(는) @@PRODUCT_NAME@@ 관리자에
 의해 관리됩니다. 여러 조직을 갖는 하나의 @@PRODUCT_NAME@@에 있는 조직은
 하나의 조직을 갖는 여러 @@PRODUCT_NAME@@에 있는
-조직과 유사하게 작동합니다.
+조직과 유사하게 
+작동합니다.
 </target>
       </trans-unit>
       <trans-unit approved="yes" id="general.jsp.org.summary3" xml:space="preserve">
@@ -9501,10 +9474,11 @@ administrator privileges.</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/admin/config/Orgs.do</context>
         </context-group>
-        <target>@@PRODUCT_NAME@@ 상에서 조직을 생성 및 관리합니다. @@PRODUCT_NAME@@에 있는 모든 사용자를
- 볼 수 는 없지만, 조직 관리자 권한으로 @@PRODUCT_NAME@@ 상의 모든 조직에 있는
- 사용자를 검색할 수 있으며, 조직 관리자의 @@PRODUCT_NAME@@ 관리 권한을 부여 또는
- 삭제할 수 도 있습니다.</target>
+        <target state="final">@@PRODUCT_NAME@@에서 조직을 생성 및 관리합니다. @@PRODUCT_NAME@@에 있는 모든 사용자를
+ 볼 수는 없지만, 조직 관리자 권한으로 @@PRODUCT_NAME@@의 모든 조직에 있는
+ 사용자를 검색할 수 있으며, 조직 관리자의 @@PRODUCT_NAME@@ 
+ 관리 권한을 부여 또는
+ 삭제할 수도 있습니다.</target>
       </trans-unit>
       <trans-unit id="general.jsp.org.tbl.link3" xml:space="preserve">
         <source>Go to Users now</source>
@@ -9575,13 +9549,6 @@ administrator privileges.</source>
           <context context-type="sourcefile">/rhn/admin/config/GeneralConfig.do</context>
         </context-group>
         <target>Solaris 지원 활성화</target>
-      </trans-unit>
-      <trans-unit id="general.jsp.disconnected" xml:space="preserve">
-        <source>Disconnected @@PRODUCT_NAME@@</source>
-        <context-group name="ctx">
-          <context context-type="sourcefile">/rhn/admin/config/GeneralConfig.do</context>
-        </context-group>
-        <target>연결 해제된 @@PRODUCT_NAME@@</target>
       </trans-unit>
       <trans-unit id="general.jsp.monitoring_backend" xml:space="preserve">
         <source>Enable Monitoring</source>
@@ -9735,7 +9702,7 @@ Please note that some manual configuration of these scripts may still be require
       </trans-unit>
       <trans-unit approved="yes" id="Cobbler" xml:space="preserve">
         <source>Cobbler</source>
-        <target>Cobbler</target>
+        <target state="final">Cobbler</target>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/admin/config/Cobbler.do</context>
         </context-group>
@@ -10174,21 +10141,21 @@ Please note that some manual configuration of these scripts may still be require
         <source>Default Distribution Channel Mappings cannot be deleted.</source>
         <target>기본 배포판 채널 맵핑을 삭제할 수 없습니다.</target>
       </trans-unit>
-      <trans-unit id="distchannelmap.jsp.summary" xml:space="preserve">
-        <source>Distribution channel mappings are defined as default base channels that clients pick up according to their OS and architecture at registration time. These mappings may be overriden, but not deleted.</source>
-        <target>배포판 채널 맵핑은 서버가 OS 및 아키텍처의 등록에 따라 위치하는 디폴트 기본 채널을 정의합니다. 디폴트 배포판 채널 맵핑은 덮어쓰기할 수 있지만 삭제할 수 없습니다.</target>
+      <trans-unit id="distchannelmap.jsp.summary" xml:space="preserve" approved="yes">
+        <source>Distribution channel mappings are defined as default base channels that clients pick up according to their OS and architecture at registration time. These mappings may be overridden, but not deleted.</source>
+        <target state="final">배포판 채널 맵핑은 서버가 OS 및 아키텍처의 등록에 따라 위치하는 디폴트 기본 채널을 정의합니다. 디폴트 배포판 채널 맵핑은 덮어쓰기할 수 있지만 삭제할 수 없습니다.</target>
       </trans-unit>
-      <trans-unit id="distchannelmap.jsp.edit.summary" xml:space="preserve">
-        <source>Organization specific Distribution Channel Mappings may be edited here. Default Distribution Channel Mappings cannot be edited. They can only be overriden within every organization.</source>
-        <target>조직의 특정 배포판 채널 맵핑은 여기서 편집할 수 있습니다. 디폴트 배포판 채널 맵핑은 편집할 수 없습니다. 이는 모든 조직 내에서만 덮어쓰기할 수 있습니다.</target>
+      <trans-unit id="distchannelmap.jsp.edit.summary" xml:space="preserve" approved="yes">
+        <source>Organization specific Distribution Channel Mappings may be edited here. Default Distribution Channel Mappings cannot be edited. They can only be overridden within every organization.</source>
+        <target state="final">조직의 특정 배포판 채널 맵핑은 여기서 편집할 수 있습니다. 디폴트 배포판 채널 맵핑은 편집할 수 없습니다. 이는 모든 조직 내에서만 덮어쓰기할 수 있습니다.</target>
       </trans-unit>
       <trans-unit id="distchannelmap.jsp.delete.summary" xml:space="preserve">
         <source>Organization specific Distribution Channel Mapping will be deleted. If it is currently overriding a default channel mapping, the default mapping becomes effective.</source>
         <target>조직의 특정 배포판 채널 맵핑은 삭제됩니다. 디폴트 채널 맵핑을 덮어쓰기하는 경우에만 디폴트 맵핑을 사용할 수 있습니다.</target>
       </trans-unit>
-      <trans-unit id="distchannelmap.jsp.delete.default.summary" xml:space="preserve">
-        <source>Default Distribution Channel Mappings cannot be deleted. They can only be overriden within every organization.</source>
-        <target>디폴트 배포판 채널 맵핑을 삭제할 수 없습니다. 이는 모든 조직 내에서만 덮어쓰기할 수 있습니다.</target>
+      <trans-unit id="distchannelmap.jsp.delete.default.summary" xml:space="preserve" approved="yes">
+        <source>Default Distribution Channel Mappings cannot be deleted. They can only be overridden within every organization.</source>
+        <target state="final">디폴트 배포판 채널 맵핑을 삭제할 수 없습니다. 이는 모든 조직 내에서만 덮어쓰기할 수 있습니다.</target>
       </trans-unit>
       <trans-unit id="toolbar.create.distchannelmap" xml:space="preserve">
         <source>Create Distribution Channel Mapping</source>
@@ -12158,11 +12125,13 @@ the &lt;strong&gt;@@ENTERPRISE_LINUX_NAME@@ System Administration Guide.&lt;/str
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/kickstart/KickstartScriptEdit.do</context>
         </context-group>
-        <target>이 킥스타트의 사전 설치 스크립트와 사후 설치 스크립트를 아래에서 수정하실 수 있습니다. 킥스타트 사전 설치 스크립트는 시스템 상에서 킥스타트 파일이 읽혀진 이후 즉시 실행됩니다.
-이 섹션에서 네트워크 접속이 가능하지만, IP 주소를 사용해야만 합니다(이 시점에서는 아직 name 서비스가 설정되지 않았기 때문).  킥스타트 사전 설치 스크립트에 대해 보다 상세한 정보는 &lt;strong&gt;Red Hat Enterprise Linux 시스템 관리 가이드&lt;/strong&gt;에서 참조하시기 바랍니다.
+        <target state="final">이 킥스타트의 사전 설치 스크립트와 사후 설치 스크립트를 아래에서 수정할 수 있습니다. 킥스타트 사전 설치 스크립트는 시스템에서 킥스타트 파일을 읽은 후 즉시 실행됩니다.
+이 섹션에서 네트워크 접속이 가능하지만, IP 주소를 사용해야 합니다(이 시점에서는 아직 name 서비스가 설정되지 않음).  
+킥스타트 사전 설치 스크립트에 대한 보다 상세한 정보는 &lt;strong&gt;Red Hat Enterprise Linux 시스템 관리 가이드&lt;/strong&gt;에서 확인할 수 있습니다.
 &lt;br/&gt;&lt;br/&gt;
-아래에서 이 킥스타트의 사후 설치 스크립트도 수정할 수 있습니다.  우선 @@PRODUCT_NAME@@와(과) 관련된 명령이 자동으로 실행될 것입니다(예, @@PRODUCT_NAME@@에 시스템 등록).
-다음으로 비-chroot 사후 설치 스크립트가 실행되고, 마지막으로 사후 설치 스크립트가 실행됩니다.  킥스타트 사후 설치 스크립트와 관련된 보다 자세한 정보는 &lt;strong&gt;@@ENTERPRISE_LINUX_NAME@@ 시스템 관리 가이드&lt;/strong&gt;에서 참조하시기 바랍니다.</target>
+아래에서 이 킥스타트의 사후 설치 스크립트도 수정할 수 있습니다. 우선 @@PRODUCT_NAME@@과(와) 관련된 명령이 자동으로 실행될 것입니다
+(예: @@PRODUCT_NAME@@에 시스템 등록).
+다음으로 비-chroot 사후 설치 스크립트가 실행되고, 마지막으로 사후 설치 스크립트가 실행됩니다. 킥스타트 사후 설치 스크립트와 관련된 보다 자세한 정보는 &lt;strong&gt;@@ENTERPRISE_LINUX_NAME@@ 시스템 관리 가이드&lt;/strong&gt;에서 확인할 수 있습니다.</target>
       </trans-unit>
       <trans-unit id="kickstart.script.langheader" xml:space="preserve">
         <source>Kickstart Script Scripting Language</source>
@@ -12204,14 +12173,14 @@ the &lt;strong&gt;@@ENTERPRISE_LINUX_NAME@@ System Administration Guide.&lt;/str
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/kickstart/KickstartOverview.do</context>
         </context-group>
-        <target>nochroot</target>
+        <target state="final">nochroot</target>
       </trans-unit>
       <trans-unit approved="yes" id="kickstart.script.erroronfail" xml:space="preserve">
         <source>erroronfail</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/kickstart/KickstartOverview.do</context>
         </context-group>
-        <target>erroronfail</target>
+        <target state="final">erroronfail</target>
       </trans-unit>
       <trans-unit id="kickstart.script.template" xml:space="preserve">
         <source>Template</source>
@@ -14140,81 +14109,11 @@ the &lt;strong&gt;@@ENTERPRISE_LINUX_NAME@@ System Administration Guide.&lt;/str
           <context context-type="sourcefile">Manage Errata Pages</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="system.audit.schedulexccdf.jsp.schedule" xml:space="preserve">
-        <source>Schedule New XCCDF Scan</source>
-        <target>새 XCCDF 검사 스케줄</target>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Page for a new SCAP scan schedule</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="system.audit.schedulexccdf.jsp.button" xml:space="preserve">
-        <source>Schedule</source>
-        <target>스케줄</target>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Page for a new SCAP scan schedule</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="system.audit.confirmschedulexccdf.jsp.button" xml:space="preserve">
-        <source>Confirm</source>
-        <target>확인</target>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Page for a new SCAP scan schedule</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="system.audit.schedulexccdf.jsp.command" xml:space="preserve">
-        <source>Command</source>
-        <target>명령</target>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Page for a new SCAP scan schedule</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="system.audit.schedulexccdf.jsp.arguments" xml:space="preserve">
         <source>Command-line Arguments</source>
         <target>명령행 인수</target>
         <context-group name="ctx">
           <context context-type="sourcefile">Page for a new SCAP scan schedule</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="system.audit.schedulexccdf.jsp.path" xml:space="preserve">
-        <source>Path to XCCDF document</source>
-        <target>XCCDF 문서 경로</target>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Page for a new SCAP scan schedule</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit approved="yes" id="system.audit.schedulexccdf.jsp.xccdfEval" xml:space="preserve">
-        <source>/usr/bin/oscap xccdf eval</source>
-        <target>/usr/bin/oscap xccdf eval</target>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Page for a new SCAP scan schedule</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="system.audit.schedulexccdf.jsp.tooltip" xml:space="preserve">
-        <source>Certain versions of OpenSCAP may require the --profile command-line argument. --profile specifies a particular profile from the XCCDF document.</source>
-        <target>OpenSCAP의 특정 버전은 --profile 명령행 인수를 필요로 하는 경우가 있습니다. --profile은 XCCDF 문서에서 특정 프로파일을 지정합니다.</target>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Page for a new SCAP scan schedule</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="system.audit.schedulexccdf.jsp.nosoonerthan" xml:space="preserve">
-        <source>Earliest</source>
-        <target>가장 이른 날짜</target>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Page for a new SCAP scan schedule</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="ssm.audit.xccdf.targetedsystems" xml:space="preserve">
-        <source>Targeted Systems</source>
-        <target>대상 시스템</target>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Page for a new SCAP scan schedule for SSM</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="ssm.audit.xccdf.capability" xml:space="preserve">
-        <source>OpenSCAP Scan Capability</source>
-        <target>OpenSCAP 검사 기능</target>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Page for a new SCAP scan schedule for SSM</context>
         </context-group>
       </trans-unit>
       <trans-unit id="system.audit.listscap.jsp.overview" xml:space="preserve">
@@ -14525,13 +14424,6 @@ the &lt;strong&gt;@@ENTERPRISE_LINUX_NAME@@ System Administration Guide.&lt;/str
           <context context-type="sourcefile">Detailed view of SCAP XCCDF scan</context>
         </context-group>
       </trans-unit>
-      <trans-unit approved="yes" id="system.audit.xccdfdetails.jsp.reschedule" xml:space="preserve">
-        <source>reschedule</source>
-        <target>일정 조정</target>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Detailed view of SCAP XCCDF scan</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="system.audit.xccdfdelete" xml:space="preserve">
         <source>delete scan</source>
         <target>검사 삭제</target>
@@ -14786,7 +14678,7 @@ the &lt;strong&gt;@@ENTERPRISE_LINUX_NAME@@ System Administration Guide.&lt;/str
       </trans-unit>
       <trans-unit id="scapdiff.jsp.instructions" xml:space="preserve" approved="yes">
         <source>Specify Id of scans (the xid).</source>
-        <target state="final">검사 ID(xid)를 지정하십시오.</target>
+        <target state="final">스캔 ID(xid)를 지정하십시오.</target>
         <context-group name="ctx">
           <context context-type="sourcefile">Diff of OpenSCAP XCCDF scans</context>
         </context-group>
@@ -15257,7 +15149,7 @@ the &lt;strong&gt;@@ENTERPRISE_LINUX_NAME@@ System Administration Guide.&lt;/str
       </trans-unit>
       <trans-unit approved="yes" id="system.event.pending.headerPending" xml:space="preserve">
         <source>You may cancel events for this system by selecting them and clicking the &lt;strong&gt;Cancel Events&lt;/strong&gt; button.</source>
-        <target state="final">&lt;strong&gt;이벤트 취소&lt;/strong&gt; 버튼을 선택한 후 클릭하여 이 시스템의 이벤트를 취소할 수 있습니다.</target>
+        <target state="final">선택한 후 &lt;strong&gt;이벤트 취소&lt;/strong&gt; 버튼을 클릭하여 이벤트를 취소할 수 있습니다.</target>
         <context-group name="ctx">
           <context context-type="sourcefile">System Events Pages</context>
         </context-group>
@@ -16805,12 +16697,12 @@ a file or files, or copy the latest version into a set of local overrides or int
         </context-group>
         <target>등록된 시스템</target>
       </trans-unit>
-      <trans-unit id="channeltarget.jsp.header1" xml:space="preserve">
+      <trans-unit id="channeltarget.jsp.header1" xml:space="preserve" approved="yes">
         <source>Eligible Systems</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/channels/TargetSystems.do</context>
         </context-group>
-        <target state="needs-adaptation">대상 시스템</target>
+        <target state="final">대상 시스템</target>
       </trans-unit>
       <trans-unit approved="yes" id="channeltarget.jsp.header2" xml:space="preserve">
         <source>The following systems can be subscribed to this channel:</source>
@@ -18082,9 +17974,10 @@ any of these revisions.  Are you sure you want to do this?</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/configuration/file/DeleteFile.do</context>
         </context-group>
-        <target>&lt;strong&gt;참고:&lt;/strong&gt; 아래에 설명된 설정 파일을 삭제하면 이 채널에 있는
-파일의 모든 리비전이 삭제됩니다. 또한 모든 파일 리비전에서의 현재 보류 중인 작업과 개발 내용 모두가 삭제됩니다.
-그래도 계속 진행하시겠습니까?</target>
+        <target state="final">&lt;strong&gt;참고:&lt;/strong&gt; 아래에 설명된 설정 파일을 삭제하면 이 채널에 있는
+파일의 모든 리비전이 삭제됩니다. 또한 모든 파일 리비전에서의 현재 보류 중인 
+작업과 개발 내용도 모두 삭제됩니다.
+계속 진행하시겠습니까?</target>
       </trans-unit>
       <trans-unit id="deletefile.jsp.submit" xml:space="preserve">
         <source>Confirm File Delete</source>
@@ -18281,7 +18174,7 @@ any of these revisions.  Are you sure you want to do this?</source>
           <context context-type="sourcefile">/rhn/configuration/system/ManagedSystems.do</context>
           <context context-type="paramnotes">12 files (3 overrides)</context>
         </context-group>
-        <target>&lt;a href="{0}"&gt;{1}&lt;/a&gt; ({2})</target>
+        <target state="final">&lt;a href="{0}"&gt;{1}&lt;/a&gt; ({2})</target>
       </trans-unit>
       <trans-unit id="managedsystems.jsp.globalfiles" xml:space="preserve">
         <source>Centrally-Managed Files</source>
@@ -19973,7 +19866,7 @@ any of these revisions.  Are you sure you want to do this?</source>
       </trans-unit>
       <trans-unit approved="yes" id="sdc.config.diff_result.rev" xml:space="preserve">
         <source>rev {0}</source>
-        <target>rev {0}</target>
+        <target state="final">rev {0}</target>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/systems/details/configuration/ViewDiffResult.do</context>
         </context-group>
@@ -21283,9 +21176,9 @@ any of these revisions.  Are you sure you want to do this?</source>
 
              Select one or more and click the &lt;b&gt;Remove Packages&lt;/b&gt; button to schedule package removal.
           </source>
-        <target state="final">아래에 나열된 패키지를 하나 이상의 시스템에서 제거할 수 있습니다.
+        <target state="final">아래에 나열된 패키지는 하나 이상의 시스템에서 제거할 수 있습니다.
 
-             하나 이상의 시스템을 선택하고 &lt;b&gt;패키지 제거&lt;/b&gt; 버튼을 클릭하여 패키지 제거를 예약합니다.
+             하나 이상의 시스템을 선택하고 &lt;b&gt;패키지 제거&lt;/b&gt; 버튼을 클릭하여 패키지 제거를 스케줄합니다.
           </target>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/ssm/PackageRemove.do</context>
@@ -21423,9 +21316,9 @@ any of these revisions.  Are you sure you want to do this?</source>
 
             Select one or more and click the &lt;b&gt;Verify Packages&lt;/b&gt; button to schedule package verification.
          </source>
-        <target state="final">아래에 나열된 패키지를 하나 이상의 시스템에서 검증할 수 있습니다.
+        <target state="final">아래에 나열된 패키지는 하나 이상의 시스템에서 확인할 수 있습니다.
 
-             하나 이상의 시스템을 선택하고 &lt;b&gt;패키지 검증&lt;/b&gt; 버튼을 클릭하여 패키지 확인을 예약합니다.
+             하나 이상의 시스템을 선택하고 &lt;b&gt;패키지 검증&lt;/b&gt; 버튼을 클릭하여 패키지 검증을 스케줄링합니다.
          </target>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/ssm/PackageVerify.do</context>
@@ -21550,10 +21443,12 @@ Base Channel chosen on the
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/kickstart/KickstartPackageProfileEdit.do</context>
         </context-group>
-        <target>아래에서 패키지 프로파일을 선택하여, 킥스타트 중인 시스템을 @@PRODUCT_NAME@@에 등록된
-시스템의 패키지 프로파일에 동기화시킬 수 있습니다.  &lt;strong&gt;참고&lt;/strong&gt;: 이 목록은
+        <target state="final">아래에서 패키지 프로파일을 선택하여, 킥스타트 중인 시스템을 
+@@PRODUCT_NAME@@에 등록된시스템의 패키지 프로파일에 동기화시킬 수 있습니다. 
+ &lt;strong&gt;참고&lt;/strong&gt;: 이 목록은
 &lt;a href="/rhn/kickstart/KickstartSoftwareEdit.do?ksid={0}"&gt;운영 체제&lt;/a&gt; 페이지에서
-선택된 동일한 기본 채널에 대해 생성된 패키지 프로파일만 보여줍니다.</target>
+선택된 동일한 기본 채널에 대해 생성된 
+패키지 프로파일만 보여줍니다.</target>
       </trans-unit>
       <trans-unit approved="yes" id="kickstart.packageprofiles.jsp.tip" xml:space="preserve">
         <source>&lt;span class="small-text"&gt;&lt;strong&gt;Tip:&lt;/strong&gt;
@@ -21564,12 +21459,11 @@ the &lt;a href="/rhn/kickstart/ActivationKeysList.do?ksid={0}"&gt;Activation Key
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/kickstart/KickstartPackageProfileEditSubmit.do</context>
         </context-group>
-        <target>&lt;span class="small-text"&gt;&lt;strong&gt;힌트:&lt;/strong&gt;
-킥스타트 과정에서 시스템을 적절한 소프트웨어 채널에 서브스크라이브해야,
-동기화한 패키지 프로파일에 있는 패키지를 이용할 수 있습니다.
-킥스타트 과정에서 소프트웨어 채널에 시스템을 서브스크라이브하려면
+        <target state="final">&lt;span class="small-text"&gt;&lt;strong&gt;힌트:&lt;/strong&gt;
+킥스타트 과정에서 시스템을 적절한 소프트웨어 채널에 등록해야, 동기화한 패키지 프로파일에 있는 패키지를 이용할 수 있습니다.
+킥스타트 과정에서 소프트웨어 채널에 시스템을 등록하려면
 &lt;a href="/rhn/kickstart/ActivationKeysList.do?ksid={0}"&gt;활성화 키&lt;/a&gt;
-탭으로 가십시오.&lt;/span&gt;</target>
+탭으로 이동하십시오.&lt;/span&gt;</target>
       </trans-unit>
       <trans-unit id="kickstart.schedule.tip.proxy.jsp" xml:space="preserve">
         <source>&lt;strong&gt;Tip:&lt;/strong&gt; Date listed is last time proxy contacted @@PRODUCT_NAME@@.</source>
@@ -23555,7 +23449,7 @@ The Tree Path, Base Channel, and Installer Generation should always match. This 
         <context-group name="ctx">
           <context context-type="sourcefile">/systems/details/Overview.do</context>
         </context-group>
-        <target state="final">구독한 채널</target>
+        <target state="final">서브스크립션된 채널</target>
       </trans-unit>
       <trans-unit id="sdc.details.overview.sysevents" xml:space="preserve">
         <source>System Events</source>
@@ -24887,10 +24781,11 @@ The Tree Path, Base Channel, and Installer Generation should always match. This 
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/admin/multiorg/OrgTrusts</context>
         </context-group>
-        <target>
-            &lt;b&gt;{0}&lt;/b&gt; 조직과 &lt;b&gt;{1}&lt;/b&gt; 조직 간의 신뢰 관계를 제거하면 다음에 나열된
-시스템에 영향을 줍니다. 이러한 신뢰 관계를 제거하면 이러한 시스템에 나쁜 영향을 줍니다.
-예를 들어 이러한 시스템은 신뢰를 통해 제공되는 컨텐트의 보안 업데이트를 더 이상 받지 못할 수 있습니다.
+        <target state="final">
+            &lt;b&gt;{0}&lt;/b&gt; 조직과 &lt;b&gt;{1}&lt;/b&gt; 조직 간의 신뢰 관계를 제거하면
+            다음에 나열된 시스템에 영향을 줍니다. 
+            이러한 신뢰 관계를 제거하면 이러한 시스템에 나쁜 영향을 줍니다.
+            예를 들어, 이러한 시스템은 신뢰를 통해 제공되는 컨텐트의 보안 업데이트를 더 이상 받지 못할 수 있습니다.
         </target>
       </trans-unit>
       <trans-unit id="org.trust.org" xml:space="preserve">
@@ -25471,8 +25366,9 @@ given channel.</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/software/packages/NameOverview.do</context>
         </context-group>
-        <target>참고: 동일한 패키지의 다른 아키텍처가 단일 채널에 존재할 수 있습니다.
-이로 인해 패키지가 주어진 채널에 두 번 나열될 수 있습니다.</target>
+        <target state="final">참고: 동일한 패키지의 다른 아키텍처가 단일 채널에 존재할 수 
+있습니다.
+이로 인해 패키지가 지정된 채널에 두 번 나열될 수 있습니다.</target>
       </trans-unit>
       <trans-unit id="kickstart.list.jsp.orgdefault" xml:space="preserve">
         <source>This is your organizations default autoinstallation profile.</source>
@@ -25498,10 +25394,11 @@ given channel.</source>
         the customer's individual systems connect to a locally hosted Proxy.
         The Proxy aggregates data and performs some tasks locally, communicating with the central @@PRODUCT_NAME@@ servers.
         All information stored in the @@PRODUCT_NAME@@ database is kept on the @@PRODUCT_NAME@@ servers.</source>
-        <target>
+        <target state="final">
         모든 @@PRODUCT_NAME@@ 기능(시스템 프로파일, 데이터 보고, 응용 프로그램 서버 등)은
-        고객의 네트워크에 로컬로 저장됩니다. 이를 통해 고객은 원하는 경우 @@PRODUCT_NAME@@ 솔루션을
-        공용 인터넷을 제거하고 시스템 최적화 및 관리를 향상할 수 있습니다.
+        고객의 네트워크에 로컬로 저장됩니다. 
+        이를 통해 고객은 원하는 경우 @@PRODUCT_NAME@@ 솔루션을 공용 인터넷에서 제거하고 
+        시스템 최적화 및 관리를 향상할 수 있습니다.
         @@PRODUCT_NAME@@ 서버와 함께 @@PRODUCT_NAME@@ 프록시 서버를 사용하면,
         고객의 개별 시스템은 로컬에 호스팅된 프록시로 연결됩니다.
         프록시는 데이터를 집계하고 로컬에서 일부 작업을 수행하여 중앙 @@PRODUCT_NAME@@ 서버와 통신합니다.
@@ -25646,7 +25543,7 @@ given channel.</source>
       </trans-unit>
       <trans-unit approved="yes" id="nvrea" xml:space="preserve">
         <source>nvrea</source>
-        <target>nvrea</target>
+        <target state="final">nvrea</target>
       </trans-unit>
       <trans-unit id="provider" xml:space="preserve">
         <source>Content Provider</source>
@@ -25765,7 +25662,8 @@ given channel.</source>
                 channels are listed here, not just the latest versions of each
                 package. Older versions of a given package will not appear in the
                 channel's package list unless the newer version is removed.</source>
-        <target>각 패키지의 최신 버전이 아니라 이 채널과 연결된 모든 패키지가 여기에 나열됩니다. 
+        <target state="final">각 패키지의 최신 버전이 아니라 이 채널과 
+                연결된 모든 패키지가 여기에 나열됩니다.
                 최신 버전이 제거된 경우를 제외하고 지정된 패키지의 기존 버전은 
                 채널의 패키지 목록에 표시되지 않습니다.</target>
       </trans-unit>
@@ -26131,7 +26029,7 @@ given channel.</source>
       </trans-unit>
       <trans-unit approved="yes" id="package.jsp.readme" xml:space="preserve">
         <source>Readme</source>
-        <target>Readme</target>
+        <target state="final">Readme</target>
       </trans-unit>
       <trans-unit id="package.jsp.readmedownload" xml:space="preserve">
         <source>Download</source>
@@ -26595,12 +26493,14 @@ given channel.</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/channels/manage/Delete.do</context>
         </context-group>
-        <target>정말로 이 채널을 삭제하시겠습니까? 채널에 있는 패키지는 채널에서 삭제되지만
-서버에 남아 있게 됩니다. 채널 삭제 후 패키지를 삭제하는 옵션을 선택할 수 있습니다.
-채널 관련 패치는 더 이상 채널에 연결되지 않고 분리될 수 있습니다.
-채널이 하위 채널을 갖는 경우 이는 삭제할 수 없습니다. 하위 채널을 먼저
-삭제해야 합니다. 채널에 자동 설치 가능한 배포판이 있는 경우 이를 삭제할 수 없습니다.
-자동 설치 가능한 배포판을 채널에서 연결 해제하거나 이를 먼저 삭제해야 합니다.
+        <target state="final">이 채널을 삭제하시겠습니까? 채널에 있는 패키지는 
+           채널에서 삭제되지만서버에 남아 있게 됩니다. 
+           채널 삭제 후 패키지를 삭제하는 옵션을 선택할 수 있습니다.
+           채널 관련 패치는 더 이상 채널에 연결되지 않고 분리될 수 있습니다.
+           채널이 하위 채널을 갖는 경우 이는 삭제할 수 없습니다. 
+           하위 채널을 먼저 삭제해야 합니다. 
+           채널에 자동 설치 가능한 배포판이 있는 경우 이를 삭제할 수 없습니다.
+           자동 설치 가능한 배포판을 채널에서 연결 해제하거나 이를 먼저 삭제해야 합니다.
          </target>
       </trans-unit>
       <trans-unit id="channel.delete.jsp.arch" xml:space="preserve">
@@ -26683,16 +26583,14 @@ given channel.</source>
         Otherwise, the channel is a child of the specified channel.
         &lt;p/&gt;
         Channel name and label are required.&lt;br&gt;
-        They each must be at least 6 characters in length.&lt;br&gt;
-        Channel name must not be longer than 256 characters and channel label must not be longer than 128 characters.&lt;br&gt;
-        Channel name and label may begin with a letter or digit.&lt;br&gt;
-        They each must not begin with rhn, redhat or red hat.&lt;br&gt;
-        They each must contain only lowercase letters, hyphens ('-'), periods ('.'), underscores ('_'), and numerals.&lt;br&gt;
-        Channel name may also contain spaces, parentheses () and forward slashes ('/').
+        Channel name must be 6 to 256 characters long and begin with a letter or digit.&lt;br&gt;
+        Channel name may contain only letters, digits, whitespace, apostrophes ('), hyphens ('-'), periods ('.'), underscores ('_'), parentheses (), and forward slashes ('/').&lt;br&gt;
+        Channel label must be 6 to 128 characters long and begin with a lowercase letter or digit.&lt;br&gt;
+        Channel label may contain only lowercase letters, digits, hyphens ('-'), periods ('.'), and underscores ('_').
         &lt;p/&gt;
         Channel summary is also required and must not exceed 500 characters.
         </source>
-        <target>이 페이지에서 소프트웨어 채널을 생성하거나 편집할 수 있습니다.
+        <target state="needs-adaptation">이 페이지에서 소프트웨어 채널을 생성하거나 편집할 수 있습니다.
         &lt;p/&gt;
         상위 채널이 '없음'으로 설정되면 해당 채널이 기본 채널입니다.
         그렇지 않으면, 채널은 지정된 채널의 하위 채널입니다.
@@ -27190,11 +27088,12 @@ given channel.</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/channels/manage/ConfirmPrivate.do</context>
         </context-group>
-        <target>정말로 이 채널을 &lt;strong&gt;비공개&lt;/strong&gt;로 설정하여
-         조직에 있는 시스템만이 접근할 수 있게 하시겠습니까?
-         이 채널이 제공하는 컨텐츠에 등록한 다른 조직에 있는
+        <target state="final">이 채널을 &lt;strong&gt;비공개&lt;/strong&gt;로 설정해
+         조직에 있는 시스템만이 접근할 수 있도록 하시겠습니까?
+         이 채널이 제공하는 컨텐트에 등록한 다른 조직에 있는
          시스템은 다음과 같습니다. 이 채널의 액세스를 제거하면,
-         채널에 의해 제공되는 컨텐츠에 대해 더 이상 중요 보안 업데이트를 받을 수 없게 되는 등
+         채널에 의해 제공되는 컨텐트에 대해 더 이상
+         중요 보안 업데이트를 받을 수 없게 되는 등
          시스템에 악영향을 미칠 수 있습니다.</target>
       </trans-unit>
       <trans-unit approved="yes" id="confirmprivate.jsp.confirmmsg.deux" xml:space="preserve">
@@ -27203,7 +27102,8 @@ given channel.</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/channels/manage/Edit.do</context>
         </context-group>
-        <target>액세스 제거를 확인하기 전 변경하려는 내용을 확인하십시오.</target>
+        <target state="final">액세스 제거를 확인하기 전
+        변경하려는 내용을 확인하십시오.</target>
       </trans-unit>
       <trans-unit approved="yes" id="confirmprotected.jsp.confirmmsg" xml:space="preserve">
         <source>Are you sure you want to set this channel's access policy to
@@ -27215,10 +27115,11 @@ given channel.</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/channels/manage/ConfirmPrivate.do</context>
         </context-group>
-        <target>정말로 채널의 액세스 정책을 &lt;strong&gt;보안&lt;/strong&gt; 채널로
+        <target state="final">채널의 액세스 정책을 &lt;strong&gt;보안&lt;/strong&gt; 채널로
          설정하겠습니까? 채널에 등록된 시스템을 갖는 조직은
          다음과 같습니다. 이 조직의 액세스를 제거하면,
-         채널에 의해 제공되는 컨텐츠에 대해 중요 보안 업데이트를 받을 수 없게 되는 등
+         채널에 의해 제공되는 컨텐트에 대해
+         중요 보안 업데이트를 받을 수 없게 되는 등
          시스템에 악영향을 미칠 수 있습니다.</target>
       </trans-unit>
       <trans-unit id="confirmprotected.jsp.confirmmsg.deux" xml:space="preserve">
@@ -27795,7 +27696,7 @@ given channel.</source>
       </trans-unit>
       <trans-unit approved="yes" id="iss.slave.remove" xml:space="preserve">
         <source>Remove slaves</source>
-        <target state="final">슬레이브 삭제</target>
+        <target state="final">슬레이브 제거</target>
       </trans-unit>
       <trans-unit id="toolbar.create.master" xml:space="preserve">
         <source>Add new master</source>
@@ -27803,7 +27704,7 @@ given channel.</source>
       </trans-unit>
       <trans-unit approved="yes" id="iss.master.remove" xml:space="preserve">
         <source>Remove masters</source>
-        <target state="final">마스터 삭제</target>
+        <target state="final">마스터 제거</target>
       </trans-unit>
       <trans-unit id="toolbar.delete.slave" xml:space="preserve">
         <source>Delete slave</source>
@@ -28439,10 +28340,6 @@ given channel.</source>
         <source>Product Migrations are supported for &lt;strong&gt;SUSE&lt;/strong&gt; systems only.</source>
         <target state="translated">제품 마이그레이션은 &lt;strong&gt;SUSE&lt;/strong&gt; 시스템에서만 지원됩니다.</target>
       </trans-unit>
-      <trans-unit id="spmigration.jsp.error.update-zypp-plugin" xml:space="preserve">
-        <source>Product Migrations are currently not supported for this system, please install the latest version of &lt;strong&gt;zypp-plugin-spacewalk&lt;/strong&gt;.</source>
-        <target state="translated">현재 이 시스템에서는 제품 마이그레이션이 지원되지 않습니다. &lt;strong&gt;zypp-plugin-spacewalk&lt;/strong&gt;의 최신 버전을 설치하십시오.</target>
-      </trans-unit>
       <trans-unit id="spmigration.jsp.error.scheduled" xml:space="preserve">
         <source>A Product Migration is already &lt;a href="/rhn/systems/details/history/Event.do?sid={0}&amp;aid={1}"&gt;scheduled&lt;/a&gt; for this system.</source>
         <target state="translated">이 시스템에 대한 제품 마이그레이션이 이미 &lt;a href="/rhn/systems/details/history/Event.do?sid={0}&amp;aid={1}"&gt;예약&lt;/a&gt;되었습니다.</target>
@@ -28720,9 +28617,10 @@ given channel.</source>
            that currently have this channel assigned. This will update repository files on those minions to
            remove the deleted channel.
         </source>
-        <target>
-           채널 상태 적용이 현재 이 채널이 할당된 모든 minion을 확인한 후 즉시 예약됩니다.
-           이 작업을 수행하면 삭제된 채널을 제거하기 위한 minion에서 저장소 파일이 업데이트됩니다.
+        <target state="final">
+           채널 상태 적용이 현재 이 채널이 할당된 모든 minion을 확인한 후
+           즉시 예약됩니다.이 작업을 수행하면 삭제된 채널을 제거하기 위한
+           minion에서 저장소 파일이 업데이트됩니다.
         </target>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/channels/manage/Delete.do</context>
@@ -28774,7 +28672,7 @@ given channel.</source>
       </trans-unit>
       <trans-unit approved="yes" id="Highstate" xml:space="preserve">
         <source>Highstate</source>
-        <target>Highstate</target>
+        <target state="final">Highstate</target>
       </trans-unit>
       <trans-unit id="Configuration Channels" xml:space="preserve">
         <source>Configuration Channels</source>
@@ -29025,13 +28923,6 @@ given channel.</source>
           <context context-type="sourcefile">/rhn/schedule/ActionChain</context>
         </context-group>
         <target state="final">Ansible 플레이북 실행</target>
-      </trans-unit>
-      <trans-unit approved="yes" id="system.audit.schedulexccdf.jsp.ovalFiles" xml:space="preserve">
-        <source>Optional OVAL Files (comma separated)</source>
-        <context-group name="ctx">
-          <context context-type="sourcefile">Page for a new SCAP scan schedule</context>
-        </context-group>
-        <target state="final">선택적 OVAL 파일(쉼표로 구분)</target>
       </trans-unit>
       <trans-unit approved="yes" id="system.event.scapOvalFiles" xml:space="preserve">
         <source>&lt;strong&gt;OVAL files (comma separated): &lt;/strong&gt; </source>
@@ -29565,7 +29456,7 @@ given channel.</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/systems/details/Overview.do</context>
         </context-group>
-        <target state="final">구독한 채널 수정</target>
+        <target state="final">서브스크라이브된 채널 편집</target>
       </trans-unit>
       <trans-unit approved="yes" id="sdc.details.overview.sysproperties.edit" xml:space="preserve">
         <source>Edit System Properties</source>
@@ -29596,40 +29487,40 @@ given channel.</source>
         <source>&lt;a href="/rhn/manager/systems/ssm/product-migration"&gt;Migrate the products&lt;/a&gt; installed on the selected systems</source>
         <target state="final">&lt;a href="/rhn/manager/systems/ssm/product-migration"&gt;제품 마이그레이션&lt;/a&gt; 선택한 시스템에 설치됨</target>
       </trans-unit>
-      <trans-unit approved="yes" id="channel.manage.sync.noerrata-tt.jsp" xml:space="preserve">
+      <trans-unit approved="no" id="channel.manage.sync.noerrata-tt.jsp" xml:space="preserve">
         <source>Do not synchronize patches.</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/channels/manage/Sync.do</context>
         </context-group>
-        <target state="final">패치를 동기화하지 마십시오.</target>
+        <target state="translated">패치를 동기화하지 마세요.</target>
       </trans-unit>
-      <trans-unit approved="yes" id="channel.manage.sync.nostrict-tt.jsp" xml:space="preserve">
+      <trans-unit approved="no" id="channel.manage.sync.nostrict-tt.jsp" xml:space="preserve">
         <source>Allows a channel to deviate from the repository, keeping packages that have been removed from the remote repository.</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/channels/manage/Sync.do</context>
         </context-group>
-        <target state="final">채널이 리포지토리에서 벗어날 수 있도록 허용하여 원격 리포지토리에서 제거된 패키지를 유지합니다.</target>
+        <target state="translated">repository에서 제거된 패키지를 그대로 유지하면서, 채널이 저장소의 내용과 다르게 독립적으로 운영될 수 있도록 허용하세요.</target>
       </trans-unit>
-      <trans-unit approved="yes" id="channel.manage.sync.latestonly-tt.jsp" xml:space="preserve">
+      <trans-unit approved="no" id="channel.manage.sync.latestonly-tt.jsp" xml:space="preserve">
         <source>Synchronize the latest package version only.</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/channels/manage/Sync.do</context>
         </context-group>
-        <target state="final">최신 패키지 버전만 동기화하십시오.</target>
+        <target state="translated">최신 패키지 버전만 동기화하세요.</target>
       </trans-unit>
-      <trans-unit approved="yes" id="channel.manage.sync.synckickstart-tt.jsp" xml:space="preserve">
+      <trans-unit approved="no" id="channel.manage.sync.synckickstart-tt.jsp" xml:space="preserve">
         <source>This option prepares a directory tree ready for Kickstart auto installation.</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/channels/manage/Sync.do</context>
         </context-group>
-        <target state="final">이 옵션은 킥스타트 자동 설치에 사용할 수 있도록 디렉토리 트리를 준비합니다.</target>
+        <target state="translated">이 옵션은 킥스타트(Kickstart) 자동 설치가 가능한 디렉터리 트리를 준비합니다.</target>
       </trans-unit>
-      <trans-unit approved="yes" id="channel.manage.sync.fail-tt.jsp" xml:space="preserve">
+      <trans-unit approved="no" id="channel.manage.sync.fail-tt.jsp" xml:space="preserve">
         <source>Stop synchronizing if an error occurs.</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/channels/manage/Sync.do</context>
         </context-group>
-        <target state="final">오류가 발생하면 동기화를 중지합니다.</target>
+        <target state="translated">오류가 발생하면 동기화를 중지하세요.</target>
       </trans-unit>
       <trans-unit approved="yes" id="channel.jsp.sync.status.ready" xml:space="preserve">
         <source> Completed </source>
@@ -29655,12 +29546,12 @@ given channel.</source>
         <source>CA Certificates Update</source>
         <target state="final">CA 인증서 업데이트</target>
       </trans-unit>
-      <trans-unit id="system.event.actionId" xml:space="preserve">
+      <trans-unit id="system.event.actionId" xml:space="preserve" approved="yes">
         <source>Action ID</source>
         <context-group name="ctx">
           <context context-type="sourcefile">System Events Pages</context>
         </context-group>
-        <target state="new"/>
+        <target state="final">액션 ID</target>
       </trans-unit>
       <trans-unit id="pkg.lock.message.lockerror" xml:space="preserve" approved="yes">
         <source>Failed to lock selected packages. Can't lock multiple versions of the same package.</source>
@@ -29669,128 +29560,288 @@ given channel.</source>
         </context-group>
         <target state="final">선택한 패키지를 잠글 수 없습니다. 동일한 패키지의 여러 버전을 잠글 수 없습니다.</target>
       </trans-unit>
-    <trans-unit id="preferences.disk-check-warning.name" xml:space="preserve">
+      <trans-unit id="preferences.disk-check-warning.name" xml:space="preserve" approved="yes">
         <source>Disk Check Warning</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/users/UserPreferences</context>
         </context-group>
-      <target state="new"/>
-  </trans-unit>
-      <trans-unit id="preferences.disk-check-warning.description" xml:space="preserve">
+        <target state="final">디스크 확인 경고</target>
+      </trans-unit>
+      <trans-unit id="preferences.disk-check-warning.description" xml:space="preserve" approved="yes">
         <source> Show disk space warning when running low.</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/users/UserPreferences</context>
         </context-group>
-      <target state="new"/>
-  </trans-unit>
-
-
- 
-      <trans-unit id="bunch.jsp.description.diskcheck-task-bunch" xml:space="preserve">
+        <target state="final"> 디스크 공간이 부족해지면 디스크 공간 경고를 표시합니다.</target>
+      </trans-unit>
+      <trans-unit id="bunch.jsp.description.diskcheck-task-bunch" xml:space="preserve" approved="yes">
         <source>Schedule a disk check</source>
-            <context-group name="ctx">
+        <context-group name="ctx">
           <context context-type="sourcefile">/rhn/admin/BunchDetail.do</context>
         </context-group>
-      <target state="new"/>
-  </trans-unit>
-      <trans-unit id="task.status.clm-channel-diff" xml:space="preserve">
+        <target state="final">디스크 확인 예약</target>
+      </trans-unit>
+      <trans-unit id="task.status.clm-channel-diff" xml:space="preserve" approved="yes">
         <source>CLM Channel Comparison</source>
-      <target state="new"/>
-  </trans-unit>
-      <trans-unit id="task.status.diskcheck-task" xml:space="preserve">
+        <target state="final">CLM 채널 비교</target>
+      </trans-unit>
+      <trans-unit id="task.status.diskcheck-task" xml:space="preserve" approved="yes">
         <source>Disk Check Actions</source>
-      <target state="new"/>
-  </trans-unit>
-
-      <trans-unit id="preferences.jsp.betafeatures" xml:space="preserve">
+        <target state="final">디스크 확인 액션</target>
+      </trans-unit>
+      <trans-unit id="preferences.jsp.betafeatures" xml:space="preserve" approved="yes">
         <source> Enable beta features</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/users/UserPreferences</context>
         </context-group>
-      <target state="new"/>
-  </trans-unit>
-      <trans-unit id="preferences.jsp.betaheader" xml:space="preserve">
+        <target state="final"> 베타 기능 활성화</target>
+      </trans-unit>
+      <trans-unit id="preferences.jsp.betaheader" xml:space="preserve" approved="yes">
         <source>Beta Features</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/users/UserPreferences</context>
         </context-group>
-      <target state="new"/>
-  </trans-unit>
-      <trans-unit id="preferences.jsp.betadescription" xml:space="preserve">
+        <target state="final">베타 기능</target>
+      </trans-unit>
+      <trans-unit id="preferences.jsp.betadescription" xml:space="preserve" approved="yes">
         <source>Beta features are experimental and may not be fully tested. Enable this option to access new functionality that is still under development. Use with caution in production environments.</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/users/UserPreferences</context>
         </context-group>
-      <target state="new"/>
-  </trans-unit>
-      <trans-unit id="system.audit.xccdfdetails.jsp.action" xml:space="preserve">
-          <source>Action</source>
+        <target state="final">베타 기능은 실험적으로 제공되며, 아직 완전히 테스트되지 않았을 수 있습니다. 이 옵션을 활성화하면 아직 개발 중인 새로운 기능을 이용해 볼 수 있습니다. 실제 프로덕션 환경에서는 유의하여 사용하십시오.</target>
+      </trans-unit>
+      <trans-unit id="system.audit.xccdfdetails.jsp.action" xml:space="preserve" approved="yes">
+        <source>Action</source>
         <context-group name="ctx">
           <context context-type="sourcefile">Detailed view of SCAP XCCDF scan</context>
         </context-group>
-        <target state="new"/>
-  </trans-unit>
-        <trans-unit id="spmigration.sles16.preflight.title" xml:space="preserve">
+        <target state="final">동작</target>
+      </trans-unit>
+      <trans-unit id="spmigration.sles16.preflight.title" xml:space="preserve" approved="yes">
         <source>Before Migrating to SLES 16 — Please ensure</source>
-      <target state="new"/>
-  </trans-unit>
-      <trans-unit id="spmigration.sles16.preflight.patch.title" xml:space="preserve">
+        <target state="final">SLES 16로 마이그레이션하기 전에 다음을 확인하세요.</target>
+      </trans-unit>
+      <trans-unit id="spmigration.sles16.preflight.patch.title" xml:space="preserve" approved="yes">
         <source>System is fully up to date</source>
-      <target state="new"/>
-  </trans-unit>
-      <trans-unit id="spmigration.sles16.preflight.diskspace.title" xml:space="preserve">
+        <target state="final">시스템이 완전히 업데이트되었음</target>
+      </trans-unit>
+      <trans-unit id="spmigration.sles16.preflight.diskspace.title" xml:space="preserve" approved="yes">
         <source>Sufficient disk space is available</source>
-      <target state="new"/>
-  </trans-unit>
-      <trans-unit id="spmigration.sles16.preflight.ssh.title" xml:space="preserve">
+        <target state="final">충분한 디스크 공간 사용 가능</target>
+      </trans-unit>
+      <trans-unit id="spmigration.sles16.preflight.ssh.title" xml:space="preserve" approved="yes">
         <source>Ensure SSH key-based access is available for at least one user. If root login is required, create /etc/ssh/sshd_config.d/50-permit-root-login.conf with: PermitRootLogin yes</source>
-      <target state="new"/>
-  </trans-unit>
-      <trans-unit id="spmigration.sles16.preflight.kvmguests.title" xml:space="preserve">
+        <target state="final">SSH 키 기반 액세스가 한 명 이상의 사용자에 대해 사용 가능한지 확인하세요. 루트 로그인이 필요한 경우 PermitRootLogin yes로 /etc/ssh/sshd_config.d/50-permit-root-login.conf를 생성하세요.</target>
+      </trans-unit>
+      <trans-unit id="spmigration.sles16.preflight.kvmguests.title" xml:space="preserve" approved="yes">
         <source>KVM guests are shut down (if applicable)</source>
-      <target state="new"/>
-  </trans-unit>
-      <trans-unit id="spmigration.sles16.preflight.network.title" xml:space="preserve">
+        <target state="final">KVM 게스트 종료됨(있는 경우)</target>
+      </trans-unit>
+      <trans-unit id="spmigration.sles16.preflight.network.title" xml:space="preserve" approved="yes">
         <source>Network configuration will be migrated from wicked to NetworkManager</source>
-      <target state="new"/>
-  </trans-unit>
-      <trans-unit id="spmigration.sles16.preflight.selinux.title" xml:space="preserve">
+        <target state="final">네트워크 구성이 wicked에서 NetworkManager로 마이그레이션됨</target>
+      </trans-unit>
+      <trans-unit id="spmigration.sles16.preflight.selinux.title" xml:space="preserve" approved="yes">
         <source>AppArmor profiles will be migrated to SELinux</source>
-      <target state="new"/>
-  </trans-unit>
-      <trans-unit id="usercreate.prefix" xml:space="preserve">
+        <target state="final">AppArmor 프로파일이 SELinux로 마이그레이션될 예정</target>
+      </trans-unit>
+      <trans-unit id="usercreate.prefix" xml:space="preserve" approved="yes">
         <source>Prefix</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/users/CreateUser</context>
         </context-group>
-      <target state="new"/>
-  </trans-unit>
-      <trans-unit id="usercreate.firstName" xml:space="preserve">
+        <target state="final">프리픽스</target>
+      </trans-unit>
+      <trans-unit id="usercreate.firstName" xml:space="preserve" approved="yes">
         <source>First Name</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/users/CreateUser</context>
         </context-group>
-      <target state="new"/>
-  </trans-unit>
-      <trans-unit id="usercreate.lastName" xml:space="preserve">
+        <target state="final">이름</target>
+      </trans-unit>
+      <trans-unit id="usercreate.lastName" xml:space="preserve" approved="yes">
         <source>Last Name</source>
         <context-group name="ctx">
           <context context-type="sourcefile">/rhn/users/CreateUser</context>
         </context-group>
-      <target state="new"/>
-  </trans-unit>
-      <trans-unit id="channel.jsp.repoautosync" xml:space="preserve">
+        <target state="final">성</target>
+      </trans-unit>
+      <trans-unit id="channel.jsp.repoautosync" xml:space="preserve" approved="yes">
         <source>Automatic Repository Synchronization</source>
-      <target state="new"/>
-  </trans-unit>
-      <trans-unit id="channel.jsp.repoautosync.true" xml:space="preserve">
+        <target state="final">자동 리포지토리 동기화</target>
+      </trans-unit>
+      <trans-unit id="channel.jsp.repoautosync.true" xml:space="preserve" approved="yes">
         <source> Enabled </source>
-      <target state="new"/>
-  </trans-unit>
-        <trans-unit id="channel.jsp.repoautosync.false" xml:space="preserve">
+        <target state="final"> 활성화됨 </target>
+      </trans-unit>
+      <trans-unit id="channel.jsp.repoautosync.false" xml:space="preserve" approved="yes">
         <source> Disabled </source>
-      <target state="new"/>
-  </trans-unit>
-      </body>
+        <target state="final"> 비활성화됨 </target>
+      </trans-unit>
+      <trans-unit id="exportcolumn.cveNames" xml:space="preserve" approved="yes">
+        <source>CVEs</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/errata/RelevantErrata</context>
+        </context-group>
+        <target state="final">보안 취약점(CVE)</target>
+      </trans-unit>
+      <trans-unit id="channel.delete.jsp.actkeysheader" xml:space="preserve" approved="yes">
+        <source>Activation Keys</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/channels/manage/Delete.do</context>
+        </context-group>
+        <target state="final">활성화 키</target>
+      </trans-unit>
+      <trans-unit id="channel.delete.jsp.actkeysparagraph" xml:space="preserve" approved="yes">
+        <source>Channel deletion will remove any Activation Key that has {0} as a base channel.
+         </source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/channels/manage/Delete.do</context>
+        </context-group>
+        <target state="final">채널을 삭제하면 {0} 베이스 채널을 가진 활성화 키가 제거됩니다.
+         </target>
+      </trans-unit>
+      <trans-unit id="channel.delete.jsp.actkeysaffected" xml:space="preserve" approved="yes">
+        <source>Activation Keys Affected:</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/channels/manage/Delete.do</context>
+        </context-group>
+        <target state="final">영향을 받는 활성화 키:</target>
+      </trans-unit>
+      <trans-unit id="bunch.jsp.description.clm-diff-bunch" xml:space="preserve" approved="yes">
+        <source>Generates differences for CLM channels</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/admin/BunchDetail.do</context>
+        </context-group>
+        <target state="final">CLM 채널에 대한 차이 생성</target>
+      </trans-unit>
+      <trans-unit id="task.status.clm-diff" xml:space="preserve" approved="yes">
+        <source>Calculate CLM Differences</source>
+        <target state="final">CLM 차이 계산</target>
+      </trans-unit>
+      <trans-unit id="system.event.history.waitingForReboot" xml:space="preserve" approved="yes">
+        <source>Waiting for reboot</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="final">재부팅 대기 중</target>
+      </trans-unit>
+      <trans-unit id="system.event.transactional" xml:space="preserve" approved="yes">
+        <source>Transactional progress:</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="final">트랜잭션 진행 상황:</target>
+      </trans-unit>
+      <trans-unit id="system.event.transactional.step.prerequisites" xml:space="preserve" approved="yes">
+        <source>Prerequisites</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="final">선행 조건</target>
+      </trans-unit>
+      <trans-unit id="system.event.transactional.step.reboot" xml:space="preserve" approved="yes">
+        <source>System reboot</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="final">시스템 재부팅</target>
+      </trans-unit>
+      <trans-unit id="system.event.transactional.step.execution" xml:space="preserve" approved="yes">
+        <source>Post-reboot step</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="final">재부팅 후 단계</target>
+      </trans-unit>
+      <trans-unit id="system.event.transactional.step.apply" xml:space="preserve" approved="yes">
+        <source>Transactional update</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="final">트랜잭션 업데이트</target>
+      </trans-unit>
+      <trans-unit id="system.event.transactional.step.applyReboot" xml:space="preserve" approved="yes">
+        <source>System reboot</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="final">시스템 재부팅</target>
+      </trans-unit>
+      <trans-unit id="system.event.transactional.step.finalization" xml:space="preserve" approved="yes">
+        <source>Action completion</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="final">작업 완료</target>
+      </trans-unit>
+      <trans-unit id="system.event.transactional.status.completed" xml:space="preserve" approved="yes">
+        <source>completed</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="final">완료</target>
+      </trans-unit>
+      <trans-unit id="system.event.transactional.status.failed" xml:space="preserve" approved="yes">
+        <source>failed</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="final">실패</target>
+      </trans-unit>
+      <trans-unit id="system.event.transactional.status.pending" xml:space="preserve" approved="yes">
+        <source>pending</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="final">대기 중</target>
+      </trans-unit>
+      <trans-unit id="system.event.transactional.status.notNeeded" xml:space="preserve" approved="yes">
+        <source>not needed</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="final">불필요</target>
+      </trans-unit>
+      <trans-unit id="system.event.transactional.status.scheduled" xml:space="preserve" approved="yes">
+        <source>queued</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="final">대기열 등록</target>
+      </trans-unit>
+      <trans-unit id="system.event.transactional.at" xml:space="preserve" approved="yes">
+        <source> at </source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="final"> 시각 </target>
+      </trans-unit>
+      <trans-unit id="system.event.transactional.prerequisiteResult" xml:space="preserve" approved="yes">
+        <source>Prerequisite result:</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">System Events Pages</context>
+        </context-group>
+        <target state="final">선행 조건 결과:</target>
+      </trans-unit>
+      <trans-unit id="ssm.operations.provisioning.remotecommand.form.use_transactional_update.label" xml:space="preserve" approved="yes">
+        <source>Use transactional update</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/systems/ssm/provisioning/RemoteCommand</context>
+        </context-group>
+        <target state="final">트랜잭션 업데이트 사용</target>
+      </trans-unit>
+      <trans-unit id="actions.jsp.action_description" xml:space="preserve" approved="yes">
+        <source>Comment / Reason</source>
+        <target state="final">의견 / 사유</target>
+      </trans-unit>
+      <trans-unit id="pkg.lock.message.lockmissingpkg" xml:space="preserve">
+        <source>Failed to lock selected packages. Can't find one of the packages to lock.</source>
+        <context-group name="ctx">
+          <context context-type="sourcefile">/rhn/systems/details/packages/LockPackages.do</context>
+        </context-group>
+        <target state="new"/>
+      </trans-unit>
+    </body>
   </file>
 </xliff>

@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { useRef, useState } from "react";
 
 import AccessGroupTabContainer from "manager/admin/access-control/access-group-tab-container";
@@ -13,12 +19,13 @@ import AccessGroupDetails, { AccessGroupDetailsHandle } from "./access-group-det
 import AccessGroupPermissions from "./access-group-permissions";
 import AccessGroupReview from "./access-group-review";
 import AccessGroupUsers from "./access-group-user";
+import type { AccessModeValue } from "./access-mode";
 
 type Permission = {
   id: number;
   namespace: string;
   description: string;
-  accessMode: string;
+  accessMode: AccessModeValue;
   view: boolean;
   modify: boolean;
 };

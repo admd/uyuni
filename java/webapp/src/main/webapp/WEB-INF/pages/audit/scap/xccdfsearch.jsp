@@ -1,3 +1,10 @@
+<%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
 <%@ taglib uri="http://struts.apache.org/tags-html" prefix="html" %>
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="http://rhn.redhat.com/rhn" prefix="rhn" %>
@@ -40,7 +47,7 @@
                     </label>
                   </td>
                   <td>
-                    <div class="row-0">
+                    <div class="row">
                       <div class="col-md-6">
                         <div class="input-group">
                           <html:text property="search_string" styleClass="form-control" name="search_string"
@@ -64,7 +71,7 @@
                     </label>
                   </td>
                   <td>
-                    <div class="row-0">
+                    <div class="row">
                       <div class="col-md-6">
                         <html:select styleClass="form-control" property="result_filter">
                           <html:options collection="allResults" property="label" labelProperty="label"/>

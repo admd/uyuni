@@ -1,4 +1,37 @@
 -------------------------------------------------------------------
+Tue Nov 24 13:41:54 CET 2026 - antonio.garofalo@suse.com
+
+- version 5.3.3-0
+  * Show the configured repository metadata directory in the error
+    message of `spacewalk-clone-by-date`
+  * Add empty base channel and Uyuni Client Tools for RHEL10 to
+    spacewalk-common-channels
+
+-------------------------------------------------------------------
+Thu Oct 08 00:52:35 CEST 2026 - marina.latini@suse.com
+
+- version 5.3.2-0
+  * Fix maxsplit positional argument deprecation (bsc#1274654)
+  * Add AlmaLinux 8 ppc64le repositories
+  * Drop ppc64le from the Rocky Linux 8 EPEL channel, as Rocky
+    Linux 8 has no ppc64le build upstream
+
+-------------------------------------------------------------------
+Wed Aug 05 16:48:56 CEST 2026 - antonio.garofalo@suse.com
+
+- version 5.3.1-0
+  * Taskotop now handles timezone (bsc#1267871)
+  * Bump version to 5.3.0
+
+-------------------------------------------------------------------
+Wed Jun 17 14:15:06 CEST 2026 - michael.calmer@suse.com
+
+- version 5.2.7-0
+  * Add repositories for openSUSE Leap 16.1
+  * Add Uyuni Client Tools definitions for SLE 16.1 products
+  * Change microos client tools URL for stable flavor
+
+-------------------------------------------------------------------
 Fri May 22 08:12:30 CEST 2026 - michael.calmer@suse.com
 
 - version 5.2.6-0

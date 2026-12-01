@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -99,7 +101,7 @@ public class TaskScheduler {
         List tasks = TaskFactory.getTaskListByChannel(org);
         Date now = new Date();
         /*
-         * TODO: Hopefully when we get to hib3, we can make one update statement to hit
+         * OLDTODO: Hopefully when we get to hib3, we can make one update statement to hit
          * all of the Task objects. As of now, this isn't a big deal since we will
          * realistically only have a few channels per org.
          */

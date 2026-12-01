@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -15,8 +17,7 @@
 package com.redhat.rhn.frontend.action.rhnpackage;
 
 import com.redhat.rhn.domain.action.ActionChain;
-import com.redhat.rhn.domain.action.ActionFactory;
-import com.redhat.rhn.domain.action.ActionType;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.rhnpackage.PackageAction;
 import com.redhat.rhn.frontend.struts.RequestContext;
 import com.redhat.rhn.manager.action.ActionChainManager;
@@ -72,7 +73,7 @@ public class RemoveConfirmSetupAction extends BaseSystemPackagesConfirmAction {
     }
 
     @Override
-    protected ActionType getActionType() {
-        return ActionFactory.TYPE_PACKAGES_REMOVE;
+    public ActionTypeEnum getReferenceMaintenanceWindowsType() {
+        return ActionTypeEnum.TYPE_PACKAGES_REMOVE;
     }
 }

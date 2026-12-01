@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -74,11 +76,13 @@ public class ChannelFamilyTest extends BaseTestCaseWithUser {
         ChannelFamily cf = ChannelFamilyFactory.lookupByLabel(label, null);
         if (cf == null) {
             cf = ChannelFamilyFactoryTest.createTestChannelFamily(user, true, TestUtils.randomString());
-            cf.setName(name);
             cf.setLabel(label);
-            ChannelFamilyFactory.save(cf);
         }
-        return cf;
+
+        // important: set name also in the case 'cf' is not null
+        cf.setName(name);
+        ChannelFamilyFactory.save(cf);
+        return TestUtils.reload(cf);
     }
 
     /**

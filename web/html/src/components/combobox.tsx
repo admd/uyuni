@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { Component } from "react";
 
 import Creatable from "react-select/creatable";
@@ -86,6 +92,7 @@ export class Combobox extends Component<ComboboxProps, ComboboxState> {
     const testAttributes = withCustomComponents(this.props["data-testid"], this.props.name);
     return (
       <Creatable
+        className="form-control--react-select"
         id={this.props.id}
         name={this.props.name}
         onFocus={this.props.onFocus}
@@ -93,7 +100,7 @@ export class Combobox extends Component<ComboboxProps, ComboboxState> {
         value={options.find((option) => option.id === this.props.selectedId)}
         options={options}
         styles={colourStyles}
-        menuPortalTarget={document.body}
+        menuPortalTarget={document.getElementById("menu-portal-target")}
         formatCreateLabel={(label: string) => t("Create {label}", { label })}
         getNewOptionData={this.props.getNewOptionData}
         placeholder={this.props.placeholder}

@@ -8,6 +8,8 @@
 -- along with this software; if not, see
 -- http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 --
+-- SPDX-License-Identifier: GPL-2.0-only
+--
 INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('admin.access', 'R', 'List and detail custom access groups.')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
@@ -666,10 +668,10 @@ INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('systems.activation_keys.delete', 'W', NULL)
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
-    VALUES ('systems.profiles', 'R', NULL)
+    VALUES ('systems.profiles', 'R', 'View/compare package profiles')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
-    VALUES ('systems.profiles', 'W', NULL)
+    VALUES ('systems.profiles', 'W', 'Create/edit package profiles')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('systems.custom_data', 'R', NULL)
@@ -885,6 +887,15 @@ INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.admin.configuration.configure', 'W', 'Configure server.')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.admin.gpg.upload_gpg_key', 'W', 'Upload and add a GPG key to the customer keyring.')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.admin.gpg.list_gpg_keys', 'R', 'List all GPG keys from the customer keyring.')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.admin.gpg.remove_gpg_key', 'W', 'Remove a GPG key from the customer keyring.')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.admin.monitoring.disable', 'W', 'Disable monitoring.')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
@@ -930,13 +941,13 @@ INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.ansible.lookup_ansible_path_by_id', 'R', 'Lookup ansible path by path id')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
-    VALUES ('api.ansible.remove_ansible_path', 'W', 'Create ansible path')
+    VALUES ('api.ansible.remove_ansible_path', 'W', 'Remove ansible path')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.ansible.schedule_playbook', 'W', 'Schedule a playbook execution')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
-    VALUES ('api.ansible.update_ansible_path', 'W', 'Create ansible path')
+    VALUES ('api.ansible.update_ansible_path', 'W', 'Update ansible path')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.channel.access.disable_user_restrictions', 'W', 'Disable user restrictions for the given channel.  If disabled,')
@@ -2157,6 +2168,21 @@ INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.recurring.playbook.update', 'W', 'Update a recurring Ansible playbook action')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.recurring.clm.create_build', 'W', 'Create a new recurring CLM build action.')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.recurring.clm.update_build', 'W', 'Update a recurring CLM build action.')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.recurring.clm.create_promote', 'W', 'Create a new recurring CLM promote action.')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.recurring.clm.update_promote', 'W', 'Update a recurring CLM promote action.')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.recurring.clm.list_by_project', 'R', 'List all recurring actions associated with a Content Project.')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.saltkey.accept', 'W', 'Accept a minion key')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
@@ -2607,6 +2633,9 @@ INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.system.get_script_results', 'W', 'Fetch results from a script execution. Returns an empty array if no')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.system.get_snapshot_info', 'R', 'Returns Btrfs snapshot information for a system.')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.system.get_subscribed_base_channel', 'R', 'Provides the base channel of a given system')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
@@ -2739,6 +2768,9 @@ INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.system.list_systems', 'R', 'Returns a list of all servers visible to the user.')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.system.list_systems_filtered', 'R', 'List systems using a filter.')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.system.list_systems_with_entitlement', 'R', 'Lists the systems that have the given entitlement')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
@@ -2835,6 +2867,9 @@ INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.system.schedule_script_run', 'W', 'Schedule a script to run.')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.system.schedule_snapshot_refresh', 'W', 'Schedule a Btrfs snapshot information refresh for a system.')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.system.schedule_support_data_upload', 'W', 'Schedule fetch and upload support data from a system to SCC')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
@@ -2914,9 +2949,6 @@ INSERT INTO access.namespace (namespace, access_mode, description)
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.system.scap.list_xccdf_scans', 'R', 'Return a list of finished OpenSCAP scans for a given system.')
-    ON CONFLICT (namespace, access_mode) DO NOTHING;
-INSERT INTO access.namespace (namespace, access_mode, description)
-    VALUES ('api.system.scap.schedule_xccdf_scan', 'W', 'Schedule OpenSCAP scan.')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.system.search.device_description', 'R', 'List the systems which match the device description.')
@@ -3122,8 +3154,8 @@ INSERT INTO access.namespace (namespace, access_mode, description) VALUES
     ('api.system.scap.list_scap_content', 'R', 'Lists SCAP content for a given system'),
     ('api.system.scap.list_policies', 'R', 'Lists SCAP policies for a given system'),
     ('api.system.scap.list_tailoring_files', 'R', 'Lists SCAP tailoring files for a given system'),
-    ('api.system.scap.schedule_beta_xccdf_scan_custom', 'W', 'Schedules a custom XCCDF scan'),
-    ('api.system.scap.schedule_beta_xccdf_scan_with_policy', 'W', 'Schedules a XCCDF scan using a specific policy'),
+    ('api.system.scap.schedule_xccdf_scan_with_policy', 'W', 'Schedule SCAP scan using a policy'),
+    ('api.system.scap.schedule_xccdf_scan_custom', 'W', 'Schedule SCAP scan with custom parameters'),
     ('audit.scap.management', 'R', 'View SCAP content, tailoring files, and policies'),
     ('audit.scap.management', 'W', 'Create, edit, or delete SCAP content, tailoring files, and policies'),
     ('audit.scap.execution', 'R', 'View SCAP scan results and remediation scripts'),

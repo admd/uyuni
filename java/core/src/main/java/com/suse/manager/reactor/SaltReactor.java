@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -19,16 +21,17 @@ import static java.util.stream.Stream.of;
 
 import com.redhat.rhn.common.messaging.EventMessage;
 import com.redhat.rhn.common.messaging.MessageQueue;
+import com.redhat.rhn.domain.server.AnsibleFactory;
 import com.redhat.rhn.domain.server.MinionServer;
 import com.redhat.rhn.domain.server.MinionServerFactory;
+import com.redhat.rhn.frontend.events.TransactionHelper;
 import com.redhat.rhn.manager.action.ActionManager;
 import com.redhat.rhn.manager.system.SystemManager;
+import com.redhat.rhn.taskomatic.TaskomaticApi;
 import com.redhat.rhn.taskomatic.TaskomaticApiException;
 
 import com.suse.cloud.CloudPaygManager;
 import com.suse.manager.attestation.AttestationManager;
-import com.suse.manager.reactor.messaging.ApplyStatesEventMessage;
-import com.suse.manager.reactor.messaging.ApplyStatesEventMessageAction;
 import com.suse.manager.reactor.messaging.BatchStartedEventMessage;
 import com.suse.manager.reactor.messaging.BatchStartedEventMessageAction;
 import com.suse.manager.reactor.messaging.ImageDeployedEventMessage;
@@ -41,6 +44,8 @@ import com.suse.manager.reactor.messaging.RefreshGeneratedSaltFilesEventMessage;
 import com.suse.manager.reactor.messaging.RefreshGeneratedSaltFilesEventMessageAction;
 import com.suse.manager.reactor.messaging.RegisterMinionEventMessage;
 import com.suse.manager.reactor.messaging.RegisterMinionEventMessageAction;
+import com.suse.manager.reactor.messaging.ResumeTransactionalActionEventMessage;
+import com.suse.manager.reactor.messaging.ResumeTransactionalActionEventMessageAction;
 import com.suse.manager.reactor.messaging.RunnableEventMessage;
 import com.suse.manager.reactor.messaging.RunnableEventMessageAction;
 import com.suse.manager.reactor.messaging.SystemIdGenerateEventMessage;
@@ -66,6 +71,7 @@ import com.suse.salt.netapi.event.EventStream;
 import com.suse.salt.netapi.event.JobReturnEvent;
 import com.suse.salt.netapi.event.MinionStartEvent;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -98,6 +104,11 @@ public class SaltReactor {
     // Indicate that the reactor has been stopped
     private volatile boolean isStopped = false;
 
+    // The thread that initializes the event stream connection asynchronously
+    private Thread initializerThread;
+
+    private TaskomaticApi taskomaticApi = new TaskomaticApi();
+
     /**
      * Processing salt events
      * @param saltApiIn instance to talk to salt
@@ -124,10 +135,11 @@ public class SaltReactor {
         // Configure message queue to handle minion registrations
         MessageQueue.registerAction(new RegisterMinionEventMessageAction(systemQuery, saltApi, paygMgr, attestationMgr),
                 RegisterMinionEventMessage.class);
-        MessageQueue.registerAction(new ApplyStatesEventMessageAction(),
-                ApplyStatesEventMessage.class);
         MessageQueue.registerAction(new JobReturnEventMessageAction(saltServerActionService, saltUtils),
                 JobReturnEventMessage.class);
+        MessageQueue.registerAction(
+                new ResumeTransactionalActionEventMessageAction(saltServerActionService),
+                ResumeTransactionalActionEventMessage.class);
         MessageQueue.registerAction(new RefreshGeneratedSaltFilesEventMessageAction(),
                 RefreshGeneratedSaltFilesEventMessage.class);
         MessageQueue.registerAction(new RunnableEventMessageAction(),
@@ -144,9 +156,58 @@ public class SaltReactor {
                 PXEEventMessage.class);
         MessageQueue.registerAction(new ProxyBackupEventAction(saltApi), ProxyBackupEventMessage.class);
 
+        /*
+         * ApplyStatesEventMessage => ApplyStatesEventMessageAction() is registered in
+         * MessageQueue.configureDefaultActions as it is also used in taskomatic.
+         */
+
         MessageQueue.publish(new RefreshGeneratedSaltFilesEventMessage());
 
-        connectToEventStream();
+        startEventStreamAsynchronously();
+    }
+
+    /**
+     * Set the taskomatic api instance.
+     * @param taskomaticApiIn the taskomatic api
+     */
+    public void setTaskomaticApi(TaskomaticApi taskomaticApiIn) {
+        this.taskomaticApi = taskomaticApiIn;
+    }
+
+    /**
+     * Start the salt reactor connection asynchronously, waiting for Taskomatic to be responsive first.
+     */
+    private void startEventStreamAsynchronously() {
+        if (initializerThread != null && initializerThread.isAlive()) {
+            return;
+        }
+        initializerThread = new Thread(() -> {
+            int retries = 0;
+            while (!isStopped && !taskomaticApi.isRunning()) {
+                if (retries == 24) {
+                    LOG.error("Taskomatic API is not online after 2 minutes. Still waiting...");
+                }
+                else {
+                    LOG.info("Waiting for Taskomatic API to become online before connecting to the Salt event bus...");
+                }
+                try {
+                    Thread.sleep(5000L);
+                }
+                catch (InterruptedException e) {
+                    LOG.error("Interrupted while waiting for Taskomatic API to start", e);
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+                retries++;
+            }
+            if (!isStopped) {
+                LOG.info("Taskomatic API is online. Connecting to the Salt event bus...");
+                // this thread has its own Hibernate session, which must be committed and closed
+                TransactionHelper.handlingTransaction(this::connectToEventStream,
+                        e -> LOG.error("Unable to connect to the Salt event bus", e));
+            }
+        }, "salt-event-stream-initializer");
+        initializerThread.start();
     }
 
     /**
@@ -154,6 +215,9 @@ public class SaltReactor {
      */
     public void stop() {
         isStopped = true;
+        if (initializerThread != null) {
+            initializerThread.interrupt();
+        }
         if (eventStream != null) {
             eventStream.removeEventListener(listener);
             try {
@@ -171,7 +235,8 @@ public class SaltReactor {
     public void eventStreamClosed() {
         if (!isStopped) {
             LOG.warn("Reconnecting to the Salt event bus...");
-            connectToEventStream();
+            TransactionHelper.handlingTransaction(this::connectToEventStream,
+                    e -> LOG.error("Unable to connect to the Salt event bus", e));
         }
     }
 
@@ -307,15 +372,28 @@ public class SaltReactor {
             );
         }
         else if (beaconEvent.getBeacon().equals("inotify")) {
+            String path = beaconEvent.getAdditional();
+            if (StringUtils.isBlank(path)) {
+                LOG.debug("Received inotify beacon event with empty path string for minion '{}'",
+                    beaconEvent.getMinionId());
+                return empty();
+            }
+
             Optional<MinionServer> minion = MinionServerFactory.findByMinionId(beaconEvent.getMinionId());
             minion.ifPresent(m -> {
-                // Schedule retrieval of minions from changed inventory
-                try {
-                    ActionManager.scheduleInventoryRefresh(m, beaconEvent.getAdditional());
+                if (AnsibleFactory.lookupAnsibleInventoryPath(m.getId(), path).isPresent()) {
+                    // Schedule retrieval of minions from changed inventory
+                    try {
+                        ActionManager.scheduleInventoryRefresh(m, path);
+                    }
+                    catch (TaskomaticApiException e) {
+                        LOG.error("Could not schedule Ansible inventory refresh for minion: {}",
+                                m.getMinionId(), e);
+                    }
                 }
-                catch (TaskomaticApiException e) {
-                    LOG.error("Could not schedule Ansible inventory refresh for minion: {}",
-                            m.getMinionId(), e);
+                else {
+                    LOG.warn("Inventory path '{}' is not configured in suseAnsiblePath for minion '{}'",
+                            path, m.getMinionId());
                 }
             });
         }

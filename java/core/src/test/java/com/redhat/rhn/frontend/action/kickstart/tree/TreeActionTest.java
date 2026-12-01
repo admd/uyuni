@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -50,14 +52,14 @@ public class TreeActionTest extends RhnPostMockStrutsTestCase {
 
     @Test
     public void testCreateNonSubmit() throws Exception {
-        UserTestUtils.addAccessGroup(user, AccessGroupFactory.CONFIG_ADMIN);
+        UserTestUtils.addAccessGroup(user, AccessGroupFactory.getConfigAdmin());
         ChannelFactoryTest.createTestChannel(user);
         executeNonSubmit("/kickstart/TreeCreate");
     }
 
     @Test
     public void testCreateSubmit() throws Exception {
-        UserTestUtils.addAccessGroup(user, AccessGroupFactory.CONFIG_ADMIN);
+        UserTestUtils.addAccessGroup(user, AccessGroupFactory.getConfigAdmin());
         Channel c = ChannelFactoryTest.createTestChannel(user);
         executeSubmit("/kickstart/TreeCreate", c);
         verifyActionMessage("tree.create.success");
@@ -65,7 +67,7 @@ public class TreeActionTest extends RhnPostMockStrutsTestCase {
 
     @Test
     public void testCreateRefresh() throws Exception {
-        UserTestUtils.addAccessGroup(user, AccessGroupFactory.CONFIG_ADMIN);
+        UserTestUtils.addAccessGroup(user, AccessGroupFactory.getConfigAdmin());
 
         Channel rhel5BaseChan = createRhel5Channels();
         Channel rhel4BaseChan = createRhel4Channels();
@@ -186,7 +188,7 @@ public class TreeActionTest extends RhnPostMockStrutsTestCase {
     private void execute(String path) {
         setRequestPathInfo(path);
         actionPerform();
-        verifyNoActionErrors();
+        testActionHasNoErrors();
         assertNotNull(request.getAttribute(TreeCreateAction.CHANNELS));
 
         if (request.getAttribute(TreeCreateAction.INSTALLTYPES) == null) {
@@ -211,7 +213,7 @@ public class TreeActionTest extends RhnPostMockStrutsTestCase {
         KickstartInstallType installtype = TestUtils.lookupFromCacheById(1L, KickstartInstallType.class);
         addRequestParameter(TreeCreateAction.INSTALL_TYPE, installtype.getLabel());
         actionPerform();
-        verifyNoActionErrors();
+        testActionHasNoErrors();
         return newLabel;
     }
 
@@ -232,8 +234,8 @@ public class TreeActionTest extends RhnPostMockStrutsTestCase {
         addRequestParameter(RhnAction.SUBMITTED, Boolean.FALSE.toString());
         setRequestPathInfo("/kickstart/TreeDelete");
         actionPerform();
-        verifyNoActionErrors();
-        verifyForward(RhnHelper.DEFAULT_FORWARD);
+        testActionHasNoErrors();
+        testForwardName(RhnHelper.DEFAULT_FORWARD);
         assertNotNull(request.getAttribute(RequestContext.PAGE_LIST));
         verifyPageList(KickstartData.class);
     }
@@ -255,8 +257,8 @@ public class TreeActionTest extends RhnPostMockStrutsTestCase {
         addRequestParameter(RhnAction.SUBMITTED, Boolean.TRUE.toString());
         setRequestPathInfo("/kickstart/TreeDelete");
         actionPerform();
-        verifyNoActionErrors();
-        verifyForward("success");
+        testActionHasNoErrors();
+        testForwardName("success");
         verifyActionMessage("tree.delete.success");
     }
 }

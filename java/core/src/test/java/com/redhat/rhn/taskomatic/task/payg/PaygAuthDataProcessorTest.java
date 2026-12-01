@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021 SUSE LLC
+ * Copyright (c) 2021--2026 SUSE LLC
  *
  * This software is licensed to you under the GNU General Public License,
  * version 2 (GPLv2). There is NO WARRANTY for this software, express or
@@ -8,17 +8,20 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
- * Red Hat trademarks are not licensed under GPLv2. No permission is
- * granted to use or replicate Red Hat trademarks that are incorporated
- * in this software or its documentation.
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 package com.redhat.rhn.taskomatic.task.payg;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
+import com.redhat.rhn.common.conf.ConfigDefaults;
 import com.redhat.rhn.common.hibernate.HibernateFactory;
+import com.redhat.rhn.domain.channel.ChannelFactory;
+import com.redhat.rhn.domain.channel.ContentSource;
+import com.redhat.rhn.domain.channel.SslContentSource;
 import com.redhat.rhn.domain.cloudpayg.CloudRmtHost;
 import com.redhat.rhn.domain.cloudpayg.CloudRmtHostFactory;
 import com.redhat.rhn.domain.cloudpayg.PaygSshData;
@@ -27,6 +30,9 @@ import com.redhat.rhn.domain.credentials.BaseCredentials;
 import com.redhat.rhn.domain.credentials.CloudCredentials;
 import com.redhat.rhn.domain.credentials.CloudRMTCredentials;
 import com.redhat.rhn.domain.credentials.CredentialsFactory;
+import com.redhat.rhn.domain.kickstart.factory.KickstartFactoryTest;
+import com.redhat.rhn.domain.org.Org;
+import com.redhat.rhn.domain.org.OrgFactory;
 import com.redhat.rhn.domain.product.ChannelTemplate;
 import com.redhat.rhn.domain.product.SUSEProduct;
 import com.redhat.rhn.domain.product.SUSEProductFactory;
@@ -39,17 +45,25 @@ import com.redhat.rhn.taskomatic.task.payg.beans.PaygInstanceInfo;
 import com.redhat.rhn.taskomatic.task.payg.beans.PaygProductInfo;
 import com.redhat.rhn.testing.TestUtils;
 
+import com.suse.manager.reactor.utils.LocalDateTimeISOAdapter;
+import com.suse.manager.reactor.utils.OptionalTypeAdapterFactory;
+
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
+import org.apache.commons.lang3.tuple.Pair;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.io.InputStreamReader;
 import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
@@ -62,8 +76,10 @@ public class PaygAuthDataProcessorTest extends BaseHandlerTestCase {
     private PaygInstanceInfo paygInstanceInfo;
 
     private static final Gson GSON = new GsonBuilder()
-            .serializeNulls()
-            .create();
+        .registerTypeAdapter(LocalDateTime.class, new LocalDateTimeISOAdapter())
+        .registerTypeAdapterFactory(new OptionalTypeAdapterFactory())
+        .serializeNulls()
+        .create();
 
     private static final Map<String, Boolean> CHANNEL_SUFFIX = new HashMap<>();
     static {
@@ -74,27 +90,28 @@ public class PaygAuthDataProcessorTest extends BaseHandlerTestCase {
         CHANNEL_SUFFIX.put("Installer", true);
     }
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
-        paygData = createPaygSshData();
-        PaygSshDataFactory.savePaygSshData(paygData);
-        paygInstanceInfo = createPaygInstanceInfo();
-
         populateProducts();
     }
 
     @Test
     public void testFirstExecution() throws URISyntaxException {
-        paygDataProcessor.processPaygInstanceData(paygData, paygInstanceInfo);
-        paygDataProcessor.processPaygInstanceData(paygData, paygInstanceInfo);
-        assertExpectedData();
 
+        paygData = PaygSshDataFactory.savePaygSshData(createPaygSshData("My special instance"));
+        paygInstanceInfo = createPaygInstanceInfo();
+
+        paygDataProcessor.processPaygInstanceData(paygData, paygInstanceInfo);
+        paygDataProcessor.processPaygInstanceData(paygData, paygInstanceInfo);
+
+        assertExpectedData();
     }
 
     @Test
     public void testUpdateData() throws URISyntaxException {
+        paygData = PaygSshDataFactory.savePaygSshData(createPaygSshData("My special instance"));
+        paygInstanceInfo = createPaygInstanceInfo();
+
         CloudRMTCredentials cred = CredentialsFactory.createCloudRmtCredentials("user", "password", "//my_url");
         cred.setPaygSshData(paygData);
         CredentialsFactory.storeCredentials(cred);
@@ -115,6 +132,9 @@ public class PaygAuthDataProcessorTest extends BaseHandlerTestCase {
 
     @Test
     public void testUpdateRepos() throws URISyntaxException {
+        paygData = PaygSshDataFactory.savePaygSshData(createPaygSshData("My special instance"));
+        paygInstanceInfo = createPaygInstanceInfo();
+
         CloudRMTCredentials cred = CredentialsFactory.createCloudRmtCredentials("user", "password", "//my_url");
         cred.setPaygSshData(paygData);
         CredentialsFactory.storeCredentials(cred);
@@ -133,6 +153,68 @@ public class PaygAuthDataProcessorTest extends BaseHandlerTestCase {
 
         paygDataProcessor.processPaygInstanceData(paygData, paygInstanceInfo);
         assertExpectedData();
+    }
+
+    @Test
+    public void canExtractFromMultiplePaygInstances() throws Exception {
+        // First iteration creates the credential, second one reuses and updates them
+        for (int i = 0; i < 2; i++) {
+            Map.of("MLM PAYG", "server.json", "SLES 15 SP6", "sles.json", "RHEL 10", "rhui.json")
+                .entrySet()
+                .stream()
+                .map(entry -> {
+                    var sshData = PaygSshDataFactory.lookupByHostname(asHostName(entry.getKey())).orElse(null);
+                    if (sshData == null) {
+                        sshData = PaygSshDataFactory.savePaygSshData(createPaygSshData(entry.getKey()));
+                    }
+
+                    var serverInstanceInfo = parseResource(entry.getValue());
+
+                    return Pair.of(sshData, serverInstanceInfo);
+                })
+                .forEach(entry -> {
+                    try {
+                        paygDataProcessor.processPaygInstanceData(entry.getKey(), entry.getValue());
+                    }
+                    catch (Exception ex) {
+                        fail("Unable to process and save payg data", ex);
+                    }
+                });
+
+            TestUtils.flushAndClearSession();
+        }
+    }
+
+    @Test
+    public void canUpdateSslContentSourceForRhuiRepositories() throws Exception {
+        PaygSshData sshData = PaygSshDataFactory.savePaygSshData(createPaygSshData("RHEL 10"));
+        Org org = OrgFactory.lookupById(ConfigDefaults.get().getRhuiDefaultOrgId());
+        String label = "rhel-10-baseos-rhui-rpms-i" + sshData.getId();
+
+        // The repository already exists with an SSL set using different keys
+        ContentSource contentSource = new ContentSource();
+        contentSource.setOrg(org);
+        contentSource.setLabel(label);
+        contentSource.setSourceUrl("https://rhui.example.com/baseos");
+        contentSource.setType(ChannelFactory.lookupContentSourceType("yum"));
+        contentSource.setMetadataSigned(false);
+        contentSource.addSslContentSource(new SslContentSource(contentSource,
+                KickstartFactoryTest.createTestSslKey(org),
+                KickstartFactoryTest.createTestSslKey(org),
+                KickstartFactoryTest.createTestSslKey(org)));
+        ChannelFactory.save(contentSource);
+        TestUtils.flushAndClearSession();
+
+        paygDataProcessor.processPaygInstanceData(TestUtils.reload(sshData), parseResource("rhui.json"));
+        TestUtils.flushAndClearSession();
+
+        ContentSource updated = ChannelFactory.lookupContentSourceByOrgAndLabel(org, label);
+        assertEquals(1, updated.getSslContentSources().size());
+
+        SslContentSource sslSet = updated.getSslContentSources().iterator().next();
+        assertTrue(sslSet.getCaCert().getDescription().contains("cdn.redhat.com-chain.crt"));
+        assertTrue(sslSet.getClientCert().getDescription().contains("content-rhel10.crt"));
+        assertTrue(sslSet.getClientKey().getDescription().contains("content-rhel10.key"));
     }
 
     private void assertExpectedData() {
@@ -163,18 +245,18 @@ public class PaygAuthDataProcessorTest extends BaseHandlerTestCase {
             .collect(Collectors.toSet());
 
         assertEquals(repoNamesSet.size(), 12);
-        assertContains(repoNamesSet, "sles-12.1-Pool");
-        assertContains(repoNamesSet, "sles-12.1-Updates");
-        assertContains(repoNamesSet, "sles-12.1-debuginfo");
-        assertContains(repoNamesSet, "sles-15.1-Pool");
-        assertContains(repoNamesSet, "sles-15.1-Updates");
-        assertContains(repoNamesSet, "sles-15.1-debuginfo");
-        assertContains(repoNamesSet, "sle-module-basesystem-15.1-Pool");
-        assertContains(repoNamesSet, "sle-module-basesystem-15.1-Updates");
-        assertContains(repoNamesSet, "sle-module-basesystem-15.1-debuginfo");
-        assertContains(repoNamesSet, "sle-module-basesystem-15.5-Pool");
-        assertContains(repoNamesSet, "sle-module-basesystem-15.5-Updates");
-        assertContains(repoNamesSet, "sle-module-basesystem-15.5-debuginfo");
+        TestUtils.assertContains(repoNamesSet, "sles-12.1-Pool");
+        TestUtils.assertContains(repoNamesSet, "sles-12.1-Updates");
+        TestUtils.assertContains(repoNamesSet, "sles-12.1-debuginfo");
+        TestUtils.assertContains(repoNamesSet, "sles-15.1-Pool");
+        TestUtils.assertContains(repoNamesSet, "sles-15.1-Updates");
+        TestUtils.assertContains(repoNamesSet, "sles-15.1-debuginfo");
+        TestUtils.assertContains(repoNamesSet, "sle-module-basesystem-15.1-Pool");
+        TestUtils.assertContains(repoNamesSet, "sle-module-basesystem-15.1-Updates");
+        TestUtils.assertContains(repoNamesSet, "sle-module-basesystem-15.1-debuginfo");
+        TestUtils.assertContains(repoNamesSet, "sle-module-basesystem-15.5-Pool");
+        TestUtils.assertContains(repoNamesSet, "sle-module-basesystem-15.5-Updates");
+        TestUtils.assertContains(repoNamesSet, "sle-module-basesystem-15.5-debuginfo");
 
         assertNotNull(data.getRmtHosts());
         assertEquals(paygInstanceInfo.getRmtHost().get("ip"), data.getRmtHosts().getIp());
@@ -214,17 +296,21 @@ public class PaygAuthDataProcessorTest extends BaseHandlerTestCase {
         return TestUtils.saveAndReload(repo);
     }
 
-    private PaygSshData createPaygSshData() {
+    private PaygSshData createPaygSshData(String name) {
         PaygSshData paygSshData = PaygSshDataFactory.createPaygSshData();
-        paygSshData.setDescription("My special instance");
-        paygSshData.setHost("my-instance");
-        paygSshData.setPort(21);
+        paygSshData.setDescription(name);
+        paygSshData.setHost(asHostName(name));
+        paygSshData.setPort(22);
         paygSshData.setUsername("username");
         paygSshData.setPassword("password");
         paygSshData.setKey("key");
         paygSshData.setKeyPassword("keyPassword");
         paygSshData.setErrorMessage("My status");
         return paygSshData;
+    }
+
+    private String asHostName(String name) {
+        return name.toLowerCase().replace(" ", "-");
     }
 
     private PaygInstanceInfo createPaygInstanceInfo() {
@@ -245,5 +331,15 @@ public class PaygAuthDataProcessorTest extends BaseHandlerTestCase {
         rmtHost.put("server_ca", "-----BEGIN CERTIFICATE-----");
 
         return new PaygInstanceInfo(products, basicAuth, headerAuth, rmtHost);
+    }
+
+    private static PaygInstanceInfo parseResource(String resource) {
+        try (var stream = PaygAuthDataProcessorTest.class.getResourceAsStream(resource);
+             var reader = new InputStreamReader(Objects.requireNonNull(stream), StandardCharsets.UTF_8)) {
+            return GSON.fromJson(reader, PaygInstanceInfo.class);
+        }
+        catch (Exception ex) {
+            return fail("Unable to load PaygInstanceInfo instance from resource " + resource, ex);
+        }
     }
 }

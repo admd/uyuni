@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -55,7 +57,10 @@ public class OsReleasePair {
             String serverOsRelease = getOsRelease();
             if (serverOsFamily == OsFamily.REDHAT_ENTERPRISE_LINUX ||
                     serverOsFamily == OsFamily.SUSE_LINUX_ENTERPRISE_SERVER ||
-                    serverOsFamily == OsFamily.SUSE_LINUX_ENTERPRISE_DESKTOP) {
+                    serverOsFamily == OsFamily.SUSE_LINUX_ENTERPRISE_DESKTOP ||
+                    serverOsFamily == OsFamily.ALMA_LINUX ||
+                    serverOsFamily == OsFamily.ORACLE_LINUX ||
+                    serverOsFamily == OsFamily.SUSE_LIBERTY_LINUX) {
                 // Removing the minor version part: 15.6 --> 15
                 serverOsRelease = serverOsRelease.replaceFirst("\\..*$", "");
             }

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -67,10 +69,8 @@ public class ScheduleKickstartWizardTest extends RhnMockStrutsTestCase {
     /**
      * {@inheritDoc}
      */
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         setRequestPathInfo("/systems/details/kickstart/ScheduleWizard");
         user.addPermanentRole(RoleFactory.ORG_ADMIN);
         s = ServerFactoryTest.createTestServer(user, true);
@@ -107,7 +107,7 @@ public class ScheduleKickstartWizardTest extends RhnMockStrutsTestCase {
     public void testStepOneWithProxy() throws Exception {
         addProxy(user);
         actionPerform();
-        verifyNoActionErrors();
+        testActionHasNoErrors();
         assertEquals(Boolean.TRUE.toString(),
                 request.getAttribute(ScheduleKickstartWizardAction.HAS_PROXIES));
         verifyFormValue(ScheduleKickstartWizardAction.PROXY_HOST, "");
@@ -127,7 +127,7 @@ public class ScheduleKickstartWizardTest extends RhnMockStrutsTestCase {
     @Test
     public void testStepOne() {
         actionPerform();
-        verifyNoActionErrors();
+        testActionHasNoErrors();
         assertNotNull(request.getAttribute(RequestContext.SYSTEM));
         assertNotNull(request.getAttribute(ScheduleKickstartWizardAction.HAS_PROFILES));
     }
@@ -176,7 +176,7 @@ public class ScheduleKickstartWizardTest extends RhnMockStrutsTestCase {
         addRequestParameter("date_am_pm", "1");
         addRequestParameter(RequestContext.COBBLER_ID, k.getCobblerId());
         actionPerform();
-        verifyNoActionErrors();
+        testActionHasNoErrors();
         assertNotNull(request.getAttribute(RequestContext.KICKSTART));
         assertNotNull(request.getAttribute(RequestContext.SYSTEM));
         verifyFormList(ScheduleKickstartWizardAction.SYNCH_PACKAGES,
@@ -188,7 +188,7 @@ public class ScheduleKickstartWizardTest extends RhnMockStrutsTestCase {
     public void executeStepThree(boolean addProxy) throws Exception {
         // Perform step 1
         actionPerform();
-        verifyNoActionErrors();
+        testActionHasNoErrors();
         assertNotNull(request.getAttribute(RequestContext.SYSTEM));
         clearRequestParameters();
 
@@ -247,7 +247,7 @@ public class ScheduleKickstartWizardTest extends RhnMockStrutsTestCase {
         assertEquals(getActualForward(),
                 "/systems/details/kickstart/SessionStatus.do?sid=" + s.getId());
 
-        // TODO Figure out why this is breaking on digdug
+        // OLDTODO Figure out why this is breaking on digdug
         //assertNotNull(KickstartFactory.lookupKickstartSessionByServer(s.getId()));
         if (addProxy && proxy != null) {
             verifyFormValue(ScheduleKickstartWizardAction.PROXY_HOST,

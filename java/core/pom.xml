@@ -7,6 +7,8 @@
   ~ FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
   ~ along with this software; if not, see
   ~ http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+  ~
+  ~ SPDX-License-Identifier: GPL-2.0-only
   -->
 
 <project xmlns="http://maven.apache.org/POM/4.0.0"
@@ -16,7 +18,7 @@
     <parent>
         <groupId>org.uyuni-project</groupId>
         <artifactId>spacewalk-java</artifactId>
-        <version>5.2.15</version>
+        <version>5.3.5</version>
     </parent>
 
     <groupId>org.uyuni-project.spacewalk-java</groupId>
@@ -134,11 +136,11 @@
             <artifactId>ical4j</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.sparkjava</groupId>
+            <groupId>org.uyuni-project.dependencies</groupId>
             <artifactId>spark-core</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.sparkjava</groupId>
+            <groupId>org.uyuni-project.dependencies</groupId>
             <artifactId>spark-template-jade</artifactId>
         </dependency>
         <dependency>
@@ -146,11 +148,11 @@
             <artifactId>jade4j</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.suse</groupId>
+            <groupId>org.uyuni-project.dependencies</groupId>
             <artifactId>java-saml</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.suse</groupId>
+            <groupId>org.uyuni-project.dependencies</groupId>
             <artifactId>java-saml-core</artifactId>
         </dependency>
         <dependency>
@@ -158,11 +160,11 @@
             <artifactId>jose4j</artifactId>
         </dependency>
         <dependency>
-            <groupId>suse</groupId>
+            <groupId>org.uyuni-project.dependencies</groupId>
             <artifactId>struts</artifactId>
         </dependency>
         <dependency>
-            <groupId>suse</groupId>
+            <groupId>org.uyuni-project.dependencies</groupId>
             <artifactId>sitemesh</artifactId>
         </dependency>
         <dependency>
@@ -170,11 +172,11 @@
             <artifactId>quartz</artifactId>
         </dependency>
         <dependency>
-            <groupId>suse</groupId>
+            <groupId>org.uyuni-project.dependencies</groupId>
             <artifactId>redstone-xmlrpc</artifactId>
         </dependency>
         <dependency>
-            <groupId>suse</groupId>
+            <groupId>org.uyuni-project.dependencies</groupId>
             <artifactId>redstone-xmlrpc-client</artifactId>
         </dependency>
         <dependency>
@@ -260,14 +262,6 @@
             <groupId>org.jdom</groupId>
             <artifactId>jdom</artifactId>
         </dependency>
-        <dependency>
-            <groupId>oro</groupId>
-            <artifactId>oro</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>suse</groupId>
-            <artifactId>simple-core</artifactId>
-        </dependency>
 
         <!-- Runtime Dependencies -->
         <dependency>
@@ -307,12 +301,12 @@
         </dependency>
         <dependency>
             <groupId>com.ongres.scram</groupId>
-            <artifactId>client</artifactId>
+            <artifactId>scram-client</artifactId>
             <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>com.ongres.scram</groupId>
-            <artifactId>common</artifactId>
+            <artifactId>scram-common</artifactId>
             <scope>runtime</scope>
         </dependency>
         <dependency>
@@ -397,11 +391,6 @@
         <dependency>
             <groupId>org.apache.logging.log4j</groupId>
             <artifactId>log4j-jcl</artifactId>
-            <scope>runtime</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.jctools</groupId>
-            <artifactId>jctools-core</artifactId>
             <scope>runtime</scope>
         </dependency>
         <dependency>
@@ -521,11 +510,6 @@
         <dependency>
             <groupId>com.github.tomakehurst</groupId>
             <artifactId>wiremock-standalone</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>strutstest</groupId>
-            <artifactId>strutstest</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

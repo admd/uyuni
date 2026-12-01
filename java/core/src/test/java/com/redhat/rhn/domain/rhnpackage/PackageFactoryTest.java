@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -22,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import com.redhat.rhn.domain.channel.Channel;
 import com.redhat.rhn.domain.channel.ChannelFactoryTest;
 import com.redhat.rhn.domain.org.Org;
+import com.redhat.rhn.domain.role.RoleFactory;
 import com.redhat.rhn.domain.server.InstalledPackage;
 import com.redhat.rhn.domain.server.Server;
 import com.redhat.rhn.domain.server.ServerFactory;
@@ -34,6 +37,7 @@ import com.redhat.rhn.testing.ErrataTestUtils;
 import com.redhat.rhn.testing.TestUtils;
 import com.redhat.rhn.testing.UserTestUtils;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -61,6 +65,19 @@ public class PackageFactoryTest extends BaseTestCaseWithUser {
         // if we lookup with a User who isnt part of the
         // Org that owns that Action.  Ignore for
         // Sat mode since there is only one Org.
+    }
+
+    /**
+     * Test fetching more Packages than PostgreSQL accepts bind parameters in one statement
+     */
+    @Test
+    public void testLookupByIdAndOrgWithManyIds() {
+        Package pkg = PackageTest.createTestPackage(user.getOrg());
+        List<Long> ids = new ArrayList<>(List.of(pkg.getId()));
+        for (long id = -1; id >= -70_000; id--) {
+            ids.add(id);
+        }
+        assertEquals(List.of(pkg), PackageFactory.lookupByIdAndOrg(ids, user.getOrg()));
     }
 
     @Test
@@ -151,7 +168,7 @@ public class PackageFactoryTest extends BaseTestCaseWithUser {
        provideProduct.setCapability(productCap);
        provideProduct.setPack(testPackage);
        provideProduct.setSense(0L);
-       provideProduct = TestUtils.saveAndFlush(provideProduct);
+       TestUtils.saveAndFlush(provideProduct); //reassign variable if still needed
 
        ServerFactory.save(testServer);
        testServer = TestUtils.reload(testServer);
@@ -176,7 +193,7 @@ public class PackageFactoryTest extends BaseTestCaseWithUser {
         provideProduct.setCapability(productCap);
         provideProduct.setPack(testPackage);
         provideProduct.setSense(0L);
-        provideProduct = TestUtils.saveAndFlush(provideProduct);
+        TestUtils.saveAndFlush(provideProduct); //reassign variable if still needed
 
         ServerFactory.save(testServer);
         testServer = TestUtils.reload(testServer);
@@ -202,7 +219,7 @@ public class PackageFactoryTest extends BaseTestCaseWithUser {
        provideProduct.setCapability(productCap);
        provideProduct.setPack(testPackage);
        provideProduct.setSense(0L);
-       provideProduct = TestUtils.saveAndFlush(provideProduct);
+       TestUtils.saveAndFlush(provideProduct); //reassign variable if still needed
 
        InstalledPackage testInstPack = new InstalledPackage();
        testInstPack.setArch(testPackage.getPackageArch());
@@ -237,7 +254,7 @@ public class PackageFactoryTest extends BaseTestCaseWithUser {
        provideProduct.setPack(testPackage1);
        provideProduct.setSense(0L);
 
-       provideProduct = TestUtils.saveAndFlush(provideProduct);
+       TestUtils.saveAndFlush(provideProduct); //reassign variable if still needed
 
        Package testPackage2 = ErrataTestUtils.createTestPackage(user, channel, "x86_64");
 
@@ -254,7 +271,7 @@ public class PackageFactoryTest extends BaseTestCaseWithUser {
        provideProduct3.setPack(testPackage2);
        provideProduct3.setSense(0L);
 
-       provideProduct3 = TestUtils.saveAndFlush(provideProduct3);
+       TestUtils.saveAndFlush(provideProduct3); //reassign variable if still needed
 
        InstalledPackage testInstPack = new InstalledPackage();
        testInstPack.setArch(testPackage2.getPackageArch());
@@ -288,7 +305,7 @@ public class PackageFactoryTest extends BaseTestCaseWithUser {
        provideProduct.setCapability(productCap);
        provideProduct.setPack(testPackage1);
        provideProduct.setSense(0L);
-       provideProduct = TestUtils.saveAndFlush(provideProduct);
+       TestUtils.saveAndFlush(provideProduct); //reassign variable if still needed
 
        Package testPackage2 = ErrataTestUtils.createTestPackage(user, channel, "x86_64");
 
@@ -296,7 +313,7 @@ public class PackageFactoryTest extends BaseTestCaseWithUser {
        provideProduct2.setCapability(productCap);
        provideProduct2.setPack(testPackage2);
        provideProduct2.setSense(0L);
-       provideProduct2 = TestUtils.saveAndFlush(provideProduct2);
+       TestUtils.saveAndFlush(provideProduct2); //reassign variable if still needed
 
        PackageCapability pkg1Cap = PackageCapabilityTest.createTestCapability(
                testPackage1.getPackageName().getName());
@@ -305,7 +322,7 @@ public class PackageFactoryTest extends BaseTestCaseWithUser {
        provideProduct3.setCapability(pkg1Cap);
        provideProduct3.setPack(testPackage2);
        provideProduct3.setSense(0L);
-       provideProduct3 = TestUtils.saveAndFlush(provideProduct3);
+       TestUtils.saveAndFlush(provideProduct3); //reassign variable if still needed
 
        InstalledPackage testInstPack = new InstalledPackage();
        testInstPack.setArch(testPackage1.getPackageArch());
@@ -345,6 +362,26 @@ public class PackageFactoryTest extends BaseTestCaseWithUser {
        assertEquals(1, pkg.getBreaks().size());
 
    }
+    @Test
+    @DisplayName("testing lookupOrphanPackages, paginated version")
+    public void testPaginatedListPackagesWithoutChannel() {
+        final int numOrphans = 30;
+
+        user.addPermanentRole(RoleFactory.ORG_ADMIN);
+
+        for (int i = 0; i < numOrphans; i++) {
+            PackageTest.createTestPackage(user.getOrg());
+        }
+
+        //regular case
+        assertEquals(numOrphans, PackageFactory.lookupOrphanPackages(user.getOrg()).size());
+        assertEquals(numOrphans, PackageFactory.lookupOrphanPackages(user.getOrg(), 0, numOrphans).size());
+        assertEquals(numOrphans, PackageFactory.lookupOrphanPackages(user.getOrg(), 0, Integer.MAX_VALUE).size());
+        for (int i = 0; i < numOrphans; i++) {
+            assertEquals(numOrphans - i, PackageFactory.lookupOrphanPackages(user.getOrg(), i, 2 * numOrphans).size());
+        }
+        assertEquals(0, PackageFactory.lookupOrphanPackages(user.getOrg(), numOrphans, 2 * numOrphans).size());
+    }
 
    public static void createPackageProperties(Package pkg) throws Exception {
        createPackageProperty(pkg, "depProvides", new PackageProvides());
@@ -364,7 +401,7 @@ public class PackageFactoryTest extends BaseTestCaseWithUser {
        prop.setCapability(cap);
        prop.setPack(pkg);
        prop.setSense(0L);
-       prop = TestUtils.saveAndFlush(prop);
+       TestUtils.saveAndFlush(prop); //reassign variable if still needed
    }
 }
 

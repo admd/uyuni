@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { type ReactNode, Component } from "react";
 
 import { SectionToolbar } from "components/section-toolbar/section-toolbar";
@@ -316,7 +322,7 @@ class FormulaSelection extends Component<Props, State> {
                 e.preventDefault();
               }}
             >
-              <div className="form-group">
+              <div className="row">
                 <label htmlFor="chooseFormulas" className="col-lg-3 control-label">
                   Choose formulas:
                 </label>

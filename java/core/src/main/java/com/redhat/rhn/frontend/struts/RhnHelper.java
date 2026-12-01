@@ -9,6 +9,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -36,14 +38,8 @@ public class RhnHelper {
     /** The key used on RHN Requests to store the User */
     public static final String TARGET_USER = "targetuser";
 
-    /** The key used on RHN Requests to store the Marketing Address */
-    public static final String TARGET_ADDRESS_MARKETING = "addressMarketing";
-
-    /** The key used on RHN Requests to store the Billing Address */
-    public static final String TARGET_ADDRESS_BILLING = "addressBilling";
-
-    /** The key used on RHN Requests to store the Shipping Address */
-    public static final String TARGET_ADDRESS_SHIPPING = "addressShipping";
+    /** The key used on RHN Requests to store the Address */
+    public static final String TARGET_ADDRESS = "address";
 
     /** The key for the default struts forward */
     public static final String DEFAULT_FORWARD = "default";

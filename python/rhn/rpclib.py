@@ -11,6 +11,8 @@
 # along with this software; if not, see
 # http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 #
+# SPDX-License-Identifier: GPL-2.0-only
+#
 # Red Hat trademarks are not licensed under GPLv2. No permission is
 # granted to use or replicate Red Hat trademarks that are incorporated
 # in this software or its documentation.
@@ -87,8 +89,7 @@ def split_host(hoststring):
     # Now parse hostport
     if hostport[0] == "[":
         # IPv6 with port
-        # pylint: disable-next=anomalous-backslash-in-string
-        host, port = re.split("(?<=\]):", hostport, 1)
+        host, port = re.split(r"(?<=\\]):", hostport, maxsplit=1)
         host = host.lstrip("[").rstrip("]")
     elif check_ipv6(hostport):
         # just IPv6

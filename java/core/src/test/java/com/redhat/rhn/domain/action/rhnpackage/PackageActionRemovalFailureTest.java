@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -19,8 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import com.redhat.rhn.common.hibernate.HibernateFactory;
 import com.redhat.rhn.domain.action.Action;
-import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.rhnpackage.PackageCapability;
 import com.redhat.rhn.domain.rhnpackage.PackageCapabilityTest;
 import com.redhat.rhn.domain.rhnpackage.PackageEvr;
@@ -30,7 +32,7 @@ import com.redhat.rhn.domain.rhnpackage.PackageNameTest;
 import com.redhat.rhn.domain.server.Server;
 import com.redhat.rhn.domain.server.ServerFactoryTest;
 import com.redhat.rhn.domain.user.User;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 import com.redhat.rhn.testing.TestUtils;
 import com.redhat.rhn.testing.UserTestUtils;
 
@@ -40,13 +42,13 @@ import org.junit.jupiter.api.Test;
 /**
  * PackageActionRemovalFailureTest
  */
-public class PackageActionRemovalFailureTest extends RhnBaseTestCase {
+public class PackageActionRemovalFailureTest extends BaseTestCase {
 
     @Test
     public void testPackageActionRemovalFailure() throws Exception {
         User usr = UserTestUtils.createUser(this);
         PackageAction pkgaction = (PackageAction) ActionFactoryTest.createAction(
-                                         usr, ActionFactory.TYPE_PACKAGES_VERIFY);
+                                         usr, ActionTypeEnum.TYPE_PACKAGES_VERIFY);
         Server server = ServerFactoryTest.createTestServer(usr);
         PackageName name = PackageNameTest.createTestPackageName();
         PackageEvr evr = PackageEvrFactoryTest.createTestPackageEvr();

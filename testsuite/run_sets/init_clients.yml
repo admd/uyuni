@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 SUSE LLC
+#
+# SPDX-License-Identifier: MIT
+
 # This file describes the order of features in a normal testsuite run.
 #
 # If you create new features, please see conventions about naming of the
@@ -7,7 +11,7 @@
 ## Core - Initialize clients BEGIN ##
 
 - features/init_clients/sle_minion.feature
-- features/init_clients/sle_ssh_minion.feature
+- features/init_clients/sle_sshminion.feature
 - features/init_clients/min_rhlike_salt.feature
 - features/init_clients/min_deblike_salt.feature
 - features/init_clients/buildhost_bootstrap.feature

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -15,14 +17,13 @@
 package com.redhat.rhn.frontend.action.ssm;
 
 import static com.redhat.rhn.common.util.DatePicker.YEAR_RANGE_POSITIVE;
-import static com.redhat.rhn.domain.action.ActionFactory.TYPE_ERRATA;
 
 import com.redhat.rhn.common.localization.LocalizationService;
 import com.redhat.rhn.common.messaging.MessageQueue;
 import com.redhat.rhn.domain.action.ActionChain;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.rhnset.RhnSet;
 import com.redhat.rhn.domain.user.User;
-import com.redhat.rhn.frontend.action.MaintenanceWindowsAware;
 import com.redhat.rhn.frontend.action.SetLabels;
 import com.redhat.rhn.frontend.dto.ErrataOverview;
 import com.redhat.rhn.frontend.dto.SystemOverview;
@@ -61,8 +62,7 @@ import jakarta.servlet.http.HttpServletResponse;
 /**
  * Confirm application of errata to systems in SSM.
  */
-public class ErrataListConfirmAction extends RhnAction implements
-        Listable<ErrataOverview>, MaintenanceWindowsAware {
+public class ErrataListConfirmAction extends RhnAction implements Listable<ErrataOverview> {
 
     /** Logger instance */
     private static Logger log = LogManager.getLogger(ErrataListConfirmAction.class);
@@ -90,7 +90,7 @@ public class ErrataListConfirmAction extends RhnAction implements
         getStrutsDelegate().prepopulateDatePicker(request, (DynaActionForm) formIn, "date", YEAR_RANGE_POSITIVE);
 
         Set<Long> systemIds = new HashSet<>(getSystemIds(request));
-        populateMaintenanceWindows(request, systemIds);
+        MaintenanceWindowHelper.populateMaintenanceWindows(request, systemIds, ActionTypeEnum.TYPE_ERRATA);
 
         ActionChainHelper.prepopulateActionChains(request);
 
@@ -165,12 +165,5 @@ public class ErrataListConfirmAction extends RhnAction implements
     public List<ErrataOverview> getResult(RequestContext context) {
         return ErrataManager.lookupSelectedErrataInSystemSet(context.getCurrentUser(),
                 getSetDecl().getLabel());
-    }
-
-    @Override
-    public void populateMaintenanceWindows(HttpServletRequest request, Set<Long> systemIds) {
-        if (TYPE_ERRATA.isMaintenancemodeOnly()) {
-            MaintenanceWindowHelper.prepopulateMaintenanceWindows(request, systemIds);
-        }
     }
 }

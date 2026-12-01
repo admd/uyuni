@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 package com.suse.coco.module.secureboot;
 
@@ -21,7 +23,16 @@ public class SecureBootWorker implements AttestationWorker {
     private static final Logger LOGGER = LogManager.getLogger(SecureBootWorker.class);
 
     @Override
-    public boolean process(SqlSession session, AttestationResult result) {
+    public boolean processRequest(SqlSession session, AttestationResult result) {
+        LOGGER.debug("Processing attestation request {}", result.getId());
+
+        //no input data
+        result.setInData("{}");
+        return true;
+    }
+
+    @Override
+    public boolean processVerification(SqlSession session, AttestationResult result) {
         try {
             LOGGER.debug("Processing attestation result {}", result.getId());
 

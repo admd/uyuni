@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -45,12 +47,10 @@ public class MinionCheckinTest extends JMockBaseTestCaseWithUser {
 
     private int thresholdMax;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         RhnConfigurationFactory factory = RhnConfigurationFactory.getSingleton();
-        this.thresholdMax = factory.getLongConfiguration(RhnConfiguration.KEYS.SYSTEM_CHECKIN_THRESHOLD).getValue()
+        this.thresholdMax = factory.getLong(RhnConfiguration.KEYS.SYSTEM_CHECKIN_THRESHOLD)
                 .intValue() * 86400;
         setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
     }
@@ -74,7 +74,7 @@ public class MinionCheckinTest extends JMockBaseTestCaseWithUser {
         ServerInfo serverInfo = minion1.getServerInfo();
         serverInfo.setCheckin(new Date());
         minion1.setServerInfo(serverInfo);
-        minion1 = TestUtils.saveAndFlush(minion1);
+        TestUtils.saveAndFlush(minion1); //reassign variable if still needed
 
         SaltService saltServiceMock = mock(SaltService.class);
 
@@ -107,7 +107,7 @@ public class MinionCheckinTest extends JMockBaseTestCaseWithUser {
         ServerInfo serverInfo = minion1.getServerInfo();
         serverInfo.setCheckin(DateUtils.addHours(new Date(), -this.thresholdMax));
         minion1.setServerInfo(serverInfo);
-        minion1 = TestUtils.saveAndFlush(minion1);
+        TestUtils.saveAndFlush(minion1); //reassign variable if still needed
 
         SaltService saltServiceMock = mock(SaltService.class);
 

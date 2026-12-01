@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -202,7 +204,7 @@ public class VirtualInstance extends BaseDomainHelper {
      * set the info
      * @param instanceInfo the info
      */
-    // TODO Determine if we need to handle deletion of the info.
+    // OLDTODO Determine if we need to handle deletion of the info.
     // If there are use cases for deleting the VirtualInstanceInfo from a
     // VirtualInstance
     // object, then this method will need to be refactored to handle deletion.

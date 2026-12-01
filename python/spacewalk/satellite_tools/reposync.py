@@ -10,6 +10,8 @@
 # along with this software; if not, see
 # http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 #
+# SPDX-License-Identifier: GPL-2.0-only
+#
 # Red Hat trademarks are not licensed under GPLv2. No permission is
 # granted to use or replicate Red Hat trademarks that are incorporated
 # in this software or its documentation.
@@ -69,6 +71,7 @@ from spacewalk.satellite_tools.download import (
 from spacewalk.satellite_tools.repo_plugins import CACHE_DIR
 from spacewalk.satellite_tools.repo_plugins import yum_src
 from spacewalk.server import taskomatic, rhnPackageUpload
+from spacewalk.server.db_config import DB_CFG
 from spacewalk.satellite_tools.satCerts import verify_certificate_dates
 from spacewalk.satellite_tools.syncLib import (
     log,
@@ -367,7 +370,7 @@ def getChannelRepo():
         row = h.fetchone_dict()
         if not row:
             break
-        if not row["label"] in items:
+        if row["label"] not in items:
             items[row["label"]] = []
         if row["source_url"]:
             items[row["label"]] += [row["source_url"]]
@@ -698,7 +701,7 @@ class RepoSync(object):
                             .replace("=", "_")
                         )
 
-                    ca_cert_file = client_cert_file = client_key_file = repo_id = None
+                    ca_cert_file = client_cert_file = client_key_file = None
 
                     if data["id"] is not None:
                         h = rhnSQL.execute(
@@ -778,7 +781,7 @@ class RepoSync(object):
                         raise
 
                     if self.show_packages_only:
-                        self.show_packages(plugin, repo_id)
+                        self.show_packages(plugin, data["id"])
                     elif plugin is not None:
                         if update_repodata:
                             plugin.clear_cache()
@@ -1533,6 +1536,12 @@ class RepoSync(object):
 
         if downloader.failed_pkgs:
             log(0, "Filtering packages that failed to download")
+            failed_packages += len(downloader.failed_pkgs)
+            if self.fail:
+                raise rhnFault(
+                    50,
+                    f"Failed to download {len(downloader.failed_pkgs)} packages and fail option is set.",
+                )
             to_process = [
                 i
                 for i in to_process
@@ -1725,8 +1734,9 @@ class RepoSync(object):
             try:
                 # check if package was downloaded
                 if not os.path.exists(stage_path):
-                    # pylint: disable-next=broad-exception-raised
-                    raise Exception
+                    raise rhnFault(
+                        50, f"Staged package file does not exist: {stage_path}"
+                    )
 
                 pack.load_checksum_from_header()
 
@@ -1807,8 +1817,18 @@ class RepoSync(object):
             except Exception:
                 failed_packages += 1
                 e = str(sys.exc_info()[1])
+                pkg_name = (
+                    os.path.basename(stage_path)
+                    if stage_path and isinstance(stage_path, str)
+                    else getattr(pack, "name", None)
+                )
+
+                msg = "ERROR: Failed to import package"
+                if isinstance(pkg_name, str):
+                    msg = f"{msg} {pkg_name}"
                 if e:
-                    log2(0, 1, e, stream=sys.stderr)
+                    msg = f"{msg}: {e}"
+                log2(0, 0, msg, stream=sys.stderr)
                 log2(0, 1, traceback.format_exc(), stream=sys.stderr)
                 if fail:
                     raise
@@ -1891,7 +1911,11 @@ class RepoSync(object):
             h.execute(source_id=source_id)
             filter_data = h.fetchall_dict() or []
             filters = [
-                (row["flag"], re.split(r"[,\s]+", row["filter"])) for row in filter_data
+                (
+                    row["flag"],
+                    [v.strip() for v in row["filter"].split(",") if v.strip()],
+                )
+                for row in filter_data
             ]
         else:
             filters = self.filters
@@ -2101,7 +2125,7 @@ class RepoSync(object):
             new_version = 0
             for n in notice["version"].split("."):
                 new_version = (new_version + int(n)) * 100
-            notice["version"] = new_version / 100
+            notice["version"] = new_version // 100
         if RepoSync._is_old_suse_style(notice):
             # old suse style; we need to append the version to id
             # to get a seperate patch for every issue
@@ -2515,6 +2539,12 @@ class RepoSync(object):
         skipped_updates = 0
         processed_updates = 0
         batch = []
+        query = rhnSQL.prepare("""
+            SELECT p.friendly_name
+              FROM suseproducts p
+              JOIN suseproductchannel pc on p.id = pc.product_id
+             WHERE pc.channel_id = :channel_id
+        """)
 
         for notice in notices:
             e = importLib.Erratum()
@@ -2558,12 +2588,6 @@ class RepoSync(object):
             log(0, "Add Patch %s" % e["advisory"])
 
             # product name
-            query = rhnSQL.prepare("""
-                SELECT p.friendly_name
-                  FROM suseproducts p
-                  JOIN suseproductchannel pc on p.id = pc.product_id
-                 WHERE pc.channel_id = :channel_id
-                """)
             query.execute(channel_id=int(self.channel["id"]))
             try:
                 e["product"] = query.fetchone()[0]
@@ -2816,106 +2840,118 @@ class RepoSync(object):
     # pylint: disable-next=redefined-outer-name
     def import_products(self, repo):
         products = repo.get_products()
+        product_file_query = rhnSQL.prepare("""
+            select spf.id
+              from suseProductFile spf
+              join rhnpackageevr pe on pe.id = spf.evr_id
+              join rhnpackagearch pa on pa.id = spf.package_arch_id
+             where spf.name = :name
+               and spf.evr_id = LOOKUP_EVR(:epoch, :version, :release, 'rpm')
+               and spf.package_arch_id = LOOKUP_PACKAGE_ARCH(:arch)
+               and spf.vendor = :vendor
+               and spf.summary = :summary
+               and spf.description = :description
+        """)
+        get_product_file_id_query = rhnSQL.prepare(
+            "SELECT sequence_nextval('suse_prod_file_id_seq') as id FROM dual"
+        )
+        insert_product_file_query = rhnSQL.prepare("""
+            insert into suseProductFile
+                (id, name, evr_id, package_arch_id, vendor, summary, description)
+            VALUES (:id, :name, LOOKUP_EVR(:epoch, :version, :release, 'rpm'),
+                    LOOKUP_PACKAGE_ARCH(:arch), :vendor, :summary, :description)
+        """)
+        channel_package_query = rhnSQL.prepare("""
+            select p.id
+              from rhnPackage p
+              join rhnPackageProvides pp on pp.package_id = p.id
+              join rhnPackageCapability pc on pc.id = pp.capability_id
+              join rhnChannelPackage cp on cp.package_id = p.id
+             where pc.name = :product_cap
+               and pc.version = :cap_version
+               and cp.channel_id = :channel_id
+               and (p.org_id = :channel_org or (p.org_id is null and :channel_org is null))
+        """)
+        check_package_product_file_query = rhnSQL.prepare(
+            "select 1 from susePackageProductFile where package_id = :paid and prodfile_id = :prid"
+        )
+        insert_package_product_file_query = rhnSQL.prepare("""
+            insert into susePackageProductFile (package_id, prodfile_id)
+            VALUES (:package_id, :product_id)
+        """)
+
         for product in products:
-            query = rhnSQL.prepare("""
-                select spf.id
-                  from suseProductFile spf
-                  join rhnpackageevr pe on pe.id = spf.evr_id
-                  join rhnpackagearch pa on pa.id = spf.package_arch_id
-                 where spf.name = :name
-                   and spf.evr_id = LOOKUP_EVR(:epoch, :version, :release, 'rpm')
-                   and spf.package_arch_id = LOOKUP_PACKAGE_ARCH(:arch)
-                   and spf.vendor = :vendor
-                   and spf.summary = :summary
-                   and spf.description = :description
-            """)
-            query.execute(**product)
-            row = query.fetchone_dict()
+            product_file_query.execute(**product)
+            row = product_file_query.fetchone_dict()
             if not row or "id" not in row:
-                get_id_q = rhnSQL.prepare(
-                    """SELECT sequence_nextval('suse_prod_file_id_seq') as id FROM dual"""
-                )
-                get_id_q.execute()
-                row = get_id_q.fetchone_dict() or {}
+                get_product_file_id_query.execute()
+                row = get_product_file_id_query.fetchone_dict() or {}
                 if not row or "id" not in row:
                     print("no id for sequence suse_prod_file_id_seq")
                     continue
 
-                h = rhnSQL.prepare("""
-                    insert into suseProductFile
-                        (id, name, evr_id, package_arch_id, vendor, summary, description)
-                    VALUES (:id, :name, LOOKUP_EVR(:epoch, :version, :release, 'rpm'),
-                            LOOKUP_PACKAGE_ARCH(:arch), :vendor, :summary, :description)
-                """)
-                h.execute(id=row["id"], **product)
+                insert_product_file_query.execute(id=row["id"], **product)
 
             params = {
                 # pylint: disable-next=consider-using-f-string
                 "product_cap": "product(%s)" % product["name"],
                 "cap_version": product["version"] + "-" + product["release"],
                 "channel_id": int(self.channel["id"]),
+                "channel_org": self.org_id,
             }
-            if self.org_id:
-                org_statement = "and p.org_id = :channel_org"
-                params["channel_org"] = self.org_id
-            else:
-                org_statement = "and p.org_id is NULL"
 
-            query = rhnSQL.prepare(
-                # pylint: disable-next=consider-using-f-string
-                """
-                select p.id
-                  from rhnPackage p
-                  join rhnPackageProvides pp on pp.package_id = p.id
-                  join rhnPackageCapability pc on pc.id = pp.capability_id
-                  join rhnChannelPackage cp on cp.package_id = p.id
-                 where pc.name = :product_cap
-                   and pc.version = :cap_version
-                   and cp.channel_id = :channel_id
-                   %s
-            """
-                % org_statement
-            )
-
-            query.execute(**params)
-            packrow = query.fetchone_dict()
+            channel_package_query.execute(**params)
+            packrow = channel_package_query.fetchone_dict()
             if not packrow or "id" not in packrow:
                 # package not in DB
                 continue
 
-            h = rhnSQL.prepare(
-                """select 1 from susePackageProductFile where package_id = :paid and prodfile_id = :prid"""
-            )
-            h.execute(paid=packrow["id"], prid=row["id"])
-            ex = h.fetchone_dict() or None
+            check_package_product_file_query.execute(paid=packrow["id"], prid=row["id"])
+            ex = check_package_product_file_query.fetchone_dict() or None
             if not ex:
-                h = rhnSQL.prepare(
-                    """insert into susePackageProductFile (package_id, prodfile_id)
-                    VALUES (:package_id, :product_id)
-                """
+                insert_package_product_file_query.execute(
+                    package_id=packrow["id"], product_id=row["id"]
                 )
-                h.execute(package_id=packrow["id"], product_id=row["id"])
                 self.regen = True
 
     # pylint: disable-next=redefined-outer-name
     def import_susedata(self, repo):
         kwcache = {}
         susedata = repo.get_susedata()
+        package_query = rhnSQL.prepare("""
+            SELECT p.id
+              FROM rhnPackage p
+              JOIN rhnPackagename pn ON p.name_id = pn.id
+              JOIN rhnChecksumView c ON p.checksum_id = c.id
+              JOIN rhnChannelPackage cp ON p.id = cp.package_id
+             WHERE pn.name = :name
+               AND p.evr_id = LOOKUP_EVR(:epoch, :version, :release, 'rpm')
+               AND p.package_arch_id = LOOKUP_PACKAGE_ARCH(:arch)
+               AND cp.channel_id = :channel_id
+               AND c.checksum = :pkgid
+        """)
+        package_keywords_query = rhnSQL.prepare("""
+            SELECT smk.id, smk.label
+              FROM suseMdData smd
+              JOIN suseMdKeyword smk ON smk.id = smd.keyword_id
+             WHERE smd.package_id = :package_id
+               AND smd.channel_id = :channel_id
+        """)
+        keyword_query = rhnSQL.prepare("select LOOKUP_MD_KEYWORD(:label) id from dual")
+        add_keyword_query = rhnSQL.prepare("""
+            INSERT INTO suseMdData (package_id, channel_id, keyword_id)
+            VALUES(:package_id, :channel_id, :keyword_id)
+        """)
+        delete_keyword_query = rhnSQL.prepare("""
+            DELETE FROM suseMdData
+             WHERE package_id = :package_id
+               AND channel_id = :channel_id
+               AND keyword_id = :keyword_id
+        """)
+
         for package in susedata:
             # susedata exists only for package type == rpm
-            query = rhnSQL.prepare("""
-                SELECT p.id
-                  FROM rhnPackage p
-                  JOIN rhnPackagename pn ON p.name_id = pn.id
-                  JOIN rhnChecksumView c ON p.checksum_id = c.id
-                  JOIN rhnChannelPackage cp ON p.id = cp.package_id
-                 WHERE pn.name = :name
-                   AND p.evr_id = LOOKUP_EVR(:epoch, :version, :release, 'rpm')
-                   AND p.package_arch_id = LOOKUP_PACKAGE_ARCH(:arch)
-                   AND cp.channel_id = :channel_id
-                   AND c.checksum = :pkgid
-                """)
-            query.execute(
+            package_query.execute(
                 name=package["name"],
                 epoch=package["epoch"],
                 version=package["version"],
@@ -2924,7 +2960,7 @@ class RepoSync(object):
                 pkgid=package["pkgid"],
                 channel_id=int(self.channel["id"]),
             )
-            row = query.fetchone_dict() or None
+            row = package_query.fetchone_dict() or None
             if not row or "id" not in row:
                 # package not found in DB
                 continue
@@ -2936,15 +2972,10 @@ class RepoSync(object):
                 % (pkgid, int(self.channel["id"])),
             )
 
-            h = rhnSQL.prepare("""
-                SELECT smk.id, smk.label
-                  FROM suseMdData smd
-                  JOIN suseMdKeyword smk ON smk.id = smd.keyword_id
-                 WHERE smd.package_id = :package_id
-                   AND smd.channel_id = :channel_id
-            """)
-            h.execute(package_id=pkgid, channel_id=int(self.channel["id"]))
-            ret = h.fetchall_dict() or {}
+            package_keywords_query.execute(
+                package_id=pkgid, channel_id=int(self.channel["id"])
+            )
+            ret = package_keywords_query.fetchall_dict() or {}
             pkgkws = {}
             for row in ret:
                 # pylint: disable-next=consider-using-f-string
@@ -2956,11 +2987,8 @@ class RepoSync(object):
                 # pylint: disable-next=consider-using-f-string
                 log(4, "Metadata keyword: %s" % keyword)
                 if keyword not in kwcache:
-                    kw = rhnSQL.prepare(
-                        """select LOOKUP_MD_KEYWORD(:label) id from dual"""
-                    )
-                    kw.execute(label=keyword)
-                    kwid = kw.fetchone_dict()["id"]
+                    keyword_query.execute(label=keyword)
+                    kwid = keyword_query.fetchone_dict()["id"]
                     kwcache[keyword] = kwid
 
                 if keyword in pkgkws:
@@ -2972,11 +3000,7 @@ class RepoSync(object):
                         "Insert new keywordId: %s pkgId: %s channelId: %s"
                         % (kwcache[keyword], pkgid, int(self.channel["id"])),
                     )
-                    kadd = rhnSQL.prepare(
-                        """INSERT INTO suseMdData (package_id, channel_id, keyword_id)
-                                              VALUES(:package_id, :channel_id, :keyword_id)"""
-                    )
-                    kadd.execute(
+                    add_keyword_query.execute(
                         package_id=pkgid,
                         channel_id=int(self.channel["id"]),
                         keyword_id=kwcache[keyword],
@@ -2997,11 +3021,7 @@ class RepoSync(object):
                         "Delete obsolete keywordId: %s pkgId: %s channelId: %s"
                         % (kwcache[label], pkgid, int(self.channel["id"])),
                     )
-                    kdel = rhnSQL.prepare(
-                        """DELETE FROM suseMdData WHERE package_id = :package_id
-                                             AND channel_id = :channel_id AND keyword_id = :keyword_id"""
-                    )
-                    kdel.execute(
+                    delete_keyword_query.execute(
                         package_id=pkgid,
                         channel_id=int(self.channel["id"]),
                         keyword_id=kwcache[label],
@@ -3153,6 +3173,7 @@ class RepoSync(object):
     @staticmethod
     def get_compatible_arches(channel_id):
         """Return a list of compatible package arch labels for this channel"""
+        sync_source_packages = DB_CFG.get_bool("SYNC_SOURCE_PACKAGES")
         h = rhnSQL.prepare("""select pa.label
                               from rhnChannelPackageArchCompat cpac,
                               rhnChannel c,
@@ -3161,13 +3182,11 @@ class RepoSync(object):
                               and c.channel_arch_id = cpac.channel_arch_id
                               and cpac.package_arch_id = pa.id""")
         h.execute(channel_id=channel_id)
-        # pylint: disable-next=invalid-name
-        with cfg_component("server.susemanager") as CFG:
-            arches = [
-                k["label"]
-                for k in h.fetchall_dict()
-                if CFG.SYNC_SOURCE_PACKAGES or k["label"] not in ["src", "nosrc"]
-            ]
+        arches = [
+            k["label"]
+            for k in h.fetchall_dict()
+            if sync_source_packages or k["label"] not in ["src", "nosrc"]
+        ]
         return arches
 
     @staticmethod
@@ -3217,8 +3236,7 @@ class RepoSync(object):
                             bz["id"]
                         ),
                     )
-                    # pylint: disable-next=anomalous-backslash-in-string
-                    bz_id_match = re.search("/show_bug.cgi\?id=(\d+)", bz["href"])
+                    bz_id_match = re.search(r"/show_bug.cgi\?id=(\d+)", bz["href"])
                     if bz_id_match:
                         bz["id"] = bz_id_match.group(1)
                         # pylint: disable-next=consider-using-f-string
@@ -3276,7 +3294,7 @@ class RepoSync(object):
                 notice["update_id"][:4] in ("res5", "res6")
                 and int(notice["version"]) > 6
             )
-            or (notice["update_id"][:4] == "res4")
+            or (notice["update_id"].startswith("res4"))
         ):
             # old style suse updateinfo starts with version >= 1000 or
             # have the res update_tag
@@ -3293,8 +3311,7 @@ class RepoSync(object):
         N.B. We assume that all the bugs are Novell Bugzilla bugs.
 
         """
-        # pylint: disable-next=anomalous-backslash-in-string
-        bug_numbers = set(re.findall("[\[\(]#(\d{6})[\]\)]", text))
+        bug_numbers = set(re.findall(r"[\[\(]#(\d{6})[\]\)]", text))
         bugs = []
         for bug_number in bug_numbers:
             bug = importLib.Bug()
@@ -3322,8 +3339,7 @@ class RepoSync(object):
          We limit the length at 20 chars, because of the DB column size
         """
         cves = list()
-        # pylint: disable-next=anomalous-backslash-in-string
-        cves.extend([cve[:20] for cve in set(re.findall("CVE-\d{4}-\d+", text))])
+        cves.extend([cve[:20] for cve in set(re.findall(r"CVE-\d{4}-\d+", text))])
         return cves
 
     @staticmethod

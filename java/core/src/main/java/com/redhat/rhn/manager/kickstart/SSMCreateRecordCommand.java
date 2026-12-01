@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -15,7 +17,7 @@
 package com.redhat.rhn.manager.kickstart;
 
 import com.redhat.rhn.common.validator.ValidatorError;
-import com.redhat.rhn.domain.action.ActionFactory;
+import com.redhat.rhn.domain.action.server.ServerActionFactory;
 import com.redhat.rhn.domain.kickstart.KickstartData;
 import com.redhat.rhn.domain.kickstart.KickstartFactory;
 import com.redhat.rhn.domain.server.Server;
@@ -89,7 +91,7 @@ public class SSMCreateRecordCommand {
      */
     private ValidatorError store(SystemOverview systemOverview) {
         Long sid = systemOverview.getId();
-        if (ActionFactory.doesServerHaveKickstartScheduled(sid)) {
+        if (ServerActionFactory.doesServerHaveKickstartScheduled(sid)) {
             return new ValidatorError("kickstart.schedule.already.scheduled.jsp",
                 systemOverview.getName());
         }

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -230,7 +232,7 @@ public class ErrataMailer extends RhnJavaJob {
         Object[] args = new Object[2];
 
         //Create the data to show in the table
-        //TODO: I'm just copying over code that was here before, but it
+        //OLDTODO: I'm just copying over code that was here before, but it
         //      seems to me that we should be printing another column to
         //      the table according to the String Resource bundle.
         StringWriter writer = new StringWriter();

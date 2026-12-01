@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -18,6 +20,7 @@ import com.redhat.rhn.common.hibernate.LookupException;
 import com.redhat.rhn.common.validator.ValidatorException;
 import com.redhat.rhn.domain.server.ansible.AnsiblePath;
 import com.redhat.rhn.domain.user.User;
+import com.redhat.rhn.frontend.context.Context;
 import com.redhat.rhn.frontend.xmlrpc.BaseHandler;
 import com.redhat.rhn.frontend.xmlrpc.EntityNotExistsFaultException;
 import com.redhat.rhn.frontend.xmlrpc.InvalidArgsException;
@@ -203,6 +206,50 @@ public class AnsibleHandler extends BaseHandler {
     }
 
     /**
+     * Schedule a playbook execution with action description.
+     *
+     * @param loggedInUser the current user
+     * @param playbookPath the path to the playbook file
+     * @param inventoryPath the path to the inventory file
+     * @param controlNodeId the system ID of the control node
+     * @param earliestOccurrence earliest occurrence of the execution command
+     * @param actionChainLabel label of action chain to use
+     * @param testMode true if the playbook shall be executed in test mode
+     * @param ansibleArgs map of extra options
+     * @param actionDescription Comment / action description
+     * @return the execute playbook action id
+     *
+     * @apidoc.doc Schedule a playbook execution with an action description
+     * @apidoc.param #session_key()
+     * @apidoc.param #param("string", "playbookPath", "path to the playbook file in the control node")
+     * @apidoc.param #param_desc("string", "inventoryPath", "path to Ansible inventory or empty")
+     * @apidoc.param #param_desc("int", "controlNodeId", "system ID of the control node")
+     * @apidoc.param #param_desc("$date", "earliestOccurrence",
+     * "earliest the execution command can be sent to the control node. ignored when actionChainLabel is used")
+     * @apidoc.param #param_desc("string", "actionChainLabel", "label of an action chain to use, or None")
+     * @apidoc.param #param_desc("boolean", "testMode", "'true' if the playbook shall be executed in test mode")
+     * @apidoc.param
+     *     #struct_begin("ansibleArgs")
+     *         #prop("string", "extraVars", "extra variables to override existing vars or create new ones")
+     *         #prop("boolean", "flushCache", "clear the fact cache for every host in inventory")
+     *     #struct_end()
+     * @apidoc.param #param_desc("string", "actionDescription", "Comment / action description")
+     * @apidoc.returntype #param_desc("int", "id", "ID of the playbook execution action created")
+     */
+    public Long schedulePlaybook(User loggedInUser, String playbookPath, String inventoryPath,
+            Integer controlNodeId, Date earliestOccurrence, String actionChainLabel, boolean testMode,
+            Map<String, Object> ansibleArgs, String actionDescription) {
+        Context.getCurrentContext().setActionDescription(actionDescription);
+        try {
+            return schedulePlaybook(loggedInUser, playbookPath, inventoryPath, controlNodeId,
+                    earliestOccurrence, actionChainLabel, testMode, ansibleArgs);
+        }
+        finally {
+            Context.getCurrentContext().setActionDescription(null);
+        }
+    }
+
+    /**
      * List ansible paths for server (control node)
      *
      * @param loggedInUser the logged in user
@@ -294,7 +341,7 @@ public class AnsibleHandler extends BaseHandler {
      * @param props the props with the path properties
      * @return updated path
      *
-     * @apidoc.doc Create ansible path
+     * @apidoc.doc Update ansible path
      * @apidoc.param #session_key()
      * @apidoc.param #param_desc("int", "pathId", "path id")
      * @apidoc.param
@@ -318,14 +365,14 @@ public class AnsibleHandler extends BaseHandler {
     }
 
     /**
-     * Update ansible path
+     * Remove ansible path
      *
      * @param loggedInUser the logged in user
      * @param pathId the path id
      * @return 1 on success
      * @throws EntityNotExistsFaultException when path not found or not accessible
      *
-     * @apidoc.doc Create ansible path
+     * @apidoc.doc Remove ansible path
      * @apidoc.param #session_key()
      * @apidoc.param #param_desc("int", "pathId", "path id")
      * @apidoc.returntype #return_int_success()

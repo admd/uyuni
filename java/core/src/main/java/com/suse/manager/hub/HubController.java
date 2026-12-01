@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 
 package com.suse.manager.hub;
@@ -29,6 +31,7 @@ import com.redhat.rhn.common.conf.ConfigDefaults;
 import com.redhat.rhn.common.hibernate.ConnectionManager;
 import com.redhat.rhn.common.hibernate.ConnectionManagerFactory;
 import com.redhat.rhn.common.hibernate.ReportDbHibernateFactory;
+import com.redhat.rhn.common.util.TimeUtils;
 import com.redhat.rhn.domain.channel.Channel;
 import com.redhat.rhn.domain.notification.UserNotificationFactory;
 import com.redhat.rhn.domain.notification.types.HubRegistrationChanged;
@@ -56,6 +59,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -185,7 +189,7 @@ public class HubController {
         }
         try {
             String newLocalToken = hubManager.replaceTokens(currentAccessToken, newRemoteToken);
-            return success(response, newLocalToken);
+            return success(response, newLocalToken, new TypeToken<>() { });
         }
         catch (TokenParsingException ex) {
             LOGGER.error("Unable to parse the received token for server {}", currentAccessToken.getServerFqdn());
@@ -255,7 +259,7 @@ public class HubController {
 
     private String getManagerInfo(Request request, Response response, IssAccessToken token) {
         ManagerInfoJson managerInfo = hubManager.collectManagerInfo(token);
-        return success(response, managerInfo);
+        return success(response, managerInfo, new TypeToken<>() { });
     }
 
     // Basic ping to check if the system is up
@@ -295,7 +299,7 @@ public class HubController {
 
     private String getServerInfo(Request request, Response response, IssAccessToken token) {
         ServerInfoJson serverInfoJson = hubManager.getServerInfo(token);
-        return success(response, serverInfoJson);
+        return success(response, serverInfoJson, new TypeToken<>() { });
     }
 
     private String storeCredentials(Request request, Response response, IssAccessToken token) {
@@ -320,7 +324,7 @@ public class HubController {
                         org.getOwnedChannels().stream().map(Channel::getLabel).toList()))
                 .toList();
 
-        return success(response, allOrgsInfo);
+        return success(response, allOrgsInfo, new TypeToken<>() { });
     }
 
     private String listAllPeripheralChannels(Request request, Response response, IssAccessToken token) {
@@ -331,7 +335,7 @@ public class HubController {
                         (null == ch.getParentChannel()) ? null : ch.getParentChannel().getId()))
                 .toList();
 
-        return success(response, allChannelsInfo);
+        return success(response, allChannelsInfo, new TypeToken<>() { });
     }
 
     private String syncChannels(Request request, Response response, IssAccessToken token) {
@@ -344,7 +348,8 @@ public class HubController {
         }
 
         try {
-            hubManager.syncChannels(token, channelInfoList);
+            TimeUtils.logTime(LOGGER, Level.DEBUG, "Sync Channels", () ->
+                    hubManager.syncChannels(token, channelInfoList));
             Date earliest = Date.from(Instant.now().plus(10, ChronoUnit.SECONDS));
             taskomaticApi.scheduleProductRefresh(earliest, false);
             return success(response);

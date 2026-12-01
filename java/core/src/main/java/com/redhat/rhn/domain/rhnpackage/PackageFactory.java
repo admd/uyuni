@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -34,6 +36,7 @@ import com.redhat.rhn.manager.user.UserManager;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.hibernate.OrderingMode;
 import org.hibernate.Session;
 import org.hibernate.type.StandardBasicTypes;
 
@@ -111,13 +114,7 @@ public class PackageFactory extends HibernateFactory {
      * @return list of Packages found
      */
     private static List<Package> lookupById(List<Long> ids) {
-        if (ids.isEmpty()) {
-            return new ArrayList<>();
-        }
-        return getSession()
-                .createQuery("FROM com.redhat.rhn.domain.rhnpackage.Package AS p WHERE p.id IN (:pids)", Package.class)
-                .setParameterList("pids", ids)
-                .list();
+        return getSession().findMultiple(Package.class, ids, OrderingMode.UNORDERED);
     }
 
     /**
@@ -346,6 +343,27 @@ public class PackageFactory extends HibernateFactory {
                         AND    p.channels is empty
                         """, Package.class)
                 .setParameter("org", org)
+                .list();
+    }
+
+    /**
+     * lookup orphaned packages, i.e. packages that are not contained in any channel, with pagination
+     * @param orgIn the org to check for
+     * @param offsetIn number of orphaned packages to skip
+     * @param limitIn maximal number of orphaned packages
+     * @return a List of package objects that are not in any channel, with pagination
+     */
+    public static List<Package> lookupOrphanPackages(Org orgIn, int offsetIn, int limitIn) {
+        return HibernateFactory.getSession().createQuery("""
+                        SELECT p
+                        FROM   com.redhat.rhn.domain.rhnpackage.Package AS p
+                        WHERE  p.org = :org
+                        AND    p.channels is empty
+                        ORDER BY p.id
+                        """, Package.class)
+                .setParameter("org", orgIn)
+                .setMaxResults(limitIn)
+                .setFirstResult(offsetIn)
                 .list();
     }
 

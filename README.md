@@ -1,3 +1,10 @@
+<!--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: 2026 SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+-->
+
 [![OpenSSF Best Practices](https://bestpractices.coreinfrastructure.org/projects/6593/badge)](https://bestpractices.coreinfrastructure.org/projects/6593)
 
 Uyuni
@@ -20,6 +27,7 @@ Following links might be of value in case you are interested:
   * [OBS project](https://build.opensuse.org/project/show/systemsmanagement:Uyuni:Master)
   * [Gitter](https://www.uyuni-project.org/pages/contact.html#Gitter) (Chat)
   * [Mailing lists](https://www.uyuni-project.org/pages/contact.html#ml)
+  * [GitHub Discussions](https://github.com/uyuni-project/uyuni/discussions) (Primary asynchronous communication channel)
   * [Bug reports](https://github.com/uyuni-project/uyuni/issues)
   * [Development Guides](https://github.com/uyuni-project/uyuni/wiki#development-guides)
   * [SUSE Multi-Linux Manager](https://www.suse.com/products/multi-linux-manager/)

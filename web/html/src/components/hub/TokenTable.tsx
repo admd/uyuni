@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { type ReactNode, type RefObject, Component, createRef } from "react";
 
 import { pageSize } from "core/user-preferences";
@@ -150,7 +156,9 @@ export class TokenTable extends Component<Props, State> {
 
     return (
       <span className={isExpired ? "text-danger" : ""}>
-        {isExpired ? t("Yes, expired <expiration></expiration>") : t("No, expires <expiration></expiration>", param)}
+        {isExpired
+          ? t("Yes, expired <expiration></expiration>", param)
+          : t("No, expires <expiration></expiration>", param)}
       </span>
     );
   }

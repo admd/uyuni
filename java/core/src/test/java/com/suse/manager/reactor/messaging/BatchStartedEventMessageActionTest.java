@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -23,7 +25,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.server.ServerAction;
+import com.redhat.rhn.domain.action.server.ServerActionFactory;
 import com.redhat.rhn.domain.server.MinionServer;
 import com.redhat.rhn.domain.server.MinionServerFactoryTest;
 import com.redhat.rhn.testing.BaseTestCaseWithUser;
@@ -55,10 +59,8 @@ public class BatchStartedEventMessageActionTest extends BaseTestCaseWithUser {
     private JsonParser<Event> eventParser;
     private BatchStartedEventMessageAction messageAction;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         this.messageAction = new BatchStartedEventMessageAction();
         this.eventParser = new JsonParser<>(new TypeToken<>() {
         });
@@ -72,7 +74,7 @@ public class BatchStartedEventMessageActionTest extends BaseTestCaseWithUser {
 
         // Create an action for the 2 minions. Process a 'batch-start' event where both minions are available.
         // No server action should be marked as 'FAILED'.
-        Action action = ActionFactoryTest.createAction(user, ActionFactory.TYPE_ERRATA);
+        Action action = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_ERRATA);
         Action foundAction = ActionFactory.lookupById(action.getId());
         assertEquals(foundAction.getId(), action.getId());
         assertNull(foundAction.getServerActions());
@@ -80,8 +82,8 @@ public class BatchStartedEventMessageActionTest extends BaseTestCaseWithUser {
         ServerAction serverAction1 = ActionFactoryTest.createServerAction(minion1, action);
         ServerAction serverAction2 = ActionFactoryTest.createServerAction(minion2, action);
 
-        ActionFactory.save(serverAction1);
-        ActionFactory.save(serverAction2);
+        ServerActionFactory.save(serverAction1);
+        ServerActionFactory.save(serverAction2);
         TestUtils.flushAndEvict(action);
 
         foundAction = ActionFactory.lookupById(action.getId());
@@ -106,7 +108,7 @@ public class BatchStartedEventMessageActionTest extends BaseTestCaseWithUser {
 
         // Create an action for the 2 minions. Process a 'batch-start' event where both minions are down.
         // Both server action should be marked as 'FAILED'.
-        action = ActionFactoryTest.createAction(user, ActionFactory.TYPE_ERRATA);
+        action = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_ERRATA);
         foundAction = ActionFactory.lookupById(action.getId());
         assertEquals(foundAction.getId(), action.getId());
         assertNull(foundAction.getServerActions());
@@ -114,8 +116,8 @@ public class BatchStartedEventMessageActionTest extends BaseTestCaseWithUser {
         serverAction1 = ActionFactoryTest.createServerAction(minion1, action);
         serverAction2 = ActionFactoryTest.createServerAction(minion2, action);
 
-        ActionFactory.save(serverAction1);
-        ActionFactory.save(serverAction2);
+        ServerActionFactory.save(serverAction1);
+        ServerActionFactory.save(serverAction2);
         TestUtils.flushAndEvict(action);
 
         foundAction = ActionFactory.lookupById(action.getId());
@@ -141,7 +143,8 @@ public class BatchStartedEventMessageActionTest extends BaseTestCaseWithUser {
         // Create an action for the 2 minions. Process a 'batch-start' event where 'minion1'
         // is available but 'minion2' is down.
         // Only the server action for 'minion1' should be marked as 'FAILED'.
-        action = ActionFactoryTest.createAction(user, ActionFactory.TYPE_ERRATA);
+        action = ActionFactoryTest.createAction(user, ActionTypeEnum
+                .TYPE_ERRATA);
         foundAction = ActionFactory.lookupById(action.getId());
         assertEquals(foundAction.getId(), action.getId());
         assertNull(foundAction.getServerActions());
@@ -149,8 +152,8 @@ public class BatchStartedEventMessageActionTest extends BaseTestCaseWithUser {
         serverAction1 = ActionFactoryTest.createServerAction(minion1, action);
         serverAction2 = ActionFactoryTest.createServerAction(minion2, action);
 
-        ActionFactory.save(serverAction1);
-        ActionFactory.save(serverAction2);
+        ServerActionFactory.save(serverAction1);
+        ServerActionFactory.save(serverAction2);
         TestUtils.flushAndEvict(action);
 
         foundAction = ActionFactory.lookupById(action.getId());

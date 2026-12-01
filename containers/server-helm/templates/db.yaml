@@ -1,4 +1,9 @@
-{{- if .Values.db.enable }}
+# SPDX-FileCopyrightText: 2026 SUSE LLC
+#
+# SPDX-License-Identifier: MIT
+
+{{- $db := .Values.db | default (dict) -}}
+{{- if $db.enable }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -22,7 +27,7 @@ spec:
         app.kubernetes.io/component: db
         app.kubernetes.io/part-of: uyuni
     spec:
-{{- include "uyuni.nodePlacement" (dict "global" .Values.placement "local" .Values.db) | nindent 6 }}
+{{- include "uyuni.nodePlacement" (dict "global" .Values.placement "local" $db) | nindent 6 }}
       containers:
         - env:
             - name: TZ
@@ -57,7 +62,9 @@ spec:
                 secretKeyRef:
                   key: password
                   name: reportdb-credentials
-          image: {{ include "uyuni.image" (dict "name" "server-postgresql" "global" . "local" .Values.db) }}
+            - name: POD_NETWORK
+              value: {{ $db.podsCIDR | quote }}
+          image: {{ include "uyuni.image" (dict "name" "server-postgresql" "global" . "local" $db) }}
           imagePullPolicy: {{ .Values.pullPolicy }}
           name: db
           volumeMounts:

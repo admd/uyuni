@@ -9,6 +9,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -24,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 import com.redhat.rhn.domain.action.errata.ErrataAction;
 import com.redhat.rhn.domain.action.rhnpackage.PackageUpdateAction;
+import com.redhat.rhn.domain.action.server.ServerActionFactory;
 import com.redhat.rhn.domain.org.Org;
 import com.redhat.rhn.domain.server.MinionServer;
 import com.redhat.rhn.domain.server.MinionServerFactoryTest;
@@ -117,19 +120,25 @@ public class ActionChainFactoryTest extends BaseTestCaseWithUser {
         ActionChain actionChain2 = ActionChainFactory.createActionChain(TestUtils.randomString(), user);
         ActionChain actionChain3 = ActionChainFactory.createActionChain(TestUtils.randomString(), user);
 
-        Action action1 = ActionFactory.createAction(ActionFactory.TYPE_ERRATA);
-        action1.setOrg(user.getOrg());
+        Action action1 = new ActionBuilder()
+                .ofType(ActionTypeEnum.TYPE_ERRATA)
+                .withOrg(user.getOrg())
+                .build();
         Server server1 = ServerFactoryTest.createTestServer(user);
 
         ActionChainFactory.queueActionChainEntry(action1, actionChain1, server1);
 
-        Action action2 = ActionFactory.createAction(ActionFactory.TYPE_ERRATA);
-        action2.setOrg(user.getOrg());
+        Action action2 = new ActionBuilder()
+                .ofType(ActionTypeEnum.TYPE_ERRATA)
+                .withOrg(user.getOrg())
+                .build();
 
         ActionChainFactory.queueActionChainEntry(action2, actionChain2, server1);
 
-        Action action3 = ActionFactory.createAction(ActionFactory.TYPE_ERRATA);
-        action3.setOrg(user.getOrg());
+        Action action3 = new ActionBuilder()
+                .ofType(ActionTypeEnum.TYPE_ERRATA)
+                .withOrg(user.getOrg())
+                .build();
         Server server2 = ServerFactoryTest.createTestServer(user);
 
         ActionChainFactory.queueActionChainEntry(action3, actionChain3, server2);
@@ -150,13 +159,13 @@ public class ActionChainFactoryTest extends BaseTestCaseWithUser {
 
         List<ActionChain> list1 = ActionChainFactory.getActionChainsByServer(server1);
         assertEquals(2, list1.size());
-        assertContains(list1, actionChain1);
-        assertContains(list1, actionChain2);
+        TestUtils.assertContains(list1, actionChain1);
+        TestUtils.assertContains(list1, actionChain2);
 
 
         List<ActionChain> list2 = ActionChainFactory.getActionChainsByServer(server2);
         assertEquals(1, list2.size());
-        assertContains(list2, actionChain3);
+        TestUtils.assertContains(list2, actionChain3);
     }
 
     /**
@@ -183,8 +192,11 @@ public class ActionChainFactoryTest extends BaseTestCaseWithUser {
     public void testQueueActionChainEntry() throws Exception {
         String label = TestUtils.randomString();
         ActionChain actionChain = ActionChainFactory.createActionChain(label, user);
-        Action action = ActionFactory.createAction(ActionFactory.TYPE_ERRATA);
-        action.setOrg(user.getOrg());
+        Action action = new ActionBuilder()
+                .ofType(ActionTypeEnum.TYPE_ERRATA)
+                .withOrg(user.getOrg())
+                .build();
+
         Server server = ServerFactoryTest.createTestServer(user);
 
         assertEquals(0, actionChain.getEntries().size());
@@ -197,8 +209,11 @@ public class ActionChainFactoryTest extends BaseTestCaseWithUser {
         actionChain = TestUtils.reload(actionChain);
         assertEquals(1, actionChain.getEntries().size());
 
-        Action secondAction = ActionFactory.createAction(ActionFactory.TYPE_ERRATA);
-        secondAction.setOrg(user.getOrg());
+        Action secondAction = new ActionBuilder()
+                .ofType(ActionTypeEnum.TYPE_ERRATA)
+                .withOrg(user.getOrg())
+                .build();
+
         ActionChainEntry secondEntry = ActionChainFactory.queueActionChainEntry(secondAction, actionChain, server);
         assertNotNull(secondEntry);
         assertEquals(1, secondEntry.getSortOrder().intValue());
@@ -223,8 +238,11 @@ public class ActionChainFactoryTest extends BaseTestCaseWithUser {
     public void testGetActionChainEntry() throws Exception {
         String label = TestUtils.randomString();
         ActionChain actionChain = ActionChainFactory.createActionChain(label, user);
-        Action action = ActionFactory.createAction(ActionFactory.TYPE_ERRATA);
-        action.setOrg(user.getOrg());
+        Action action = new ActionBuilder()
+                .ofType(ActionTypeEnum.TYPE_ERRATA)
+                .withOrg(user.getOrg())
+                .build();
+
         ActionChainEntry entry = ActionChainFactory.queueActionChainEntry(action,
             actionChain, ServerFactoryTest.createTestServer(user), 0);
 
@@ -245,14 +263,20 @@ public class ActionChainFactoryTest extends BaseTestCaseWithUser {
         String label = TestUtils.randomString();
         ActionChain actionChain = ActionChainFactory.createActionChain(label, user);
         for (int i = 0; i < 5; i++) {
-            Action action = ActionFactory.createAction(ActionFactory.TYPE_ERRATA);
-            action.setOrg(user.getOrg());
+            Action action = new ActionBuilder()
+                    .ofType(ActionTypeEnum.TYPE_ERRATA)
+                    .withOrg(user.getOrg())
+                    .build();
+
             ActionChainFactory.queueActionChainEntry(action, actionChain,
                 ServerFactoryTest.createTestServer(user), 0);
         }
         for (int i = 5; i < 10; i++) {
-            Action action = ActionFactory.createAction(ActionFactory.TYPE_PACKAGES_UPDATE);
-            action.setOrg(user.getOrg());
+            Action action = new ActionBuilder()
+                    .ofType(ActionTypeEnum.TYPE_PACKAGES_UPDATE)
+                    .withOrg(user.getOrg())
+                    .build();
+
             ActionChainFactory.queueActionChainEntry(action, actionChain,
                 ServerFactoryTest.createTestServer(user), 1);
         }
@@ -288,14 +312,20 @@ public class ActionChainFactoryTest extends BaseTestCaseWithUser {
         ActionChain actionChain = ActionChainFactory.createActionChain(TestUtils.randomString(), user);
         Action action;
         for (int i = 0; i < 2; i++) {
-            action = ActionFactory.createAction(ActionFactory.TYPE_ERRATA);
-            action.setOrg(user.getOrg());
+            action = new ActionBuilder()
+                    .ofType(ActionTypeEnum.TYPE_ERRATA)
+                    .withOrg(user.getOrg())
+                    .build();
+
             ActionChainFactory.queueActionChainEntry(action, actionChain, ServerFactoryTest.createTestServer(user), 0);
         }
 
         for (int i = 0; i < 2; i++) {
-            action = ActionFactory.createAction(ActionFactory.TYPE_PACKAGES_UPDATE);
-            action.setOrg(user.getOrg());
+            action = new ActionBuilder()
+                    .ofType(ActionTypeEnum.TYPE_PACKAGES_UPDATE)
+                    .withOrg(user.getOrg())
+                    .build();
+
             ActionChainFactory.queueActionChainEntry(action, actionChain, ServerFactoryTest.createTestServer(user), 2);
         }
 
@@ -319,23 +349,32 @@ public class ActionChainFactoryTest extends BaseTestCaseWithUser {
                 ActionChainFactory.createActionChain(TestUtils.randomString(), user);
         Action action;
         for (int i = 0; i < 2; i++) {
-            action = ActionFactory.createAction(ActionFactory.TYPE_ERRATA);
-             action.setOrg(user.getOrg());
+            action = new ActionBuilder()
+                    .ofType(ActionTypeEnum.TYPE_ERRATA)
+                    .withOrg(user.getOrg())
+                    .build();
+
             action = TestUtils.saveAndFlush(action);
             ActionChainFactory.queueActionChainEntry(action, actionChain,
                 ServerFactoryTest.createTestServer(user), 0);
         }
 
-        action = ActionFactory.createAction(ActionFactory.TYPE_ERRATA);
-        action.setOrg(user.getOrg());
+        action = new ActionBuilder()
+                .ofType(ActionTypeEnum.TYPE_ERRATA)
+                .withOrg(user.getOrg())
+                .build();
+
         action = TestUtils.saveAndFlush(action);
         ActionChainEntry toRemove =
                 ActionChainFactory.queueActionChainEntry(action, actionChain,
                         ServerFactoryTest.createTestServer(user), 1);
 
         for (int i = 0; i < 2; i++) {
-            action = ActionFactory.createAction(ActionFactory.TYPE_PACKAGES_UPDATE);
-            action.setOrg(user.getOrg());
+            action = new ActionBuilder()
+                    .ofType(ActionTypeEnum.TYPE_PACKAGES_UPDATE)
+                    .withOrg(user.getOrg())
+                    .build();
+
             action = TestUtils.saveAndFlush(action);
             ActionChainFactory.queueActionChainEntry(action, actionChain,
                 ServerFactoryTest.createTestServer(user), 2);
@@ -370,8 +409,11 @@ public class ActionChainFactoryTest extends BaseTestCaseWithUser {
         ActionChain actionChain = ActionChainFactory.createActionChain(
             TestUtils.randomString(), user);
         for (int i = 0; i < 10; i++) {
-            Action action = ActionFactory.createAction(ActionFactory.TYPE_ERRATA);
-            action.setOrg(user.getOrg());
+            Action action = new ActionBuilder()
+                    .ofType(ActionTypeEnum.TYPE_ERRATA)
+                    .withOrg(user.getOrg())
+                    .build();
+
             ActionChainFactory.queueActionChainEntry(action, actionChain,
                 ServerFactoryTest.createTestServer(user), i % 2);
         }
@@ -397,14 +439,20 @@ public class ActionChainFactoryTest extends BaseTestCaseWithUser {
         Server server2 = ServerFactoryTest.createTestServer(user);
         Map<Long, Integer> sortOrders = new HashMap<>();
         for (int i = 0; i < 10; i++) {
-            Action action = ActionFactory.createAction(ActionFactory.TYPE_ERRATA);
-            action.setOrg(user.getOrg());
+            Action action = new ActionBuilder()
+                    .ofType(ActionTypeEnum.TYPE_ERRATA)
+                    .withOrg(user.getOrg())
+                    .build();
+
             ActionChainFactory.queueActionChainEntry(action, actionChain, server1, i);
             action = TestUtils.saveAndFlush(action);
             sortOrders.put(action.getId(), i);
             if (i % 2 == 0) {
-                action = ActionFactory.createAction(ActionFactory.TYPE_ERRATA);
-                action.setOrg(user.getOrg());
+                action = new ActionBuilder()
+                        .ofType(ActionTypeEnum.TYPE_ERRATA)
+                        .withOrg(user.getOrg())
+                        .build();
+
                 ActionChainFactory.queueActionChainEntry(action, actionChain, server2, i);
                 action = TestUtils.saveAndFlush(action);
                 sortOrders.put(action.getId(), i);
@@ -433,7 +481,7 @@ public class ActionChainFactoryTest extends BaseTestCaseWithUser {
 
         // check ServerAction objects have been created
         for (ActionChainEntry entry : actionChain.getEntries()) {
-            assertNotEmpty(entry.getAction().getServerActions());
+            TestUtils.assertNotEmpty(entry.getAction().getServerActions());
         }
     }
 
@@ -453,7 +501,7 @@ public class ActionChainFactoryTest extends BaseTestCaseWithUser {
                     String bunchName = (String) args[0];
                     String jobLabel = (String) args[1];
                     assertEquals(TaskomaticApi.MINION_ACTIONCHAIN_BUNCH_LABEL, bunchName);
-                    assertContains(jobLabel, TaskomaticApi.MINION_ACTIONCHAIN_JOB_PREFIX);
+                    TestUtils.assertContains(jobLabel, TaskomaticApi.MINION_ACTIONCHAIN_JOB_PREFIX);
                     TaskoBunch bunch = TaskoFactory.lookupSatBunchByName(bunchName);
                     TaskoSchedule schedule = new TaskoSchedule(null, bunch, jobLabel, (Map) args[2],
                             (Date) args[3], null, null);
@@ -465,7 +513,7 @@ public class ActionChainFactoryTest extends BaseTestCaseWithUser {
                     }
                     List<String> jobLabels = (List<String>) args[0];
                     assertEquals(1, jobLabels.size());
-                    assertContains(jobLabels.get(0), TaskomaticApi.MINION_ACTIONCHAIN_JOB_PREFIX);
+                    TestUtils.assertContains(jobLabels.get(0), TaskomaticApi.MINION_ACTIONCHAIN_JOB_PREFIX);
 
                     // Fake unschedule by removing TaskoSchedule
                     List<TaskoSchedule> scheduleList = TaskoFactory.listScheduleByLabel(jobLabels.get(0));
@@ -488,8 +536,11 @@ public class ActionChainFactoryTest extends BaseTestCaseWithUser {
         long firstActionIdServer2 = 0;
         for (int i = 0; i < 5; i++) {
             // Server 1
-            Action action = ActionFactory.createAction(ActionFactory.TYPE_ERRATA);
-            action.setOrg(user.getOrg());
+            Action action = new ActionBuilder()
+                    .ofType(ActionTypeEnum.TYPE_ERRATA)
+                    .withOrg(user.getOrg())
+                    .build();
+
             ActionChainFactory.queueActionChainEntry(action, actionChain, server1, i);
             action = TestUtils.saveAndFlush(action);
             sortOrders.put(action.getId(), i);
@@ -497,8 +548,11 @@ public class ActionChainFactoryTest extends BaseTestCaseWithUser {
                 firstActionIdServer1 = action.getId();
             }
             // Server 2
-            action = ActionFactory.createAction(ActionFactory.TYPE_ERRATA);
-            action.setOrg(user.getOrg());
+            action = new ActionBuilder()
+                    .ofType(ActionTypeEnum.TYPE_ERRATA)
+                    .withOrg(user.getOrg())
+                    .build();
+
             ActionChainFactory.queueActionChainEntry(action, actionChain, server2, i);
             action = TestUtils.saveAndFlush(action);
             sortOrders.put(action.getId(), i);
@@ -522,7 +576,7 @@ public class ActionChainFactoryTest extends BaseTestCaseWithUser {
 
         // check ServerAction objects have been created
         for (ActionChainEntry entry : actionChain.getEntries()) {
-            assertNotEmpty(entry.getAction().getServerActions());
+            TestUtils.assertNotEmpty(entry.getAction().getServerActions());
         }
         String jobLabel = TaskomaticApi.MINION_ACTIONCHAIN_JOB_PREFIX + actionChain.getId();
         List<TaskoSchedule> schedules = TaskoFactory.listScheduleByLabel(jobLabel);
@@ -535,7 +589,7 @@ public class ActionChainFactoryTest extends BaseTestCaseWithUser {
         actionServer1.getServerActions().forEach(sa -> {
             if (sa.getServerId().equals(server1.getId())) {
                 sa.getParentAction().getServerActions().remove(sa);
-                ActionFactory.delete(sa);
+                ServerActionFactory.delete(sa);
             }
         });
         TestUtils.flushSession();
@@ -550,7 +604,7 @@ public class ActionChainFactoryTest extends BaseTestCaseWithUser {
         actionServer2.getServerActions().forEach(sa -> {
             if (sa.getServerId().equals(server2.getId())) {
                 sa.getParentAction().getServerActions().remove(sa);
-                ActionFactory.delete(sa);
+                ServerActionFactory.delete(sa);
             }
         });
 
@@ -592,8 +646,11 @@ public class ActionChainFactoryTest extends BaseTestCaseWithUser {
             fail();
         }
 
-        Action action = ActionFactory.createAction(ActionFactory.TYPE_ERRATA);
-        action.setOrg(user.getOrg());
+        Action action = new ActionBuilder()
+                .ofType(ActionTypeEnum.TYPE_ERRATA)
+                .withOrg(user.getOrg())
+                .build();
+
         Server server = ServerFactoryTest.createTestServer(user);
         ac = ActionChainFactory.getActionChain(user, "chain1");
         ActionChainEntry entry = ActionChainFactory.queueActionChainEntry(action,

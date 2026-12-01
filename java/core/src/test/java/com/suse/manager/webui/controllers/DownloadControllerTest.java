@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2015--2024 SUSE LLC
+ * Copyright (c) 2015--2026 SUSE LLC
  *
  * This software is licensed to you under the GNU General Public License,
  * version 2 (GPLv2). There is NO WARRANTY for this software, express or
@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 
 package com.suse.manager.webui.controllers;
@@ -104,23 +106,16 @@ public class DownloadControllerTest extends BaseTestCaseWithUser {
     private Response response;
     private Package pkg;
     private Package pkg2;
-    private Package debPkg;
-    private Package debPkg2;
-
-    private static String originalMountPoint;
 
     private DownloadController downloadController;
     @BeforeAll
     public static void beforeAll() {
         Config.get().setString("server.secret_key",
                 DigestUtils.sha256Hex(TestUtils.randomString()));
-        originalMountPoint = Config.get().getString(ConfigDefaults.MOUNT_POINT);
     }
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
 
         this.channel = ErrataTestUtils.createTestChannel(user);
         this.mockResponse = new RhnMockHttpServletResponse();
@@ -140,13 +135,11 @@ public class DownloadControllerTest extends BaseTestCaseWithUser {
         this.uriFile2 = new URI(String.format("%s.rpm", nvra2.replace("^", "%5e"))).toString();
 
         Tuple3<Package, File, String> dpkg = createDebPkg(channel, "1", "1", "0", "all-deb");
-        this.debPkg = dpkg.getA();
         this.debPackageFile = dpkg.getB();
         this.debUriFile = dpkg.getC();
 
         Tuple3<Package, File, String> dpkg2 = createDebPkg(channel, null, "8-20180414",
                 "1ubuntu2", "all-deb");
-        this.debPkg2 = dpkg2.getA();
         this.debPackageFile2 = dpkg2.getB();
         this.debUriFile2 = dpkg2.getC();
 
@@ -173,13 +166,8 @@ public class DownloadControllerTest extends BaseTestCaseWithUser {
         downloadController.setCheckTokens(true);
     }
 
-    @Override
-    @AfterEach
+        @AfterEach
     public void tearDown() throws Exception {
-        super.tearDown();
-        if (originalMountPoint != null) {
-            Config.get().setString(ConfigDefaults.MOUNT_POINT, originalMountPoint);
-        }
         Files.deleteIfExists(packageFile.toPath());
         Files.deleteIfExists(debPackageFile.toPath());
         Files.deleteIfExists(debPackageFile2.toPath());
@@ -246,7 +234,7 @@ public class DownloadControllerTest extends BaseTestCaseWithUser {
         m.executeUpdate(params, list);
         HibernateFactory.getSession().refresh(debChannel);
 
-        debChannel = TestUtils.saveAndFlush(debChannel);
+        TestUtils.saveAndFlush(debChannel); //reassign variable if still needed
 
         final String debNvra = String.format("%s_%s-%s.%s",
                 dpkg.getPackageName().getName(), dpkg.getPackageEvr().getVersion(),
@@ -675,6 +663,31 @@ public class DownloadControllerTest extends BaseTestCaseWithUser {
         }
     }
 
+    @Test
+    public void testFailDownloadWhenInvalidPackagePath() throws Exception {
+        Token token = new DownloadTokenBuilder(user.getOrg().getId()).usingServerSecret().build();
+
+        AccessToken accessToken = saveTokenToDataBase(token);
+        String tokenChannel = accessToken.getToken();
+
+        Map<String, String> params = new HashMap<>();
+        params.put(tokenChannel, "");
+
+        String invalidFile = "invalid-package-name.cenas";
+        Request request = getMockRequestWithParamsAndHeaders(params, Collections.emptyMap(), invalidFile);
+
+        try {
+            downloadController.downloadPackage(request, response);
+            fail(String.format("%s should halt 400 if an invalid package path is given",
+                    DownloadController.class.getSimpleName()));
+        }
+        catch (spark.HaltException e) {
+            assertEquals(400, e.statusCode());
+            assertTrue(e.body().contains("Invalid package path"));
+            assertNull(response.raw().getHeader("X-Sendfile"));
+        }
+    }
+
     /**
      * Test for setting correct headers for comps.xml file.
      *
@@ -870,42 +883,6 @@ public class DownloadControllerTest extends BaseTestCaseWithUser {
         catch (spark.HaltException e) {
             assertEquals(404, e.getStatusCode(), "Not Found Exception expected");
         }
-    }
-
-    @Test
-    public void testParseDebPkgFilename1() {
-        DownloadController.PkgInfo pack =
-                downloadController.parsePackageFileName(
-                        "/rhn/manager/download/debchannel/getPackage/gcc-8-base_8-20180414-1ubuntu2.amd64-deb.deb");
-        assertEquals("gcc-8-base", pack.getName());
-        assertNull(pack.getEpoch());
-        assertEquals("8-20180414", pack.getVersion());
-        assertEquals("1ubuntu2", pack.getRelease());
-        assertEquals("amd64-deb", pack.getArch());
-    }
-
-    @Test
-    public void testParseDebPkgFilename2() {
-        DownloadController.PkgInfo pack =
-                downloadController.parsePackageFileName(
-                        "/rhn/manager/download/debchannel/getPackage/python-tornado_4.2.1-1ubuntu3.amd64-deb.deb");
-        assertEquals("python-tornado", pack.getName());
-        assertNull(pack.getEpoch());
-        assertEquals("4.2.1", pack.getVersion());
-        assertEquals("1ubuntu3", pack.getRelease());
-        assertEquals("amd64-deb", pack.getArch());
-    }
-
-    @Test
-    public void testParseDebPkgFilename3() {
-        DownloadController.PkgInfo pack =
-                downloadController.parsePackageFileName(
-                        "/rhn/manager/download/ubuntu-18.04-amd64-main/getPackage/ruby_1:2.5.1-X.amd64-deb.deb");
-        assertEquals("ruby", pack.getName());
-        assertEquals("1", pack.getEpoch());
-        assertEquals("2.5.1", pack.getVersion());
-        assertEquals("X", pack.getRelease());
-        assertEquals("amd64-deb", pack.getArch());
     }
 
     @Test

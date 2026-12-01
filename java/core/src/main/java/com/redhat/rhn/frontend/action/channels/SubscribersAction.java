@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -84,7 +86,7 @@ public class SubscribersAction extends RhnAction implements Listable<UserOvervie
         if (helper.isDispatched()) {
             // make sure the user has enough rights to change channel managers
             if (!(UserManager.verifyChannelAdmin(user, currentChan) ||
-                    user.isMemberOf(AccessGroupFactory.CHANNEL_ADMIN))) {
+                    user.isMemberOf(AccessGroupFactory.getChannelAdmin()))) {
                   throw new PermissionCheckFailureException();
             }
 
@@ -92,7 +94,7 @@ public class SubscribersAction extends RhnAction implements Listable<UserOvervie
             // remove channel subscribers
             for (String valueIn : (Iterable<String>) helper.getRemovedKeys()) {
                 Long uid = Long.valueOf(valueIn);
-                if (!UserManager.isMemberOf(uid, AccessGroupFactory.CHANNEL_ADMIN)) {
+                if (!UserManager.isMemberOf(uid, AccessGroupFactory.getChannelAdmin())) {
                     user.getOrg().removeChannelPermissions(uid, currentChan.getId(),
                             ChannelManager.QRY_ROLE_SUBSCRIBE);
                 }
@@ -102,7 +104,7 @@ public class SubscribersAction extends RhnAction implements Listable<UserOvervie
             // add channel subscribers
             for (String oIn : (Iterable<String>) helper.getAddedKeys()) {
                 Long uid = Long.valueOf(oIn);
-                if (!UserManager.isMemberOf(uid, AccessGroupFactory.CHANNEL_ADMIN)) {
+                if (!UserManager.isMemberOf(uid, AccessGroupFactory.getChannelAdmin())) {
                     user.getOrg().removeChannelPermissions(uid, currentChan.getId(),
                             ChannelManager.QRY_ROLE_SUBSCRIBE);
                     user.getOrg().resetChannelPermissions(uid, currentChan.getId(),
@@ -130,7 +132,7 @@ public class SubscribersAction extends RhnAction implements Listable<UserOvervie
         List<UserOverview> userList = UserManager.activeInOrg2(currentUser);
         for (UserOverview uo : userList) {
             uo.setSelectable(true);
-            uo.setDisabled(UserManager.isMemberOf(uo.getId(), AccessGroupFactory.CHANNEL_ADMIN));
+            uo.setDisabled(UserManager.isMemberOf(uo.getId(), AccessGroupFactory.getChannelAdmin()));
         }
         return userList;
     }

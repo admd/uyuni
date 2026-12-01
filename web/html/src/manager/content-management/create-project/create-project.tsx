@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { useState } from "react";
 
 import { isOrgAdmin } from "core/auth/auth.utils";
@@ -36,7 +42,7 @@ const CreateProject = () => {
         errors={project.errors}
         onChange={(newProperties) => setProject({ ...project, properties: newProperties })}
       />
-      <div className="form-group">
+      <div className="row">
         <div className="col-md-offset-2 offset-md-2 col-md-10">
           <TopPanelButtons
             onCreate={() =>

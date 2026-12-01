@@ -93,6 +93,8 @@ PKGLISTUBUNTU2204 = ["venv-salt-minion", "logrotate"]
 
 PKGLISTUBUNTU2404 = ["venv-salt-minion", "logrotate"]
 
+PKGLISTUBUNTU2604 = ["venv-salt-minion", "logrotate"]
+
 PKGLISTDEBIAN11 = [
     # gnupg dependencies
     "dirmngr",
@@ -771,6 +773,48 @@ DATA = {
         "PKGLIST": ONLYSLE16 + PKGLIST16_SALT + PKGLIST16_X86_ARM,
         "DEST": DOCUMENT_ROOT + "/pub/repositories/sle/16/0/bootstrap/",
     },
+    "SLE-16.1-x86_64": {
+        "PDID": [3231, 3246],
+        "BETAPDID": [3250],
+        "PKGLIST": ONLYSLE16 + PKGLIST16_SALT + PKGLIST16_X86_ARM,
+        "DEST": DOCUMENT_ROOT + "/pub/repositories/sle/16/1/bootstrap/",
+    },
+    "SLE-16.1-aarch64": {
+        "PDID": [3232, 3247],
+        "BETAPDID": [3251],
+        "PKGLIST": ONLYSLE16 + PKGLIST16_SALT + PKGLIST16_X86_ARM,
+        "DEST": DOCUMENT_ROOT + "/pub/repositories/sle/16/1/bootstrap/",
+    },
+    "SLE-16.1-ppc64le": {
+        "PDID": [3234, 3249],
+        "BETAPDID": [3253],
+        "PKGLIST": ONLYSLE16 + PKGLIST16_SALT + PKGLIST16_PPC,
+        "DEST": DOCUMENT_ROOT + "/pub/repositories/sle/16/1/bootstrap/",
+    },
+    "SLE-16.1-s390x": {
+        "PDID": [3233, 3248],
+        "BETAPDID": [3252],
+        "PKGLIST": ONLYSLE16 + PKGLIST16_SALT + PKGLIST16_Z,
+        "DEST": DOCUMENT_ROOT + "/pub/repositories/sle/16/1/bootstrap/",
+    },
+    "SLES4SAP-16.1-ppc64le": {
+        "PDID": [3236, 3249],
+        "BETAPDID": [3253],
+        "PKGLIST": ONLYSLE16 + PKGLIST16_SALT + PKGLIST16_PPC,
+        "DEST": DOCUMENT_ROOT + "/pub/repositories/sle/16/1/bootstrap/",
+    },
+    "SLES4SAP-16.1-x86_64": {
+        "PDID": [3235, 3246],
+        "BETAPDID": [3250],
+        "PKGLIST": ONLYSLE16 + PKGLIST16_SALT + PKGLIST16_X86_ARM,
+        "DEST": DOCUMENT_ROOT + "/pub/repositories/sle/16/1/bootstrap/",
+    },
+    "SLES-NVI-16.1-aarch64": {
+        "PDID": [3495, 3247],
+        "BETAPDID": [3251],
+        "PKGLIST": ONLYSLE16 + PKGLIST16_SALT + PKGLIST16_X86_ARM,
+        "DEST": DOCUMENT_ROOT + "/pub/repositories/sle/16/1/bootstrap/",
+    },
     "SUMA-43-PROXY-x86_64": {
         "PDID": [2299, 2384, 2379],
         "BETAPDID": [],
@@ -984,6 +1028,46 @@ DATA = {
         "BASECHANNEL": "opensuse_leap16_0-ppc64le",
         "PKGLIST": PKGLIST16_SALT + PKGLIST16_PPC,
         "DEST": DOCUMENT_ROOT + "/pub/repositories/opensuse/16/0/bootstrap/",
+    },
+    "openSUSE-Leap-16.1-x86_64": {
+        "PDID": [3387, 3246],
+        "PKGLIST": PKGLIST16_SALT + PKGLIST16_X86_ARM,
+        "DEST": DOCUMENT_ROOT + "/pub/repositories/opensuse/16/1/bootstrap/",
+    },
+    "openSUSE-Leap-16.1-x86_64-uyuni": {
+        "BASECHANNEL": "opensuse_leap16_1-x86_64",
+        "PKGLIST": PKGLIST16_SALT + PKGLIST16_X86_ARM,
+        "DEST": DOCUMENT_ROOT + "/pub/repositories/opensuse/16/1/bootstrap/",
+    },
+    "openSUSE-Leap-16.1-aarch64": {
+        "PDID": [3388, 3247],
+        "PKGLIST": PKGLIST16_SALT + PKGLIST16_X86_ARM,
+        "DEST": DOCUMENT_ROOT + "/pub/repositories/opensuse/16/1/bootstrap/",
+    },
+    "openSUSE-Leap-16.1-aarch64-uyuni": {
+        "BASECHANNEL": "opensuse_leap16_1-aarch64",
+        "PKGLIST": PKGLIST16_SALT + PKGLIST16_X86_ARM,
+        "DEST": DOCUMENT_ROOT + "/pub/repositories/opensuse/16/1/bootstrap/",
+    },
+    "openSUSE-Leap-16.1-s390x": {
+        "PDID": [3389, 3248],
+        "PKGLIST": PKGLIST16_SALT + PKGLIST16_Z,
+        "DEST": DOCUMENT_ROOT + "/pub/repositories/opensuse/16/1/bootstrap/",
+    },
+    "openSUSE-Leap-16.1-s390x-uyuni": {
+        "BASECHANNEL": "opensuse_leap16_1-s390x",
+        "PKGLIST": PKGLIST16_SALT + PKGLIST16_Z,
+        "DEST": DOCUMENT_ROOT + "/pub/repositories/opensuse/16/1/bootstrap/",
+    },
+    "openSUSE-Leap-16.1-ppc64le": {
+        "PDID": [3390, 3249],
+        "PKGLIST": PKGLIST16_SALT + PKGLIST16_PPC,
+        "DEST": DOCUMENT_ROOT + "/pub/repositories/opensuse/16/1/bootstrap/",
+    },
+    "openSUSE-Leap-16.1-ppc64le-uyuni": {
+        "BASECHANNEL": "opensuse_leap16_1-ppc64le",
+        "PKGLIST": PKGLIST16_SALT + PKGLIST16_PPC,
+        "DEST": DOCUMENT_ROOT + "/pub/repositories/opensuse/16/1/bootstrap/",
     },
     "openSUSE-Leap-Micro-5.3-x86_64-uyuni": {
         "BASECHANNEL": "opensuse_micro5_3-x86_64",
@@ -1431,6 +1515,11 @@ DATA = {
         "PKGLIST": RES8 + RES8_X86,
         "DEST": DOCUMENT_ROOT + "/pub/repositories/almalinux/8/bootstrap/",
     },
+    "almalinux-8-ppc64le-uyuni": {
+        "BASECHANNEL": "almalinux8-ppc64le",
+        "PKGLIST": RES8,
+        "DEST": DOCUMENT_ROOT + "/pub/repositories/almalinux/8/bootstrap/",
+    },
     "almalinux-8-aarch64-uyuni": {
         "BASECHANNEL": "almalinux8-aarch64",
         "PKGLIST": RES8,
@@ -1600,6 +1689,13 @@ DATA = {
         "DEST": DOCUMENT_ROOT + "/pub/repositories/ubuntu/24/4/bootstrap/",
         "TYPE": "deb",
     },
+    "ubuntu-26.04-amd64": {
+        "PDID": [-63, 3458],
+        "BETAPDID": [3459],
+        "PKGLIST": PKGLISTUBUNTU2604,
+        "DEST": DOCUMENT_ROOT + "/pub/repositories/ubuntu/26/4/bootstrap/",
+        "TYPE": "deb",
+    },
     "ubuntu-22.04-amd64-uyuni": {
         "BASECHANNEL": "ubuntu-22.04-pool-amd64-uyuni",
         "PKGLIST": PKGLISTUBUNTU2204,
@@ -1610,6 +1706,12 @@ DATA = {
         "BASECHANNEL": "ubuntu-24.04-pool-amd64-uyuni",
         "PKGLIST": PKGLISTUBUNTU2404,
         "DEST": DOCUMENT_ROOT + "/pub/repositories/ubuntu/24/4/bootstrap/",
+        "TYPE": "deb",
+    },
+    "ubuntu-26.04-amd64-uyuni": {
+        "BASECHANNEL": "ubuntu-26.04-pool-amd64-uyuni",
+        "PKGLIST": PKGLISTUBUNTU2604,
+        "DEST": DOCUMENT_ROOT + "/pub/repositories/ubuntu/26/4/bootstrap/",
         "TYPE": "deb",
     },
     "debian12-amd64": {

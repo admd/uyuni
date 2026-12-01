@@ -1,3 +1,10 @@
+<!--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+-->
+
 <!DOCTYPE struts-config PUBLIC
   "-//Apache Software Foundation//DTD Struts Configuration 1.1//EN"
   "http://jakarta.apache.org/struts/dtds/struts-config_1_2.dtd">
@@ -39,28 +46,20 @@
        </form-bean>
         <form-bean name="userCreateForm"
             type="com.redhat.rhn.frontend.struts.ScrubbingDynaActionForm">
-            <form-property name="address1" type="java.lang.String"/>
-            <form-property name="address2" type="java.lang.String"/>
-            <form-property name="city" type="java.lang.String"/>
             <form-property name="contact_email" type="java.lang.Boolean"/>
             <form-property name="contact_mail" type="java.lang.Boolean"/>
             <form-property name="contact_call" type="java.lang.Boolean"/>
             <form-property name="contact_fax" type="java.lang.Boolean"/>
             <form-property name="contact_partner" type="java.lang.Boolean"/>
             <form-property name="company" type="java.lang.String"/>
-            <form-property name="country" type="java.lang.String"/>
             <form-property name="email" type="java.lang.String"/>
-            <form-property name="fax" type="java.lang.String"/>
             <form-property name="firstNames" type="java.lang.String"/>
             <form-property name="lastName" type="java.lang.String"/>
             <form-property name="login" type="java.lang.String"/>
             <form-property name="desiredpassword" type="java.lang.String"/>
             <form-property name="desiredpasswordConfirm" type="java.lang.String"/>
-            <form-property name="phone" type="java.lang.String"/>
             <form-property name="prefix" type="java.lang.String"/>
-            <form-property name="state" type="java.lang.String"/>
             <form-property name="title" type="java.lang.String"/>
-            <form-property name="zip" type="java.lang.String"/>
             <form-property name="usepam" type="java.lang.Boolean"/>
             <form-property name="no_scrub" type="java.lang.String"
                             initial="desiredpassword, desiredpasswordConfirm"/>
@@ -149,7 +148,6 @@
         <form-bean name="editAddressForm"
             type="com.redhat.rhn.frontend.struts.ScrubbingDynaActionForm">
             <form-property name="uid" type="java.lang.Long"/>
-            <form-property name="type" type="java.lang.String"/>
             <form-property name="typedisplay" type="java.lang.String"/>
             <form-property name="phone" type="java.lang.String"/>
             <form-property name="fax" type="java.lang.String"/>
@@ -369,7 +367,6 @@
             <form-property name="server|satellite|http_proxy_password"  type="java.lang.String"/>
             <form-property name="server|satellite|http_proxy_password_confirm"  type="java.lang.String"/>
             <form-property name="mount_point"  type="java.lang.String"/>
-            <form-property name="disconnected"  type="java.lang.Boolean"/>
             <form-property name="submitted"  type="java.lang.Boolean"/>
             <form-property name="no_scrub" type="java.lang.String"
                         initial="server|satellite|http_proxy_password, server|satellite|http_proxy_password_confirm"/>
@@ -798,23 +795,6 @@
            <form-property name="submitted" type="java.lang.Boolean"/>
        </form-bean>
 
-    <!-- Audit forms -->
-    <form-bean name="scheduleXccdfForm"
-        type="com.redhat.rhn.frontend.struts.ScrubbingDynaActionForm">
-        <form-property name="params" type="java.lang.String"/>
-        <form-property name="path" type="java.lang.String"/>
-        <form-property name="ovalfiles" type="java.lang.String"/>
-        <form-property name="submitted" type="java.lang.Boolean"/>
-        <!-- fields needed by datePicker -->
-        <form-property name="schedule_type" type="java.lang.String"/>
-        <form-property name="date_year" type="java.lang.Integer"/>
-        <form-property name="date_month" type="java.lang.Integer"/>
-        <form-property name="date_day" type="java.lang.Integer"/>
-        <form-property name="date_hour" type="java.lang.Integer"/>
-        <form-property name="date_minute" type="java.lang.Integer"/>
-        <form-property name="date_am_pm" type="java.lang.Integer"/>
-    </form-bean>
-
     <!-- ConfigChannel forms -->
     <form-bean name="channelOverviewForm"
       type="com.redhat.rhn.frontend.struts.ScrubbingDynaActionForm" >
@@ -1123,6 +1103,7 @@
         <form-property name="script_body" type="java.lang.String" />
         <form-property name="lbl" type="java.lang.String" />
         <form-property name="timeout" type="java.lang.Long" />
+        <form-property name="use_transactional_update" type="java.lang.Boolean" initial="false" />
         <form-property name="submitted" type="java.lang.Boolean" />
         <form-property name="no_scrub" type="java.lang.String" initial="script_body" />
         <!-- fields needed by datePicker -->
@@ -1196,19 +1177,19 @@
   <global-exceptions>
     <exception type="com.redhat.rhn.common.hibernate.LookupException"
       path="/WEB-INF/pages/common/errors/lookup.jsp" key="date"
-      handler="com.redhat.rhn.common.errors.LookupExceptionHandler"/>
+      handler="com.redhat.rhn.frontend.struts.errors.LookupExceptionHandler"/>
     <exception type="com.redhat.rhn.frontend.action.common.BadParameterException"
       path="/WEB-INF/pages/common/errors/badparam.jsp" key="date"
-      handler="com.redhat.rhn.common.errors.BadParameterExceptionHandler"/>
+      handler="com.redhat.rhn.frontend.struts.errors.BadParameterExceptionHandler"/>
     <exception type="com.redhat.rhn.common.security.PermissionException"
       path="/WEB-INF/pages/common/errors/permission.jsp" key="frontend.actions.channels.manager.add.permsfailure"
-      handler="com.redhat.rhn.common.errors.PermissionExceptionHandler"/>
+      handler="com.redhat.rhn.frontend.struts.errors.PermissionExceptionHandler"/>
     <exception type="com.redhat.rhn.frontend.xmlrpc.NoSuchKickstartException"
       path="/WEB-INF/pages/common/errors/nosuchkickstart.jsp" key="date"
-      handler="com.redhat.rhn.common.errors.NoSuchKickstartExceptionHandler"/>
+      handler="com.redhat.rhn.frontend.struts.errors.NoSuchKickstartExceptionHandler"/>
     <exception type="com.redhat.rhn.manager.MissingCapabilityException"
       path="/WEB-INF/pages/common/errors/missingcapability.jsp" key="date"
-      handler="com.redhat.rhn.common.errors.SatelliteExceptionHandler"/>
+      handler="com.redhat.rhn.frontend.struts.errors.SatelliteExceptionHandler"/>
   </global-exceptions>
 
   <!--
@@ -2709,21 +2690,6 @@
             path="/WEB-INF/pages/systems/details/audit/xccdfdeleteconfirm.jsp"/>
         <forward name="submit"
             path="/systems/details/audit/ListScap.do" redirect="true"/>
-    </action>
-
-    <action path="/systems/details/audit/ScheduleXccdf"
-        scope="request"
-        name="scheduleXccdfForm"
-        input="/WEB-INF/pages/systems/details/audit/schedulexccdf.jsp"
-        type="com.redhat.rhn.frontend.action.systems.audit.ScheduleXccdfAction"
-        className="com.redhat.rhn.frontend.struts.RhnActionMapping">
-        <set-property property="acls" value="system_has_management_entitlement() or system_has_salt_entitlement()"/>
-        <forward name="default"
-            path="/WEB-INF/pages/systems/details/audit/schedulexccdf.jsp"/>
-        <forward name="error"
-            path="/WEB-INF/pages/systems/details/audit/schedulexccdf.jsp"/>
-        <forward name="submit" redirect="true"
-            path="/systems/details/audit/ListScap.do"/>
     </action>
 
     <action path="/systems/details/audit/XccdfDetails"
@@ -4575,43 +4541,6 @@
         <set-property property="postRequiredIfSubmitted" value="true" />
         <forward name="default" path="/WEB-INF/pages/ssm/systems/misc/setcustomvalue.jsp" />
         <forward name="updated" path="/systems/ssm/misc/Index.do" redirect="true"/>
-    </action>
-
-    <action path="/systems/ssm/audit/ScheduleXccdf"
-        scope="request"
-        name="scheduleXccdfForm"
-        input="/WEB-INF/pages/audit/ssm/ssmschedulexccdf.jsp"
-        type="com.redhat.rhn.frontend.action.audit.ssm.SsmScheduleXccdfAction"
-        className="com.redhat.rhn.frontend.struts.RhnActionMapping">
-        <forward name="default"
-            path="/WEB-INF/pages/audit/ssm/ssmschedulexccdf.jsp"/>
-        <forward name="error"
-            path="/WEB-INF/pages/audit/ssm/ssmschedulexccdf.jsp"/>
-        <forward name="submit"
-            path="/systems/ssm/audit/ScheduleXccdfSubmit.do"/>
-    </action>
-
-    <action path="/systems/ssm/audit/ScheduleXccdfSubmit"
-        scope="request"
-        name="scheduleXccdfForm"
-        input="/WEB-INF/pages/audit/ssm/ssmschedulexccdf-submit.jsp"
-        type="com.redhat.rhn.frontend.action.audit.ssm.SsmScheduleXccdfSubmitAction"
-        className="com.redhat.rhn.frontend.struts.RhnActionMapping">
-        <set-property property="postRequired" value="true"/>
-        <forward name="default"
-            path="/WEB-INF/pages/audit/ssm/ssmschedulexccdf-submit.jsp"/>
-    </action>
-
-    <action path="/systems/ssm/audit/ScheduleXccdfConfirm"
-        scope="request"
-        name="scheduleXccdfForm"
-        type="com.redhat.rhn.frontend.action.audit.ssm.SsmScheduleXccdfConfirmAction"
-        className="com.redhat.rhn.frontend.struts.RhnActionMapping">
-        <set-property property="postRequired" value="true"/>
-        <forward name="default"
-            path="/schedule/InProgressSystems.do"/>
-        <forward name="error"
-            path="/systems/ssm/audit/ScheduleXccdf.do"/>
     </action>
 
     <!-- ===== END SSM ===== -->

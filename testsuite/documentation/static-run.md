@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 SUSE LLC
+
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Static run
 
 ## Warning
@@ -16,7 +22,7 @@ Set up the following environment variables:
 * `PROXY` the Uyuni proxy (don't declare this variable if there is no proxy)
 * `MINION` the Salt minion
 * `BUILD_HOST` the Docker and Kiwi build host
-* `SSH_MINION` the SSH-managed Salt minion
+* `SSHMINION` the SSH-managed Salt minion
 * `RHLIKE_MINION` the Red Hat-like Salt minion
 * `DEBLIKE_MINION` the Debian-like Salt minion
 
@@ -29,7 +35,7 @@ export SERVER="${PREFIX}srv.tf.local"
 export CLIENT="${PREFIX}cli-sles15.tf.local"
 export MINION="${PREFIX}min-sles15.tf.local"
 export BUILD_HOST="${PREFIX}min-build.tf.local"
-export SSH_MINION="${PREFIX}minssh-sles15.tf.local"
+export SSHMINION="${PREFIX}minssh-sles15.tf.local"
 export RHLIKE_MINION="${PREFIX}min-rocky8.tf.local"
 export DEBLIKE_MINION="${PREFIX}min-ubuntu2404.tf.local"
 run-testsuite

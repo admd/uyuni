@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 package com.redhat.rhn.domain.action.dup;
 
@@ -236,8 +238,8 @@ public class DistUpgradeActionDetails extends BaseDomainHelper {
             return false;
         }
         return getProductUpgrades().stream()
-                .anyMatch(u -> u.getFromProduct() != null && u.getFromProduct().isSles15() &&
-                        u.getToProduct() != null && u.getToProduct().isSles16());
+                .anyMatch(u -> u.getFromProduct() != null && u.getFromProduct().isSle15() &&
+                        u.getToProduct() != null && u.getToProduct().isSle16());
     }
 
     /**

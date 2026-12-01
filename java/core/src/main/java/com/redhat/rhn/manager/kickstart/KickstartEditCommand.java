@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -310,7 +312,9 @@ public class KickstartEditCommand extends BaseKickstartCommand {
         Collection<Channel> channels = getAvailableChannels();
         Set<ChannelFamily> retval = new HashSet<>();
         for (Channel c : channels) {
-            retval.add(c.getChannelFamily());
+            if (c.getChannelFamily() != null) {
+                retval.add(c.getChannelFamily());
+            }
         }
         logger.debug("getAvailableChannelFamilies() - end - return value={}", retval);
         return retval;
@@ -335,7 +339,7 @@ public class KickstartEditCommand extends BaseKickstartCommand {
     public String getReleaseUpdate() {
         String retval = null;
 
-        // TODO: Actually fetch this off the kickstartableTree
+        // OLDTODO: Actually fetch this off the kickstartableTree
         // Only can parse the label if its an RHN
         // owned channel
         //if (this.ksdata.getTree().getChannel().getOrg() == null) {

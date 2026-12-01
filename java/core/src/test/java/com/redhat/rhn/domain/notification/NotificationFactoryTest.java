@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 
 package com.redhat.rhn.domain.notification;
@@ -34,10 +36,8 @@ import java.util.Set;
 public class NotificationFactoryTest extends BaseTestCaseWithUser {
 
     private MockMail mailer;
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         mailer = new MockMail();
     }
 
@@ -53,7 +53,7 @@ public class NotificationFactoryTest extends BaseTestCaseWithUser {
         assertEquals(1, UserNotificationFactory.listUnreadByUser(user).size());
         assertEquals(1, UserNotificationFactory.listAllByUser(user).size());
         mailer.verify();
-        assertContains(mailer.getBody(), "minion1");
+        TestUtils.assertContains(mailer.getBody(), "minion1");
     }
 
     @Test
@@ -69,7 +69,7 @@ public class NotificationFactoryTest extends BaseTestCaseWithUser {
         assertEquals(1, UserNotificationFactory.listUnreadByUser(user).size());
         assertEquals(1, UserNotificationFactory.listAllByUser(user).size());
         mailer.verify();
-        assertContains(mailer.getBody(), "minion1");
+        TestUtils.assertContains(mailer.getBody(), "minion1");
     }
 
     @Test
@@ -111,7 +111,7 @@ public class NotificationFactoryTest extends BaseTestCaseWithUser {
         UserNotificationFactory.setMailer(mailer);
         assertEquals(0, UserNotificationFactory.unreadUserNotificationsSize(user));
         NotificationMessage msg = UserNotificationFactory.createNotificationMessage(new OnboardingFailed("minion1"));
-        UserNotificationFactory.storeNotificationMessageFor(msg, Set.of(AccessGroupFactory.CHANNEL_ADMIN));
+        UserNotificationFactory.storeNotificationMessageFor(msg, Set.of(AccessGroupFactory.getChannelAdmin()));
 
         assertEquals(0, UserNotificationFactory.unreadUserNotificationsSize(user));
         assertEquals(0, UserNotificationFactory.listUnreadByUser(user).size());
@@ -156,7 +156,7 @@ public class NotificationFactoryTest extends BaseTestCaseWithUser {
 
         // Create a notification
         NotificationMessage msg = UserNotificationFactory.createNotificationMessage(new OnboardingFailed("minion1"));
-        UserNotificationFactory.storeNotificationMessageFor(msg, Set.of(AccessGroupFactory.CHANNEL_ADMIN));
+        UserNotificationFactory.storeNotificationMessageFor(msg, Set.of(AccessGroupFactory.getChannelAdmin()));
 
         msg = TestUtils.reload(msg);
 

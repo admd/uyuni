@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 SUSE LLC
 #
-# SPDX-License-Identifier: GPL-2.0-Only
+# SPDX-License-Identifier: GPL-2.0-only
 
 . /usr/lib/entrypoint-lib.sh
 
@@ -39,7 +39,6 @@ check_current_installation
 
 : "${SCC_USER:=}"
 : "${SCC_PASS:=}"
-: "${ISS_PARENT:=}"
 
 : "${MANAGER_ENABLE_TFTP:=n}"
 
@@ -134,10 +133,6 @@ setup_spacewalk() {
     fi
     /usr/sbin/update-ca-certificates
 
-    if [ ! -f /srv/susemanager/salt/images/rhn-org-trusted-ssl-cert-osimage-1.0-1.noarch.rpm ]; then
-        /usr/sbin/mgr-package-rpm-certificate-osimage
-    fi
-
     echo "admin-email = ${MANAGER_ADMIN_EMAIL}
 ssl-config-sslvhost = Y
 db-backend=postgresql
@@ -188,8 +183,8 @@ scc-pass = ${SCC_PASS}
     if [ -z "${MANAGER_MAIL_FROM}" ]; then
         MANAGER_MAIL_FROM="${PRODUCT_NAME} (${UYUNI_HOSTNAME}) <root@${UYUNI_HOSTNAME}>"
     fi
-    if ! grep "^web.default_mail_from" /etc/rhn/rhn.conf > /dev/null; then
-        echo "web.default_mail_from = ${MANAGER_MAIL_FROM}" >> /etc/rhn/rhn.conf
+    if ! grep -E "^(web\.)?default_mail_from" /etc/rhn/rhn.conf > /dev/null; then
+        echo "default_mail_from = ${MANAGER_MAIL_FROM}" >> /etc/rhn/rhn.conf
     fi
 
     # The CA needs to be added to the database for Kickstart use.

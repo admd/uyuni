@@ -8,19 +8,19 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
  */
 package com.redhat.rhn.frontend.action.errata;
 
-import static com.redhat.rhn.domain.action.ActionFactory.TYPE_ERRATA;
-
 import com.redhat.rhn.common.db.datasource.DataResult;
 import com.redhat.rhn.common.util.DatePicker;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.errata.Errata;
 import com.redhat.rhn.domain.user.User;
-import com.redhat.rhn.frontend.action.MaintenanceWindowsAware;
 import com.redhat.rhn.frontend.action.SetLabels;
 import com.redhat.rhn.frontend.dto.SystemOverview;
 import com.redhat.rhn.frontend.listview.PageControl;
@@ -45,7 +45,7 @@ import jakarta.servlet.http.HttpServletResponse;
 /**
  * ErrataConfirmSetupAction
  */
-public class ErrataConfirmSetupAction extends RhnListAction implements MaintenanceWindowsAware {
+public class ErrataConfirmSetupAction extends RhnListAction {
     /** {@inheritDoc} */
     @Override
     public ActionForward execute(ActionMapping mapping,
@@ -68,7 +68,7 @@ public class ErrataConfirmSetupAction extends RhnListAction implements Maintenan
         DatePicker picker = getStrutsDelegate().prepopulateDatePicker(request,
                 (DynaActionForm)formIn, "date", DatePicker.YEAR_RANGE_POSITIVE);
 
-        populateMaintenanceWindows(request, getSystemIds(dr));
+        MaintenanceWindowHelper.populateMaintenanceWindows(request, getSystemIds(dr), ActionTypeEnum.TYPE_ERRATA);
 
         //Setup the Action Chain widget
         ActionChainHelper.prepopulateActionChains(request);
@@ -84,12 +84,5 @@ public class ErrataConfirmSetupAction extends RhnListAction implements Maintenan
         return dr.stream()
                 .map(SystemOverview::getId)
                 .collect(Collectors.toSet());
-    }
-
-    @Override
-    public void populateMaintenanceWindows(HttpServletRequest request, Set<Long> systemIds) {
-        if (TYPE_ERRATA.isMaintenancemodeOnly()) {
-            MaintenanceWindowHelper.prepopulateMaintenanceWindows(request, systemIds);
-        }
     }
 }

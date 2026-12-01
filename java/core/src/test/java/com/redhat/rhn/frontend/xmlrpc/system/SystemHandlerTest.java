@@ -9,6 +9,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -38,6 +40,7 @@ import com.redhat.rhn.common.hibernate.HibernateFactory;
 import com.redhat.rhn.common.localization.LocalizationService;
 import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionFactory;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.channel.SubscribeChannelsAction;
 import com.redhat.rhn.domain.action.dup.DistUpgradeAction;
 import com.redhat.rhn.domain.action.dup.DistUpgradeActionDetails;
@@ -63,6 +66,7 @@ import com.redhat.rhn.domain.errata.ErrataFactoryTest;
 import com.redhat.rhn.domain.kickstart.KickstartData;
 import com.redhat.rhn.domain.kickstart.KickstartDataTest;
 import com.redhat.rhn.domain.kickstart.KickstartFactory;
+import com.redhat.rhn.domain.kickstart.KickstartTestUtils;
 import com.redhat.rhn.domain.org.CustomDataKey;
 import com.redhat.rhn.domain.org.CustomDataKeyTest;
 import com.redhat.rhn.domain.org.Org;
@@ -186,7 +190,6 @@ import org.jmock.Mockery;
 import org.jmock.imposters.ByteBuddyClassImposteriser;
 import org.jmock.junit5.JUnit5Mockery;
 import org.jmock.lib.concurrent.Synchroniser;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -244,12 +247,6 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
         setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
     }};
 
-    @Override
-    @BeforeEach
-    public void setUp() throws Exception {
-        super.setUp();
-    }
-
     @Test
     public void testCreateSupportdataAction() throws Exception {
         Server server = ServerFactoryTest.createTestServer(admin, true);
@@ -257,12 +254,12 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
         Config.get().setBoolean(ConfigDefaults.WEB_DISABLE_SUPPORTDATA_UPLOAD, "true");
 
         assertThrows(UnsupportedOperationException.class, () -> handler.scheduleSupportDataUpload(
-                admin, server.getId().intValue(), "012345", "-i LVM", "EU", getNow()));
+                admin, server.getId().intValue(), "012345", "-i LVM", "EU", TestUtils.getNow()));
 
         Config.get().setBoolean(ConfigDefaults.WEB_DISABLE_SUPPORTDATA_UPLOAD, "false");
 
         Integer aid = handler.scheduleSupportDataUpload(admin, server.getId().intValue(),
-                "012345", "-i LVM", "EU", getNow());
+                "012345", "-i LVM", "EU", TestUtils.getNow());
         assertNotNull(aid);
 
         Action action = ActionFactory.lookupById(Long.valueOf(aid));
@@ -396,7 +393,7 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
 
         server = TestUtils.reload(server);
         Optional<Action> first = ActionFactory.listActionsForServer(admin, server).stream()
-                .filter(a -> a.getActionType().equals(ActionFactory.TYPE_SUBSCRIBE_CHANNELS))
+                .filter(a -> ActionTypeEnum.TYPE_SUBSCRIBE_CHANNELS.equalsType(a.getActionType()))
                 .findFirst();
         assertTrue(first.isPresent(), "No Subscribe Channels Action created");
         if (first.isPresent()) {
@@ -419,7 +416,7 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
         server = TestUtils.reload(server);
         first = ActionFactory.listActionsForServer(admin, server).stream()
                 .filter(a -> !finishedActions.contains(a.getId()))
-                .filter(a -> a.getActionType().equals(ActionFactory.TYPE_SUBSCRIBE_CHANNELS))
+                .filter(a -> ActionTypeEnum.TYPE_SUBSCRIBE_CHANNELS.equalsType(a.getActionType()))
                 .findFirst();
         assertTrue(first.isPresent(), "No Subscribe Channels Action created");
         if (first.isPresent()) {
@@ -478,8 +475,6 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
 
             handler.setChildChannels(admin, sid, ia32Children);
         }, "allowed invalid child channel to be set.");
-
-        commitHappened();
     }
 
     @Test
@@ -518,7 +513,7 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
         int result = handler.setChildChannels(admin, sid, channelLabels);
         server = TestUtils.reload(server);
         Optional<Action> first = ActionFactory.listActionsForServer(admin, server).stream()
-                .filter(a -> a.getActionType().equals(ActionFactory.TYPE_SUBSCRIBE_CHANNELS))
+                .filter(a -> ActionTypeEnum.TYPE_SUBSCRIBE_CHANNELS.equalsType(a.getActionType()))
                 .findFirst();
         assertTrue(first.isPresent(), "No Subscribe Channels Action created");
         if (first.isPresent()) {
@@ -541,7 +536,7 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
         server = TestUtils.reload(server);
         first = ActionFactory.listActionsForServer(admin, server).stream()
                 .filter(a -> !finishedActions.contains(a.getId()))
-                .filter(a -> a.getActionType().equals(ActionFactory.TYPE_SUBSCRIBE_CHANNELS))
+                .filter(a -> ActionTypeEnum.TYPE_SUBSCRIBE_CHANNELS.equalsType(a.getActionType()))
                 .findFirst();
         assertTrue(first.isPresent(), "No Subscribe Channels Action created");
         if (first.isPresent()) {
@@ -601,8 +596,6 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
 
             handler.setChildChannels(admin, sid, ia32Children);
         }, "allowed invalid child channel to be set.");
-
-        commitHappened();
     }
 
     @Test
@@ -630,7 +623,7 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
         // Set base channel to base1
         int result = handler.setBaseChannel(admin, sid, base1.getLabel());
         Optional<Action> first = ActionFactory.listActionsForServer(admin, server).stream()
-                .filter(a -> a.getActionType().equals(ActionFactory.TYPE_SUBSCRIBE_CHANNELS))
+                .filter(a -> ActionTypeEnum.TYPE_SUBSCRIBE_CHANNELS.equalsType(a.getActionType()))
                 .findFirst();
         assertTrue(first.isPresent(), "No Subscribe Channels Action created");
         if (first.isPresent()) {
@@ -650,7 +643,7 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
         result = handler.setBaseChannel(admin, sid, base2.getLabel());
         first = ActionFactory.listActionsForServer(admin, server).stream()
                 .filter(a -> !finishedActions.contains(a.getId()))
-                .filter(a -> a.getActionType().equals(ActionFactory.TYPE_SUBSCRIBE_CHANNELS))
+                .filter(a -> ActionTypeEnum.TYPE_SUBSCRIBE_CHANNELS.equalsType(a.getActionType()))
                 .findFirst();
         assertTrue(first.isPresent(), "No Subscribe Channels Action created");
         if (first.isPresent()) {
@@ -667,7 +660,7 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
 
         // Try setting base channel to child
         try {
-            result = handler.setBaseChannel(admin, sid, child1.getLabel());
+            handler.setBaseChannel(admin, sid, child1.getLabel());
             fail("SystemHandler.setBaseChannel allowed invalid base channel to be set.");
         }
         catch (InvalidChannelException e) {
@@ -684,14 +677,12 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
             ServerFactory.save(server);
 
 
-            result = handler.setBaseChannel(admin, sid, base1.getLabel());
+            handler.setBaseChannel(admin, sid, base1.getLabel());
             fail("allowed channel with incompatible arch to be set");
         }
         catch (InvalidChannelException e) {
             // success
         }
-
-        commitHappened();
     }
 
     @Test
@@ -718,7 +709,7 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
         // Set base channel to base1
         int result = handler.setBaseChannel(admin, sid, base1.getLabel());
         Optional<Action> first = ActionFactory.listActionsForServer(admin, server).stream()
-                .filter(a -> a.getActionType().equals(ActionFactory.TYPE_SUBSCRIBE_CHANNELS))
+                .filter(a -> ActionTypeEnum.TYPE_SUBSCRIBE_CHANNELS.equalsType(a.getActionType()))
                 .findFirst();
         assertTrue(first.isPresent(), "No Subscribe Channels Action created");
         if (first.isPresent()) {
@@ -738,7 +729,7 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
         result = handler.setBaseChannel(admin, sid, base2.getLabel());
         first = ActionFactory.listActionsForServer(admin, server).stream()
                 .filter(a -> !finishedActions.contains(a.getId()))
-                .filter(a -> a.getActionType().equals(ActionFactory.TYPE_SUBSCRIBE_CHANNELS))
+                .filter(a -> ActionTypeEnum.TYPE_SUBSCRIBE_CHANNELS.equalsType(a.getActionType()))
                 .findFirst();
         assertTrue(first.isPresent(), "No Subscribe Channels Action created");
         if (first.isPresent()) {
@@ -772,8 +763,6 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
 
             handler.setBaseChannel(admin, sid, base1.getLabel());
         }, "allowed channel with incompatible arch to be set");
-
-        commitHappened();
     }
 
     @Test
@@ -1085,7 +1074,7 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
         Long sid = server.getId();
         ClientCertificate cert = SystemManager.createClientCertificate(server);
         cert.validate(server.getSecret());
-        KickstartDataTest.setupTestConfiguration(admin);
+        KickstartTestUtils.setupTestConfiguration(admin);
         assertEquals(1, handler.deleteSystem(cert.toString()));
         assertNull(ServerFactory.lookupById(sid));
     }
@@ -1123,7 +1112,7 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
         systemEntitlementManager.setBaseEntitlement(server, EntitlementManager.MANAGEMENT);
         server = TestUtils.saveAndFlush(server);
         server = TestUtils.reload(server);
-        KickstartDataTest.setupTestConfiguration(admin);
+        KickstartTestUtils.setupTestConfiguration(admin);
         KickstartData k = KickstartDataTest.createKickstartWithProfile(admin);
         KickstartDataTest.addCommand(admin, k, "url", "--url http://cascade.sfbay.redhat." +
         "com/rhn/kickstart/ks-rhel-i386-server-5");
@@ -1209,7 +1198,6 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
         // Commit in this test is mandatory as creation date keeps updating while the object is not actually stored
         // in the database
         TestUtils.commitAndCloseSession();
-        commitHappened();
 
         Thread.sleep(2_000);
         final Date earliestDate = new Date();
@@ -1221,7 +1209,6 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
         action = ActionManager.schedulePackageRefresh(admin, server, new Date());
         ActionFactory.save(action);
         TestUtils.commitAndCloseSession();
-        commitHappened();
 
         results = handler.listSystemEvents(admin, server.getId().intValue());
         assertEquals(3, results.size());
@@ -1383,7 +1370,7 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
         assertNull(val);
 
         try {
-            pillar = readCustomInfoPillar(server);
+            readCustomInfoPillar(server);
             fail("Custom info pillar was not deleted.");
         }
         catch (java.util.NoSuchElementException e) {
@@ -2417,7 +2404,6 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
         // lookup_transaction_package(:operation, :n, :e, :v, :r, :a)
         // which can cause deadlocks.  We are forced to call commitAndCloseTransaction()
         TestUtils.commitAndCloseSession();
-        commitHappened();
         handler.scheduleSyncPackagesWithSystem(admin, s1.getId().
                         intValue(), s2.getId().intValue(), packagesToSync,
                 new Date());
@@ -2655,7 +2641,7 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
         assertEquals(0, keys.size());
 
         key.getToken().getActivatedServers().add(server);
-        key = TestUtils.saveAndFlush(key);
+        TestUtils.saveAndFlush(key); //reassign variable if still needed
 
         keys = handler.listActivationKeys(admin, server.getId().intValue());
         assertEquals(1, keys.size());
@@ -2777,12 +2763,12 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
 
         List<Map<String, Object>> result = handler.listMigrationTargets(admin, server.getId().intValue());
 
-        assertNotEmpty("no target found", result);
+        TestUtils.assertNotEmpty("no target found", result);
 
-        assertContains(result.get(0).get("friendly").toString(), "SUSE Linux Enterprise Server 12 SP2");
-        assertContains(result.get(1).get("friendly").toString(),
+        TestUtils.assertContains(result.get(0).get("friendly").toString(), "SUSE Linux Enterprise Server 12 SP2");
+        TestUtils.assertContains(result.get(1).get("friendly").toString(),
                 "SUSE Linux Enterprise High Performance Computing 12 SP2");
-        assertContains(result.get(2).get("friendly").toString(), "SUSE Linux Enterprise Server 12 SP1");
+        TestUtils.assertContains(result.get(2).get("friendly").toString(), "SUSE Linux Enterprise Server 12 SP1");
     }
 
     @Test
@@ -2834,13 +2820,13 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
 
         List<Map<String, Object>> result = handler.listMigrationTargets(admin, server.getId().intValue());
 
-        assertNotEmpty("no target found", result);
+        TestUtils.assertNotEmpty("no target found", result);
 
-        assertContains(result.get(0).get("friendly").toString(), "SUSE Linux Enterprise Server 12 SP2");
-        assertContains(result.get(0).get("friendly").toString(),
+        TestUtils.assertContains(result.get(0).get("friendly").toString(), "SUSE Linux Enterprise Server 12 SP2");
+        TestUtils.assertContains(result.get(0).get("friendly").toString(),
                 "SUSE Linux Enterprise High Availability Extension 12 SP2");
-        assertContains(result.get(1).get("friendly").toString(), "SUSE Linux Enterprise Server 12 SP1");
-        assertContains(result.get(1).get("friendly").toString(),
+        TestUtils.assertContains(result.get(1).get("friendly").toString(), "SUSE Linux Enterprise Server 12 SP1");
+        TestUtils.assertContains(result.get(1).get("friendly").toString(),
                 "SUSE Linux Enterprise High Availability Extension 12 SP1");
     }
 
@@ -2898,10 +2884,10 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
 
         List<Map<String, Object>> result = handler.listMigrationTargets(admin, server.getId().intValue());
 
-        assertNotEmpty("no target found", result);
+        TestUtils.assertNotEmpty("no target found", result);
         assertEquals(1, result.size());
-        assertContains(result.get(0).get("friendly").toString(), "SUSE Linux Enterprise Server 12 SP1");
-        assertContains(result.get(0).get("friendly").toString(),
+        TestUtils.assertContains(result.get(0).get("friendly").toString(), "SUSE Linux Enterprise Server 12 SP1");
+        TestUtils.assertContains(result.get(0).get("friendly").toString(),
                 "SUSE Linux Enterprise High Availability Extension 12 SP1");
     }
 
@@ -2999,14 +2985,14 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
             fail("Should throw FaultException");
         }
         catch (FaultException e) {
-            assertContains(e.getMessage(), "No target found for Product migration");
+            TestUtils.assertContains(e.getMessage(), "No target found for Product migration");
         }
 
         //Case #2 Include targets even missing successor.
 
         List<Map<String, Object>> targets  = handler.listMigrationTargets(admin, server.getId().intValue(), false);
         assertEquals(1, targets.size());
-        assertContains(targets.get(0).get("ident").toString(), String.valueOf(sp2BaseProduct.getId()));
+        TestUtils.assertContains(targets.get(0).get("ident").toString(), String.valueOf(sp2BaseProduct.getId()));
         String ident = targets.get(0).get("ident").toString();
 
         //Case #2-1 ident is provided but removeProductsWithNoSuccessorAfterMigration was passed as false so we expect
@@ -3018,7 +3004,7 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
             fail("Should throw FaultException");
         }
         catch (FaultException e) {
-            assertContains(e.getMessage(), "No target found for Product migration");
+            TestUtils.assertContains(e.getMessage(), "No target found for Product migration");
         }
         //Case #2-2 ident is not provided but removeProductsWithNoSuccessorAfterMigration was passed as true
         // so we expect no target to be found
@@ -3029,7 +3015,7 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
             fail("Should throw FaultException");
         }
         catch (FaultException e) {
-            assertContains(e.getMessage(), "No target found for Product migration");
+            TestUtils.assertContains(e.getMessage(), "No target found for Product migration");
         }
 
         //Case #2-3 ident is provided and als removeProductsWithNoSuccessorAfterMigration was passed
@@ -3102,7 +3088,7 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
         // case#2 all targets returned even with missing successors ones
         targets = handler.listMigrationTargets(admin, server.getId().intValue(), false);
         assertEquals(1, targets.size());
-        assertContains(targets.get(0).get("ident").toString(), String.valueOf(sp2BaseProduct.getId()));
+        TestUtils.assertContains(targets.get(0).get("ident").toString(), String.valueOf(sp2BaseProduct.getId()));
     }
 
     @Test
@@ -3444,7 +3430,7 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
             fail("Should throw UnsupportedOperationException");
         }
         catch (IllegalArgumentException e) {
-            assertContains(e.getMessage(), "not available in assigned channels");
+            TestUtils.assertContains(e.getMessage(), "not available in assigned channels");
         }
 
         // Removed (state =1 while versionConstraint = doesn't matter as wouldn't be
@@ -3538,7 +3524,7 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
                 admin, server.getId().intValue(), pkg.getPackageName().getName(), 1, 0);
         assertEquals(1, result);
         Set<PackageState> packageStates = systemHandler.listPackageState(admin, server.getId().intValue());
-        assertNotEmpty(packageStates);
+        TestUtils.assertNotEmpty(packageStates);
         assertEquals(1, packageStates.size());
         assertEquals(PackageStates.REMOVED.getId(), packageStates.iterator().next().getPackageStateTypeId());
         assertEquals(VersionConstraints.LATEST.getId(), packageStates.iterator().next().getVersionConstraintId());
@@ -3581,6 +3567,32 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
     }
 
     /**
+     * Test the SystemHandler.getPillar method for a user without access to the system
+     * @throws Exception if anything fail
+     */
+    @Test
+    public void testGetPillarNoAccess() throws Exception {
+        MinionServer minion = MinionServerFactoryTest.createTestMinionServer(admin);
+        Org otherOrg = UserTestUtils.createOrg();
+        User otherUser = UserTestUtils.createUser("foreigner", otherOrg.getId());
+        Pillar newPillar = new Pillar("new_pillar", Collections.singletonMap("key", "value"), minion);
+        minion.addPillar(newPillar);
+        minion = TestUtils.saveAndReload(minion);
+        assertEquals(2, minion.getPillars().size());
+        final Long id = minion.getId();
+        final String minionId = minion.getMinionId();
+
+        SystemHandler systemHandler = getMockedHandler();
+        assertThrows(NoSuchSystemException.class, () -> {
+            systemHandler.getPillar(otherUser, id.intValue(), "new_pillar");
+        }, "Missing expected exception getting pillar by system id");
+
+        assertThrows(NoSuchSystemException.class, () -> {
+            systemHandler.getPillar(otherUser, minionId, "new_pillar");
+        }, "Missing expected exception getting pillar by minion id");
+    }
+
+    /**
      * Test the SystemHandler.setPillar method
      * @throws Exception if anything fail
      */
@@ -3597,6 +3609,31 @@ public class SystemHandlerTest extends BaseHandlerTestCase {
         assertEquals(2, minion.getPillars().size());
         assertTrue(minion.getPillarByCategory("stored_pillar").isPresent());
         assertEquals("value", minion.getPillarByCategory("stored_pillar").get().getPillar().get("key"));
+    }
+
+    /**
+     * Test the SystemHandler.setPillar method for a user with access to the system
+     * @throws Exception if anything fail
+     */
+    @Test
+    public void testSetPillarNoAccess() throws Exception {
+        MinionServer minion = MinionServerFactoryTest.createTestMinionServer(admin);
+        assertEquals(1, minion.getPillars().size());
+        final Long id = minion.getId();
+        final String minionId = minion.getMinionId();
+
+        Org otherOrg = UserTestUtils.createOrg();
+        User otherUser = UserTestUtils.createUser("foreigner", otherOrg.getId());
+
+        SystemHandler systemHandler = getMockedHandler();
+        Map<String, Object> pillarData = Collections.singletonMap("key", "value");
+        assertThrows(NoSuchSystemException.class, () -> {
+            systemHandler.setPillar(otherUser, id.intValue(), "stored_pillar", pillarData);
+        }, "Missing expected exception setting pillar by system id");
+
+        assertThrows(NoSuchSystemException.class, () -> {
+            systemHandler.setPillar(otherUser, minionId, "stored_pillar", pillarData);
+        }, "Missing expected exception setting pillar by minion id");
     }
 
     /**

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -44,7 +46,7 @@ public class PreservationListEditActionTest extends RhnPostMockStrutsTestCase {
         setRequestPathInfo("/systems/provisioning/preservation/PreservationListEdit");
         actionPerform();
         String[] msgs = {"preservation.key.success"};
-        verifyActionMessages(msgs);
+        testActionHasMessages(msgs);
         FileList lchanged = CommonFactory.lookupFileList(list.getId(), user.getOrg());
         assertEquals(testLabel, lchanged.getLabel());
         assertNotNull(getRequest().
@@ -55,7 +57,7 @@ public class PreservationListEditActionTest extends RhnPostMockStrutsTestCase {
     public void testCreateSubmit() throws Exception {
         executeCreate(Boolean.TRUE);
         String[] msgs = {"preservation.key.success"};
-        verifyActionMessages(msgs);
+        testActionHasMessages(msgs);
     }
 
     @Test

@@ -8,6 +8,8 @@
 # along with this software; if not, see
 # http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 #
+# SPDX-License-Identifier: GPL-2.0-only
+#
 # Red Hat trademarks are not licensed under GPLv2. No permission is
 # granted to use or replicate Red Hat trademarks that are incorporated
 # in this software or its documentation.
@@ -460,7 +462,7 @@ class UploadClass(uploadLib.UploadClass):
         if not pack_exist_check:
             self.die(-1, "Pushing to Satellite < 4.1.0 is not supported.")
 
-        (server_digest_hash, pkgs_info, digest_hash) = self.check_package_exists()
+        server_digest_hash, pkgs_info, digest_hash = self.check_package_exists()
 
         for pkg in self.files:
             ret = None  # pkilambi:errors off as not initialized.this fixes it.

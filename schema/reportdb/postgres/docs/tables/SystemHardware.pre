@@ -8,6 +8,8 @@
 -- along with this software; if not, see
 -- http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 --
+-- SPDX-License-Identifier: GPL-2.0-only
+--
 
 COMMENT ON TABLE SystemHardware
   IS 'The list of hardware information of managed systems';
@@ -68,3 +70,6 @@ COMMENT ON COLUMN SystemHardware.board
   IS 'The board information of the system';
 COMMENT ON COLUMN SystemHardware.synced_date
   IS 'The timestamp of when this data was last refreshed.';
+
+ALTER TABLE SystemHardware
+  ADD CONSTRAINT SystemHardware_system_fkey FOREIGN KEY (mgm_id, system_id) REFERENCES System(mgm_id, system_id);

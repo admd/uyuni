@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -33,6 +35,7 @@ import com.redhat.rhn.domain.server.MinionServer;
 import com.redhat.rhn.domain.server.MinionServerFactoryTest;
 import com.redhat.rhn.domain.server.ServerFactory;
 import com.redhat.rhn.testing.BaseTestCaseWithUser;
+import com.redhat.rhn.testing.TestUtils;
 
 import com.suse.proxy.get.formdata.ProxyConfigGetFormDataContext;
 import com.suse.proxy.get.formdata.ProxyConfigGetFormDefaults;
@@ -47,7 +50,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
-import java.lang.reflect.Field;
 import java.util.Map;
 
 /**
@@ -66,19 +68,16 @@ public class ProxyConfigGetFormDefaultsTest extends BaseTestCaseWithUser {
         setThreadingPolicy(new Synchroniser());
     }};
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         context.setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
         testMinionServer = MinionServerFactoryTest.createTestMinionServer(user);
         testMinionServer.setServerArch(ServerFactory.lookupServerArchByLabel("x86_64-redhat-linux"));
     }
 
-    @Override
     @AfterEach
     public void tearDown() throws NoSuchFieldException, IllegalAccessException {
-        setConfigDefaultsInstance(configDefaults);
+       TestUtils.setConfigDefaultsInstance(configDefaults);
     }
 
     /**
@@ -96,7 +95,7 @@ public class ProxyConfigGetFormDefaultsTest extends BaseTestCaseWithUser {
             will(returnValue("2025.10"));
         }});
 
-        setConfigDefaultsInstance(mockConfigDefaults);
+        TestUtils.setConfigDefaultsInstance(mockConfigDefaults);
 
         //
         ProxyConfigGetFormDataContext proxyConfigGetFormDataContext = new ProxyConfigGetFormDataContext(user,
@@ -133,7 +132,7 @@ public class ProxyConfigGetFormDefaultsTest extends BaseTestCaseWithUser {
             will(returnValue(expectedRegistryBaseTag));
         }});
 
-        setConfigDefaultsInstance(mockConfigDefaults);
+        TestUtils.setConfigDefaultsInstance(mockConfigDefaults);
 
 
         //
@@ -151,19 +150,5 @@ public class ProxyConfigGetFormDefaultsTest extends BaseTestCaseWithUser {
         assertEquals(MLM_REGISTRY_URL_EXAMPLE, proxyConfigGetFormDataContext.getRegistryUrlExample());
         assertEquals(expectedRegistryBaseTag, proxyConfigGetFormDataContext.getRegistryTagExample());
 
-    }
-
-    /**
-     * Overrides the ConfigDefaults instance
-     * @param configDefaultsIn the ConfigDefaults instance
-     * @throws NoSuchFieldException if a field with the specified name is not found.
-     * @throws IllegalAccessException if the field is not accessible.
-     */
-    @SuppressWarnings("java:S3011")
-    private static void setConfigDefaultsInstance(ConfigDefaults configDefaultsIn)
-            throws NoSuchFieldException, IllegalAccessException {
-        Field field = ConfigDefaults.class.getDeclaredField("instance");
-        field.setAccessible(true);
-        field.set(null, configDefaultsIn);
     }
 }

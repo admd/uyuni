@@ -1,5 +1,5 @@
 # Copyright (c) 2017-2026 SUSE LLC
-# Licensed under the terms of the MIT license.
+# SPDX-License-Identifier: MIT
 #
 # 1) delete Red Hat-like minion and register as SSH minion
 # 2) run a remote command
@@ -14,6 +14,7 @@
 
 @skip_if_github_validation
 @scope_res
+@scope_rhlike
 @rhlike_minion
 Feature: Bootstrap a SSH-managed Red Hat-like minion and do some basic operations on it
 

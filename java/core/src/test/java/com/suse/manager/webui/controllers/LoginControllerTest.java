@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 package com.suse.manager.webui.controllers;
 
@@ -36,7 +38,6 @@ import com.onelogin.saml2.settings.Saml2Settings;
 import com.onelogin.saml2.util.Util;
 
 import org.apache.commons.lang3.StringUtils;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -63,26 +64,12 @@ public class LoginControllerTest extends BaseControllerTestCase {
 
     private LoginController loginController;
 
-    private boolean ssoEnabled;
     private Saml2Settings saml2Settings;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
-
-        ssoEnabled = Config.get().getBoolean(ConfigDefaults.SINGLE_SIGN_ON_ENABLED);
         saml2Settings = SSOTestUtils.getSaml2Settings();
         loginController = new LoginController(new OidcAuthHandler(), Optional.of(saml2Settings));
-    }
-
-    @Override
-    @AfterEach
-    public void tearDown() throws Exception {
-        // Restore the original SSO Enabled value
-        Config.get().setBoolean(ConfigDefaults.SINGLE_SIGN_ON_ENABLED, Boolean.toString(ssoEnabled));
-
-        super.tearDown();
     }
 
     @Test

@@ -1,4 +1,5 @@
 /*
+ * Copyright (c) 2026 SUSE LLC
  * Copyright (c) 2009--2017 Red Hat, Inc.
  *
  * This software is licensed to you under the GNU General Public License,
@@ -7,6 +8,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
@@ -101,10 +104,8 @@ import java.util.stream.Collectors;
  */
 public class ErrataManagerTest extends JMockBaseTestCaseWithUser {
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
     }
 
@@ -169,7 +170,7 @@ public class ErrataManagerTest extends JMockBaseTestCaseWithUser {
         e.addPackage(p);
         ErrataFactory.save(e);
 
-        channel.ifPresent(e::addChannel);
+        channel.ifPresent(c -> c.addErrata(e));
 
         WebSession session = WebSessionFactory.createSession();
         WebSessionFactory.save(session);
@@ -252,6 +253,29 @@ public class ErrataManagerTest extends JMockBaseTestCaseWithUser {
             ErrataManager.relevantErrataByType(user, pc, ErrataFactory.ERRATA_TYPE_BUG);
         assertNotNull(errata);
         assertFalse(errata.isEmpty());
+    }
+
+    @Test
+    public void testRelevantErrataListElaboratesCves() throws Exception {
+        User user = UserTestUtils.createUser(this);
+        Errata errata = createRelevantErrataWithCve(user, ErrataFactory.ERRATA_TYPE_BUG, "CVE-2026-3333");
+
+        DataResult<ErrataOverview> result = ErrataManager.relevantErrata(user);
+        result.elaborate();
+
+        assertEquals("CVE-2026-3333", getOverview(result, errata).getCveNames());
+    }
+
+    @Test
+    public void testRelevantErrataByTypeElaboratesCves() throws Exception {
+        User user = UserTestUtils.createUser(this);
+        Errata errata = createRelevantErrataWithCve(user, ErrataFactory.ERRATA_TYPE_BUG, "CVE-2026-4444");
+
+        DataResult<ErrataOverview> result = ErrataManager.relevantErrataByType(
+                user, null, ErrataFactory.ERRATA_TYPE_BUG);
+        result.elaborate();
+
+        assertEquals("CVE-2026-4444", getOverview(result, errata).getCveNames());
     }
 
     @Test
@@ -759,7 +783,7 @@ public class ErrataManagerTest extends JMockBaseTestCaseWithUser {
         if (name == null) {
             name = zypperPkg.getPackageName();
             name.setName("zypper");
-            name = TestUtils.saveAndFlush(name);
+            TestUtils.saveAndFlush(name); //reassign variable if still needed
         }
         else {
             // Handle the case that the package name exists in the DB
@@ -1297,7 +1321,7 @@ public class ErrataManagerTest extends JMockBaseTestCaseWithUser {
         if (name == null) {
             name = zypperPkg.getPackageName();
             name.setName("zypper");
-            name = TestUtils.saveAndFlush(name);
+            TestUtils.saveAndFlush(name); //reassign variable if still needed
         }
         else {
             // Handle the case that the package name exists in the DB
@@ -1565,7 +1589,7 @@ public class ErrataManagerTest extends JMockBaseTestCaseWithUser {
         k.setErrata(errata3);
         kw.add(k);
         errata3.setKeywords(kw);
-        errata3 = TestUtils.saveAndFlush(errata3);
+        TestUtils.saveAndFlush(errata3); //reassign variable if still needed
 
         assertTrue(ErrataManager.updateStackUpdateNeeded(user, server));
     }
@@ -1658,12 +1682,12 @@ public class ErrataManagerTest extends JMockBaseTestCaseWithUser {
         Channel channel = ChannelTestUtils.createBaseChannel(user);
 
         Errata patch = ErrataFactoryTest.createTestErrata(user.getOrg().getId());
-        patch.addChannel(channel);
+        channel.addErrata(patch);
         ErrataFactory.save(patch);
 
         Errata retractedPatch = ErrataFactoryTest.createTestErrata(user.getOrg().getId());
         retractedPatch.setAdvisoryStatus(AdvisoryStatus.RETRACTED);
-        retractedPatch.addChannel(channel);
+        channel.addErrata(retractedPatch);
         ErrataFactory.save(retractedPatch);
 
         DataResult<ErrataOverview> patches = ErrataManager.allErrata(user);
@@ -1685,5 +1709,19 @@ public class ErrataManagerTest extends JMockBaseTestCaseWithUser {
         ));
         olderPkg.setPackageName(fromPkg.getPackageName());
         return olderPkg;
+    }
+
+    private Errata createRelevantErrataWithCve(User user, String errataType, String cveName) throws Exception {
+        Map<String, Object> cache = ErrataCacheManagerTest.createServerNeededCache(user, errataType);
+        Errata errata = (Errata) cache.get("errata");
+        errata.setCves(Set.of(ErrataTestUtils.createTestCve(cveName)));
+        return TestUtils.saveAndFlush(errata);
+    }
+
+    private ErrataOverview getOverview(DataResult<ErrataOverview> result, Errata errata) {
+        return result.stream()
+                .filter(overview -> overview.getId().equals(errata.getId()))
+                .findFirst()
+                .orElseThrow();
     }
 }

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -19,6 +21,8 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 import com.redhat.rhn.domain.errata.Errata;
 import com.redhat.rhn.domain.errata.ErrataFactory;
+import com.redhat.rhn.testing.BaseTestCase;
+import com.redhat.rhn.testing.ErrataTestUtils;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,7 +33,7 @@ import java.time.Month;
 /**
  * Tests for {@link RedhatErrataParser}
  */
-public class RedhatErrataParserTest extends BaseErrataTestCase {
+public class RedhatErrataParserTest extends BaseTestCase {
 
     /**
      * Test to ensure correct parsing of the url and the id in a valid case.
@@ -38,7 +42,7 @@ public class RedhatErrataParserTest extends BaseErrataTestCase {
     public void testCanBuildValidLinkAndId() throws ErrataParsingException {
 
         final RedhatErrataParser parser = new RedhatErrataParser();
-        final Errata errata = createErrata("RHBA-2021:3831", ErrataFactory.ERRATA_TYPE_BUG,
+        final Errata errata = ErrataTestUtils.createTestErrata("RHBA-2021:3831", ErrataFactory.ERRATA_TYPE_BUG,
                 LocalDate.of(2021, Month.OCTOBER, 20), 1L);
 
         final String id = parser.getAnnouncementId(errata);
@@ -54,7 +58,7 @@ public class RedhatErrataParserTest extends BaseErrataTestCase {
     @Test
     public void testThrowsExceptionWhenAdvisoryIsNotAvailable() {
         final RedhatErrataParser parser = new RedhatErrataParser();
-        final Errata errata = createErrata(null, ErrataFactory.ERRATA_TYPE_SECURITY,
+        final Errata errata = ErrataTestUtils.createTestErrata(null, ErrataFactory.ERRATA_TYPE_SECURITY,
                 LocalDate.of(2019, Month.FEBRUARY, 8), 1L);
 
         try {

@@ -9,6 +9,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -148,9 +150,7 @@ public class UserFactory extends HibernateFactory {
      * @return Address the address created
      */
     public static Address createAddress() {
-        AddressImpl addr = new AddressImpl();
-        addr.setPrivType(Address.TYPE_MARKETING);
-        return addr;
+        return new AddressImpl();
     }
 
     /**
@@ -283,7 +283,7 @@ public class UserFactory extends HibernateFactory {
 
     /**
      * Insert a new user.  Invalid to call this when updating a user
-     * TODO: mmccune fill out the other fields in the user object.
+     * OLDTODO: mmccune fill out the other fields in the user object.
      * @param usr The object we are commiting.
      * @param addr The address to add to the User
      * @param orgId Org this new user is a member of
@@ -315,7 +315,7 @@ public class UserFactory extends HibernateFactory {
 
     /**
      * Insert a new user.  Invalid to call this when updating a user
-     * TODO: mmccune fill out the other fields in the user object.
+     * OLDTODO: mmccune fill out the other fields in the user object.
      * @param usr The object we are commiting.
      * @param addr The address to add to the User
      * @param orgId Org this new user is a member of
@@ -323,18 +323,9 @@ public class UserFactory extends HibernateFactory {
      */
     protected User addNewUser(User usr, Address addr, Long orgId) {
         LOG.debug("Starting addNewUser");
-        if (addr != null) {
-            addr.setUser(usr);
-            usr.setAddress1(addr.getAddress1());
-            usr.setAddress2(addr.getAddress2());
-            usr.setCity(addr.getCity());
-            usr.setCountry(addr.getCountry());
-            usr.setFax(addr.getFax());
-            usr.setIsPoBox(addr.getIsPoBox());
-            usr.setPhone(addr.getPhone());
-            usr.setState(addr.getState());
-            usr.setZip(addr.getZip());
-        }
+
+        usr.setAddress(addr);
+
         // save the user
         CallableMode m = ModeFactory.getCallableMode("User_queries", "create_new_user");
         Map<String, Object> inParams = new HashMap<>();
@@ -354,19 +345,19 @@ public class UserFactory extends HibernateFactory {
         inParams.put("parentCompany", StringUtils.defaultIfEmpty(usr.getCompany(), null));
         inParams.put("company", StringUtils.defaultIfEmpty(usr.getCompany(), null));
         inParams.put("title", StringUtils.defaultIfEmpty(usr.getTitle(), null));
-        inParams.put("phone", StringUtils.defaultIfEmpty(usr.getPhone(), null));
-        inParams.put("fax", StringUtils.defaultIfEmpty(usr.getFax(), null));
+        inParams.put("phone", addr != null ? StringUtils.defaultIfEmpty(addr.getPhone(), null) : null);
+        inParams.put("fax", addr != null ? StringUtils.defaultIfEmpty(addr.getFax(), null) : null);
         inParams.put("email", StringUtils.defaultIfEmpty(usr.getEmail(), null));
         inParams.put("pin", 0);
         inParams.put("fnameOl", " ");
         inParams.put("lnameOl", " ");
-        inParams.put("addr1", StringUtils.defaultIfEmpty(usr.getAddress1(), null));
-        inParams.put("addr2", StringUtils.defaultIfEmpty(usr.getAddress2(), null));
+        inParams.put("addr1", addr != null ? addr.getAddress1() : null);
+        inParams.put("addr2", addr != null ? addr.getAddress2() : null);
         inParams.put("addr3", " ");
-        inParams.put("city", StringUtils.defaultIfEmpty(usr.getCity(), null));
-        inParams.put("state", StringUtils.defaultIfEmpty(usr.getState(), null));
-        inParams.put("zip", StringUtils.defaultIfEmpty(usr.getZip(), null));
-        inParams.put("country", StringUtils.defaultIfEmpty(usr.getCountry(), null));
+        inParams.put("city", addr != null ? addr.getCity() : null);
+        inParams.put("state", addr != null ? addr.getState() : null);
+        inParams.put("zip", addr != null ? addr.getZip() : null);
+        inParams.put("country", addr != null ? addr.getCountry() : null);
         inParams.put("altFnames", null);
         inParams.put("altLnames", null);
         inParams.put("contCall", "N");

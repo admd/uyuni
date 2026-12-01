@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -38,7 +40,7 @@ public class ConfigListActionTest extends RhnMockStrutsTestCase {
 
     private void doTheTest(String path) {
         //give the user org_admin role.
-        UserTestUtils.addAccessGroup(user, AccessGroupFactory.CONFIG_ADMIN);
+        UserTestUtils.addAccessGroup(user, AccessGroupFactory.getConfigAdmin());
 
         //create the revision, file, and channel.
         ConfigRevision revision = ConfigTestUtils.createConfigRevision(user.getOrg());

@@ -1,3 +1,10 @@
+<!--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: 2026 SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+-->
+
 <datasource_modes>
     <callable-mode name="add_product_vulnerable_package">
         <query params="package_name, fix_epoch, fix_version, fix_release, fix_type, product_name, os_product_family, os_product_version, cve_name">
@@ -6,8 +13,9 @@
     </callable-mode>
 
     <mode name="get_vulnerable_packages">
-        <query params="cve_name, server_id">
-            SELECT cve.name,
+        <query params="cve_name">
+            SELECT s.id AS server_id,
+                cve.name,
                 vulnerablePkg.name AS package_name,
                 (vulnerablePkg.fix_version).epoch AS fix_epoch,
                 (vulnerablePkg.fix_version).version AS fix_version,
@@ -22,8 +30,8 @@
             JOIN suseovalplatform platform
               ON platform.id = platVulnerable.platform_id
             JOIN rhnServer s
-              ON s.cpe = platform.cpe
-                AND s.id = :server_id
+              ON (starts_with(s.cpe, platform.cpe) OR starts_with(platform.cpe, s.cpe))
+                AND s.id IN (%s)
             JOIN suseovalvulnerablepackage vulnerablePkg
               ON vulnerablePkg.plat_vuln_id = platVulnerable.id
             JOIN rhnPackageName pn
@@ -32,7 +40,8 @@
               ON sp.server_id = s.id
                 AND sp.name_id = pn.id
             JOIN rhnPackageEVR pe
-              ON pe.id = sp.evr_id;
+              ON pe.id = sp.evr_id
+            ORDER BY s.id, vulnerablePkg.name;
         </query>
     </mode>
 
@@ -46,9 +55,10 @@
         </query>
     </mode>
 
-    <mode name="check_oval_availability">
-        <query params="cpe">
-            SELECT 1 FROM suseOVALPlatform plat WHERE starts_with(:cpe, plat.cpe);
+    <mode name="list_oval_platform_cpes">
+        <query>
+            SELECT plat.cpe AS cpe
+            FROM suseOVALPlatform plat;
         </query>
     </mode>
 
@@ -62,11 +72,36 @@
         </query>
     </mode>
 
+    <mode name="list_servers_with_errata">
+        <query params="user_id">
+            SELECT userServerPerms.server_id AS server_id
+            FROM rhnUserServerPerms userServerPerms
+            WHERE userServerPerms.user_id = :user_id
+              AND EXISTS (
+                  SELECT 1
+                  FROM suseCVEServerChannel cveServerChannel
+                  JOIN rhnChannelErrata channelErrata
+                    ON cveServerChannel.channel_id = channelErrata.channel_id
+                  WHERE cveServerChannel.server_id = userServerPerms.server_id
+              );
+        </query>
+    </mode>
+
     <write-mode name="clear_oval_metadata_by_os_product">
         <query params="os_product_family, os_product_version">
             DELETE FROM suseOVALOsProduct osProduct
             WHERE osProduct.os_family = :os_product_family
               AND osProduct.version = :os_product_version;
+        </query>
+    </write-mode>
+
+    <write-mode name="delete_old_oval_metadata">
+        <query params="start_date">
+            DELETE FROM suseOVALVulnerablePackage
+            WHERE last_modified &lt; :start_date;
+
+            DELETE FROM suseOVALPlatformVulnerable
+            WHERE last_modified &lt; :start_date;
         </query>
     </write-mode>
 

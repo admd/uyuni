@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { type ChangeEvent, type ReactNode, Component } from "react";
 
 import * as ChannelUtils from "core/channels/utils/channels-dependencies.utils";
@@ -56,6 +62,7 @@ type SystemChannelsState = {
   scheduled: boolean;
   actionChain: ActionChain | null | undefined;
   dependencyDataAvailable: boolean;
+  actionDescription?: string;
 };
 
 class SystemChannels extends Component<SystemChannelsProps, SystemChannelsState> {
@@ -374,6 +381,7 @@ class SystemChannels extends Component<SystemChannelsProps, SystemChannelsState>
       children: selectedChildrenList,
       earliest: this.state.earliest,
       actionChain: this.state.actionChain ? this.state.actionChain.text : null,
+      actionDescription: this.state.actionDescription,
     })
       .then((data) => {
         if (data.success) {
@@ -451,7 +459,7 @@ class SystemChannels extends Component<SystemChannelsProps, SystemChannelsState>
     let childChannels;
     const isNoneChecked = -1 === (this.state.selectedBase && this.state.selectedBase.id);
     baseChannels.push(
-      <div className="radio">
+      <div className="radio" key="none">
         <input
           type="radio"
           value="-1"
@@ -470,7 +478,7 @@ class SystemChannels extends Component<SystemChannelsProps, SystemChannelsState>
 
       if (baseOptions.length > 0) {
         baseChannels.push(
-          <div>
+          <div key="suse">
             <h4>{t("SUSE Channels")}</h4>
             {baseOptions.map((c) => {
               const isChecked = c.id === (this.state.selectedBase && this.state.selectedBase.id);
@@ -496,7 +504,7 @@ class SystemChannels extends Component<SystemChannelsProps, SystemChannelsState>
       }
       if (customOptions.length > 0) {
         baseChannels.push(
-          <div>
+          <div key="custom">
             <h4>{t("Custom Channels")}</h4>
             {customOptions.map((c) => {
               const isChecked = c.id === (this.state.selectedBase && this.state.selectedBase.id);
@@ -725,8 +733,10 @@ class SystemChannels extends Component<SystemChannelsProps, SystemChannelsState>
           <ActionSchedule
             actionChains={actionChains}
             earliest={this.state.earliest}
+            actionDescription={this.state.actionDescription ?? ""}
             onActionChainChanged={this.onActionChainChanged}
             onDateTimeChanged={this.onDateTimeChanged}
+            onActionDescriptionChanged={(desc) => this.setState({ actionDescription: desc })}
             systemIds={[this.props.serverId]}
             actionType="channels.subscribe"
           />

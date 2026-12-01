@@ -1,3 +1,10 @@
+<%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
 <%@ taglib uri="jakarta.tags.core" prefix="c"%>
 <%@ taglib uri="http://rhn.redhat.com/rhn" prefix="rhn"%>
 <%@ taglib uri="http://rhn.redhat.com/tags/list" prefix="rl"%>
@@ -30,7 +37,7 @@
    <div class="spacewalk-section-toolbar">
       <div class="action-button-wrapper">
       <rhn:submitted/>
-         <button class="btn btn-default" type="submit" name="confirm">
+         <button class="btn btn-default" type="submit" name="confirm" value="confirm">
             ${rhn:localize('org.trust.modify')}
          </button>
       </div>

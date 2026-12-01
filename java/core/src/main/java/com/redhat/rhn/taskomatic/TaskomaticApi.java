@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -320,8 +322,8 @@ public class TaskomaticApi {
      * @throws PermissionException if there was an error
      */
     private void ensureChannelAdminRole(User user) {
-        if (!user.isMemberOf(AccessGroupFactory.CHANNEL_ADMIN)) {
-            throw new PermissionException(AccessGroupFactory.CHANNEL_ADMIN);
+        if (!user.isMemberOf(AccessGroupFactory.getChannelAdmin())) {
+            throw new PermissionException(AccessGroupFactory.getChannelAdmin());
         }
     }
 
@@ -971,18 +973,6 @@ public class TaskomaticApi {
         Map<String, Object> paramList = new HashMap<>();
         paramList.put("filename_to_root_ca_cert_map", filenameToRootCaCertMap);
         invoke(SCHEDULE_SINGLE_SAT_BUNCH_RUN, "root-ca-cert-update-bunch", paramList);
-    }
-
-    /**
-     * Schedule an import of a GPG key.
-     * @param gpgKey the GPG key (armored text)
-     * @throws TaskomaticApiException if there was an error
-     */
-    public void scheduleSingleGpgKeyImport(String gpgKey) throws TaskomaticApiException {
-        if (StringUtils.isBlank(gpgKey)) {
-            return;
-        }
-        invoke(SCHEDULE_SINGLE_SAT_BUNCH_RUN, "custom-gpg-key-import-bunch", Map.of("gpg-key", gpgKey));
     }
 
     /**

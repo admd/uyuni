@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -52,13 +54,11 @@ public class ChannelRepodataTest extends JMockBaseTestCaseWithUser {
 
     private ChannelRepodata channelRepodata;
 
-    private String pristineMountPoint;
     private Path tmpMountPoint;
 
     @BeforeEach
-    @Override
     public void setUp() throws Exception {
-        super.setUp();
+
 
         channelRepodata = new ChannelRepodata();
         jobContext = mock(JobExecutionContext.class);
@@ -66,27 +66,22 @@ public class ChannelRepodataTest extends JMockBaseTestCaseWithUser {
         // allows RpmRepositoryWriter.initBaseDir to create a temporary mount point
         // instead of "/var/cache/rhn/repodata/..." to let tests run locally
         tmpMountPoint = Files.createTempDirectory("channelrepodatatest");
-        pristineMountPoint = Config.get().getString(ConfigDefaults.REPOMD_CACHE_MOUNT_POINT, "/pub");
         Config.get().setString(ConfigDefaults.REPOMD_CACHE_MOUNT_POINT, tmpMountPoint.toString());
     }
 
     @AfterEach
-    @Override
     public void tearDown() throws Exception {
-        super.tearDown();
 
         // Delete all the runs we created
         TaskoFactory.listRunsByBunch("channel-repodata-bunch")
             .forEach(TaskoFactory::deleteRun);
 
-        Config.get().setString(ConfigDefaults.REPOMD_CACHE_MOUNT_POINT, pristineMountPoint);
         FileUtils.deleteDirectory(tmpMountPoint.toFile());
     }
 
     @Test
     public void canProcessRepositoriesDataForChannel() throws Exception {
         // A commit will happen in taskomatic, so we need to clean up everything in the end
-        commitHappened();
 
         // Fill in the rhnRepoRegenQueue table to request the repodata generation execution
         Channel testChannel = ChannelFactoryTest.createTestChannel(user);

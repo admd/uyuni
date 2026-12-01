@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -20,9 +22,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.redhat.rhn.domain.kickstart.KickstartData;
 import com.redhat.rhn.domain.kickstart.KickstartDataTest;
 import com.redhat.rhn.domain.kickstart.KickstartFactory;
+import com.redhat.rhn.domain.kickstart.KickstartTestUtils;
 import com.redhat.rhn.domain.role.RoleFactory;
 import com.redhat.rhn.manager.kickstart.cobbler.CobblerXMLRPCHelper;
-import com.redhat.rhn.testing.BaseTestCaseWithUser;
+import com.redhat.rhn.testing.KickstartBaseTest;
 import com.redhat.rhn.testing.TestUtils;
 
 import org.cobbler.Profile;
@@ -30,7 +33,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.File;
 
-public class KickstartFileSyncTaskTest extends BaseTestCaseWithUser {
+public class KickstartFileSyncTaskTest extends KickstartBaseTest {
 
 
 
@@ -41,7 +44,7 @@ public class KickstartFileSyncTaskTest extends BaseTestCaseWithUser {
 
         KickstartData ks = KickstartDataTest.createTestKickstartData(user.getOrg());
         ks.setKickstartDefaults(KickstartDataTest.createDefaults(ks, user));
-        KickstartDataTest.createCobblerObjects(ks);
+        KickstartTestUtils.createCobblerObjects(ks);
         KickstartFactory.saveKickstartData(ks);
 
 

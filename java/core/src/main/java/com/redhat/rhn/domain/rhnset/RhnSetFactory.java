@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -59,7 +61,7 @@ public class RhnSetFactory extends HibernateFactory {
      * Returns null if no matches found.
      * @param uid Userid of RhnSet
      * @param label Label of RhnSet
-     * @param cleanup TODO
+     * @param cleanup
      * @return the RhnSet which matched the given uid and label.
      */
     public static RhnSet lookupByLabel(Long uid, String label, SetCleanup cleanup) {

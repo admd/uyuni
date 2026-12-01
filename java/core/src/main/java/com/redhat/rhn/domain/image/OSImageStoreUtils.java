@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -78,16 +80,6 @@ public class OSImageStoreUtils {
      */
     public static String getOSImageStoreURIForOrg(Org org) {
         return getOSImageStoreURI() + org.getId() + "/";
-    }
-
-    /**
-     * Returns an OS Image Store URI relative to the server's domain name for an Org
-     *
-     * @param org the org associated with the Image Store
-     * @return the relative URI for the Org
-     */
-    public static String getOSImageStoreRelativeURI(Org org) {
-        return "/" + osImageWWWDirectory + "/" + org.getId() + "/";
     }
 
     /**

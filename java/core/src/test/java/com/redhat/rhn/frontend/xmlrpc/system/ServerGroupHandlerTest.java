@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -94,7 +96,7 @@ public class ServerGroupHandlerTest extends BaseHandlerTestCase {
         catch (Exception e) {
             //duplicate check successful.
         }
-        regular.removeFromGroup(AccessGroupFactory.SYSTEM_GROUP_ADMIN);
+        regular.removeFromGroup(AccessGroupFactory.getSystemGroupAdmin());
         try {
 
             handler.create(regular, NAME + "F", DESCRIPTION + "F");
@@ -110,7 +112,7 @@ public class ServerGroupHandlerTest extends BaseHandlerTestCase {
 
         handler.create(admin, NAME, DESCRIPTION);
         assertNotNull(manager.lookup(NAME, admin));
-        regular.addToGroup(AccessGroupFactory.SYSTEM_GROUP_ADMIN);
+        regular.addToGroup(AccessGroupFactory.getSystemGroupAdmin());
         String newDescription = DESCRIPTION + TestUtils.randomString();
         try {
             handler.update(regular, NAME, newDescription);
@@ -125,13 +127,13 @@ public class ServerGroupHandlerTest extends BaseHandlerTestCase {
 
     @Test
     public void testListAdministrators() {
-        regular.addToGroup(AccessGroupFactory.SYSTEM_GROUP_ADMIN);
+        regular.addToGroup(AccessGroupFactory.getSystemGroupAdmin());
         ServerGroup group = handler.create(regular, NAME, DESCRIPTION);
         List<User> admins = handler.listAdministrators(regular, group.getName());
         assertTrue(admins.contains(regular));
         assertTrue(admins.contains(admin));
         //now test on permissions
-        regular.removeFromGroup(AccessGroupFactory.SYSTEM_GROUP_ADMIN);
+        regular.removeFromGroup(AccessGroupFactory.getSystemGroupAdmin());
         try {
             handler.listAdministrators(regular, group.getName());
             fail("Should throw access / permission exception for regular is not a sys admin");
@@ -162,7 +164,7 @@ public class ServerGroupHandlerTest extends BaseHandlerTestCase {
         handler.addOrRemoveAdmins(admin, group.getName(),
                 Collections.singletonList(regular.getLogin()), true);
 
-        regular.addToGroup(AccessGroupFactory.SYSTEM_GROUP_ADMIN);
+        regular.addToGroup(AccessGroupFactory.getSystemGroupAdmin());
         handler.addOrRemoveAdmins(regular, group.getName(), logins, true);
         List<User> admins = handler.listAdministrators(regular, group.getName());
         assertTrue(admins.contains(newbie));
@@ -260,7 +262,7 @@ public class ServerGroupHandlerTest extends BaseHandlerTestCase {
         logins.add(unpriv.getLogin());
 
         handler.addOrRemoveAdmins(admin, group.getName(), logins, true);
-        regular.addToGroup(AccessGroupFactory.SYSTEM_GROUP_ADMIN);
+        regular.addToGroup(AccessGroupFactory.getSystemGroupAdmin());
 
         Server server1 = ServerFactoryTest.createTestServer(regular, true);
         Server server2 = ServerFactoryTest.createTestServer(regular, true);
@@ -428,8 +430,8 @@ public class ServerGroupHandlerTest extends BaseHandlerTestCase {
         List<ConfigChannel> assignedChannels1 = handler.listAssignedConfigChannels(admin, group1.getName());
         List<ConfigChannel> assignedChannels2 = handler.listAssignedConfigChannels(admin, group2.getName());
 
-        assertContains(assignedChannels1, cc1);
-        assertContains(assignedChannels2, cc2);
+        TestUtils.assertContains(assignedChannels1, cc1);
+        TestUtils.assertContains(assignedChannels2, cc2);
     }
 
     @Test
@@ -456,8 +458,8 @@ public class ServerGroupHandlerTest extends BaseHandlerTestCase {
         List<ConfigChannel> assignedChannels1 = handler.listAssignedConfigChannels(admin, group1.getName());
         List<ConfigChannel> assignedChannels2 = handler.listAssignedConfigChannels(admin, group2.getName());
 
-        assertContains(assignedChannels1, cc1);
-        assertContains(assignedChannels1, cc2);
+        TestUtils.assertContains(assignedChannels1, cc1);
+        TestUtils.assertContains(assignedChannels1, cc2);
         assertTrue(assignedChannels2.isEmpty(), "Unexpected assigned channels");
     }
 
@@ -483,12 +485,12 @@ public class ServerGroupHandlerTest extends BaseHandlerTestCase {
         handler.subscribeConfigChannel(admin, group1.getName(), Arrays.asList(ccLabel1, ccLabel2));
         List<ConfigChannel> assignedChannels1 = handler.listAssignedConfigChannels(admin, group1.getName());
 
-        assertContains(assignedChannels1, cc1);
-        assertContains(assignedChannels1, cc2);
+        TestUtils.assertContains(assignedChannels1, cc1);
+        TestUtils.assertContains(assignedChannels1, cc2);
 
         handler.unsubscribeConfigChannel(admin, group1.getName(), List.of(ccLabel1));
         assignedChannels1 = handler.listAssignedConfigChannels(admin, group1.getName());
-        assertContains(assignedChannels1, cc2);
+        TestUtils.assertContains(assignedChannels1, cc2);
         assertFalse(assignedChannels1.contains(cc1), "Unexpected channel found");
     }
 

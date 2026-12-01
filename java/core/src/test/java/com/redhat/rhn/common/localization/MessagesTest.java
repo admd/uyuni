@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -19,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.fail;
 
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,7 +32,7 @@ import java.util.Locale;
 /**
  * Test for {@link XmlMessages}.
  */
-public class MessagesTest extends RhnBaseTestCase {
+public class MessagesTest extends BaseTestCase {
     private String getMessage;
     private String germanMessage;
     private String oneArg;
@@ -44,7 +46,6 @@ public class MessagesTest extends RhnBaseTestCase {
     /**
      * sets up the test
      */
-    @Override
     @BeforeEach
     public void setUp() {
         getMessage = "Get this";
@@ -63,10 +64,8 @@ public class MessagesTest extends RhnBaseTestCase {
     /*
      * Setup before each test.
      */
-    @Override
-    @AfterEach
+        @AfterEach
     public void tearDown() throws Exception {
-        super.tearDown();
         getMessage = null;
         oneArg = null;
         twoArg = null;

@@ -1,4 +1,8 @@
-import { Fragment } from "react";
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
 
 import { isUyuni } from "core/user-preferences";
 
@@ -13,10 +17,10 @@ const products = {
   suma: {
     productName: "SUSE Multi-Linux Manager",
     headerTitle: (
-      <Fragment>
+      <>
         <span>SUSE</span>
         <i className="fa fa-registered" /> <span>Multi-Linux Manager</span>
-      </Fragment>
+      </>
     ),
     bodyTitle: (
       <span>

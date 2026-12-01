@@ -1,31 +1,43 @@
 <?xml version="1.0"?>
 
+<!--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: 2026 SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+-->
+
 <schema targetNamespace="http://rhn.redhat.com"
 	xmlns="http://www.w3.org/1999/XMLSchema" xmlns:rhn="http://rhn.redhat.com">
 	<attribute name="address1">
 		<simpleType baseType="string">
 			<minLength value="1" />
-			<maxLength value="45" />
+			<maxLength value="128" />
+		</simpleType>
+	</attribute>
+	<attribute name="address2">
+		<simpleType baseType="string">
+			<maxLength value="128" />
 		</simpleType>
 	</attribute>
 	<attribute name="city">
 		<simpleType baseType="string">
 			<minLength value="1" />
-			<maxLength value="45" />
+			<maxLength value="128" />
 		</simpleType>
 	</attribute>
-  <attribute name="state">
-    <simpleType baseType="string">
-	  <requiredIf field="country" value="US"/>
-	  <requiredIf field="country" value="CA"/>
-      <minLength value="1" />
-      <maxLength value="45" />
-    </simpleType>
-  </attribute>
+	<attribute name="state">
+		<simpleType baseType="string">
+			<requiredIf field="country" value="US"/>
+			<requiredIf field="country" value="CA"/>
+			<minLength value="1" />
+			<maxLength value="64" />
+		</simpleType>
+	</attribute>
 	<attribute name="zip">
 		<simpleType baseType="string">
 			<minLength value="1" />
-			<maxLength value="32" />
+			<maxLength value="64" />
 		</simpleType>
 	</attribute>
 	<attribute name="country">
@@ -37,7 +49,12 @@
 	<attribute name="phone">
 		<simpleType baseType="string">
 			<minLength value="1" />
-			<maxLength value="20" />
+			<maxLength value="32" />
+		</simpleType>
+	</attribute>
+	<attribute name="fax">
+		<simpleType baseType="string">
+			<maxLength value="32" />
 		</simpleType>
 	</attribute>
 </schema>

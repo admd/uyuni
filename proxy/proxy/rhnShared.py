@@ -10,6 +10,8 @@
 # along with this software; if not, see
 # http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 #
+# SPDX-License-Identifier: GPL-2.0-only
+#
 # Red Hat trademarks are not licensed under GPLv2. No permission is
 # granted to use or replicate Red Hat trademarks that are incorporated
 # in this software or its documentation.
@@ -25,7 +27,7 @@ except ImportError:
 import socket
 import sys
 
-# global imports
+# these are global imports
 from rhn import connections
 from rhn.SSL import TimeoutException
 from rhn.SmartIO import SmartIO
@@ -46,6 +48,31 @@ from . import rhnConstants
 from .responseContext import ResponseContext
 
 PRODUCT_NAME = "SUSE Multi-Linux Manager"
+
+
+class ContextCloser:
+    """Wraps the output iterable to defer closing of the response context
+    until the WSGI server calls close() on the iterator."""
+
+    def __init__(self, output, context):
+        self.output = output
+        self.context = context
+        self._iter = None
+
+    def __iter__(self):
+        self._iter = iter(self.output)
+        return self
+
+    def __next__(self):
+        return next(self._iter)
+
+    def close(self):
+        try:
+            close = getattr(self.output, "close", None)
+            if callable(close):
+                close()
+        finally:
+            self.context.clear()
 
 
 class SharedHandler:
@@ -159,10 +186,20 @@ class SharedHandler:
         log_debug(3, "HTTP proxy password:", "<password>")
         log_debug(3, "CA cert:", self.caChain)
 
-        try:
-            self.responseContext.getConnection().connect()
-        except socket.error as e:
-            log_error("Error opening connection", self.rhnParent, e)
+        last_error = None
+        for attempt in range(3):
+            if attempt > 0:
+                self.responseContext.setConnection(self._create_connection())
+            conn = self.responseContext.getConnection()
+            conn.connect_timeout = 10
+            try:
+                conn.connect()
+                last_error = None
+                break
+            except socket.error as e:
+                last_error = e
+        if last_error is not None:
+            log_error("Error opening connection", self.rhnParent, last_error)
             Traceback(mail=0)
             raise_with_tb(
                 rhnFault(
@@ -355,8 +392,12 @@ class SharedHandler:
             Traceback("SharedHandler._clientCommo", self.req, mail=0)
             return apache.HTTP_SERVICE_UNAVAILABLE
 
-        # Close all open response contexts.
-        self.responseContext.clear()
+        output = getattr(self.req, "output", None)
+        if output:
+            self.req.output = ContextCloser(output, self.responseContext)
+        else:
+            # Close all open response contexts.
+            self.responseContext.clear()
 
         return status
 
@@ -573,18 +614,9 @@ class SharedHandler:
 
         # read content if there is some or the size is unknown
         if (size > 0 or size == -1) and (toRequest.method != "HEAD"):
-            tfile = SmartIO(max_mem_size=CFG.MAX_MEM_FILE_SIZE)
-            buf = fromResponse.read(CFG.BUFFER_SIZE)
-            while buf:
-                try:
-                    tfile.write(buf)
-                    buf = fromResponse.read(CFG.BUFFER_SIZE)
-                except IOError:
-                    buf = 0
-            tfile.seek(0)
             if "wsgi.file_wrapper" in toRequest.headers_in:
                 toRequest.output = toRequest.headers_in["wsgi.file_wrapper"](
-                    tfile, CFG.BUFFER_SIZE
+                    fromResponse, CFG.BUFFER_SIZE
                 )
             else:
-                toRequest.output = iter(lambda: tfile.read(CFG.BUFFER_SIZE), "")
+                toRequest.output = iter(lambda: fromResponse.read(CFG.BUFFER_SIZE), b"")

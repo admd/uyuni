@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 package com.suse.scc;
 
@@ -32,6 +34,7 @@ import com.redhat.rhn.manager.system.entitling.SystemEntitler;
 import com.redhat.rhn.manager.system.entitling.SystemUnentitler;
 import com.redhat.rhn.testing.BaseTestCaseWithUser;
 import com.redhat.rhn.testing.ServerTestUtils;
+import com.redhat.rhn.testing.TestUtils;
 
 import com.suse.manager.webui.services.TestSaltApi;
 import com.suse.manager.webui.services.iface.SaltApi;
@@ -80,7 +83,7 @@ public class SCCSystemRegistrationManagerTest extends BaseTestCaseWithUser {
                     List<SCCRegisterSystemItem> systems, String username, String password) {
                 assertEquals("username", username);
                 assertEquals("password", password);
-                assertNotEmpty(systems);
+                TestUtils.assertNotEmpty(systems);
                 assertAll(systems.stream().map(system -> () -> assertEquals(new Date(0), system.getLastSeenAt())));
 
                 return new SCCOrganizationSystemsUpdateResponse(
@@ -199,7 +202,7 @@ public class SCCSystemRegistrationManagerTest extends BaseTestCaseWithUser {
                     List<SCCRegisterSystemItem> systems, String username, String password) {
                 assertEquals("username", username);
                 assertEquals("password", password);
-                assertNotEmpty(systems);
+                TestUtils.assertNotEmpty(systems);
                 assertAll(systems.stream().map(system -> () -> assertEquals(new Date(0), system.getLastSeenAt())));
 
                 return new SCCOrganizationSystemsUpdateResponse(

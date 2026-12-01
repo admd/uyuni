@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 SUSE LLC
 #!BuildTag: uyuni/server-database-migration:latest
+#!BuildName: server-database-migration
 
-ARG BASE=registry.suse.com/bci/bci-base:15.7
+ARG BASE=registry.suse.com/bci/bci-base:16.0
 FROM $BASE
 
 # Create stable static UID and GID for postgres, ...
@@ -11,6 +13,7 @@ RUN useradd -r -s /usr/bin/bash -g postgres -d /var/lib/pgsql --uid 999 postgres
 
 # Main packages
 RUN zypper --gpg-auto-import-keys --non-interactive install --auto-agree-with-licenses --force-resolution \
+      util-linux \
       postgresql18-server \
       postgresql18-contrib \
       postgresql16-server \
@@ -37,10 +40,11 @@ LABEL org.opencontainers.image.description="${PRODUCT} database migration image"
 LABEL org.opencontainers.image.created="%BUILDTIME%"
 LABEL org.opencontainers.image.vendor="${VENDOR}"
 LABEL org.opencontainers.image.url="${URL}"
-LABEL org.opencontainers.image.version=5.2.4
+LABEL org.opencontainers.image.version=5.3.3
 LABEL org.openbuildservice.disturl="%DISTURL%"
 LABEL org.opensuse.reference="${REFERENCE_PREFIX}/server-database-migration:${PRODUCT_VERSION}.%RELEASE%"
 # endlabelprefix
+LABEL io.artifacthub.package.readme-url="%SOURCEURL_WITH(README.md)%"
 LABEL org.uyuni.version="${PRODUCT_VERSION}"
 
 ENTRYPOINT ["/docker-entrypoint-initdb.d/00-pgsqlVersionUpgrade.sh"]

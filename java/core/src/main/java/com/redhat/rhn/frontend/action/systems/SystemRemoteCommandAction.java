@@ -8,14 +8,14 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
  */
 
 package com.redhat.rhn.frontend.action.systems;
-
-import static com.redhat.rhn.domain.action.ActionFactory.TYPE_SCRIPT_RUN;
 
 import com.redhat.rhn.common.localization.LocalizationService;
 import com.redhat.rhn.common.util.DatePicker;
@@ -24,9 +24,9 @@ import com.redhat.rhn.common.util.StringUtil.ScriptCheckResult;
 import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionChain;
 import com.redhat.rhn.domain.action.ActionFactory;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.server.Server;
 import com.redhat.rhn.domain.user.User;
-import com.redhat.rhn.frontend.action.MaintenanceWindowsAware;
 import com.redhat.rhn.frontend.struts.ActionChainHelper;
 import com.redhat.rhn.frontend.struts.MaintenanceWindowHelper;
 import com.redhat.rhn.frontend.struts.RequestContext;
@@ -60,7 +60,7 @@ import jakarta.servlet.http.HttpServletResponse;
  *
  * @author Bo Maryniuk {@literal <bo@suse.de>}
  */
-public class SystemRemoteCommandAction extends RhnAction implements MaintenanceWindowsAware {
+public class SystemRemoteCommandAction extends RhnAction {
     /** Logger instance */
     private static Logger log = LogManager.getLogger(SystemRemoteCommandAction.class);
 
@@ -73,6 +73,7 @@ public class SystemRemoteCommandAction extends RhnAction implements MaintenanceW
         public static final String SCRIPT = "script_body";
         public static final String LABEL = "lbl";
         public static final String TIMEOUT = "timeout";
+        public static final String USE_TRANSACTIONAL_UPDATE = "use_transactional_update";
         public static final Long DEFAULT_TIMEOUT = 600L;
         public static final Long MAX_TIMEOUT = (long) Integer.MAX_VALUE;
 
@@ -87,6 +88,7 @@ public class SystemRemoteCommandAction extends RhnAction implements MaintenanceW
         private String scriptBody;
         private String label;
         private Long timeout;
+        private boolean useTransactionalUpdate;
 
         /**
          * Default constructor.
@@ -188,6 +190,22 @@ public class SystemRemoteCommandAction extends RhnAction implements MaintenanceW
             this.timeout = commandTimeout;
             return this;
         }
+
+        /**
+         * @return true when transactional systems should execute through transactional-update
+         */
+        public boolean isUseTransactionalUpdate() {
+            return useTransactionalUpdate;
+        }
+
+        /**
+         * @param useTransactionalUpdateIn whether transactional-update should be used
+         * @return Form data object.
+         */
+        public FormData setUseTransactionalUpdate(boolean useTransactionalUpdateIn) {
+            this.useTransactionalUpdate = useTransactionalUpdateIn;
+            return this;
+        }
     }
 
 
@@ -269,7 +287,9 @@ public class SystemRemoteCommandAction extends RhnAction implements MaintenanceW
                         form.get(FormData.TIMEOUT) == null ?
                                  FormData.DEFAULT_TIMEOUT :
                                  (Long) form.get(FormData.TIMEOUT),
-                        form.getString(FormData.SCRIPT)), scheduleDate, actionChain);
+                        form.getString(FormData.SCRIPT),
+                        Boolean.TRUE.equals(form.get(FormData.USE_TRANSACTIONAL_UPDATE))),
+                scheduleDate, actionChain);
     }
 
 
@@ -286,6 +306,7 @@ public class SystemRemoteCommandAction extends RhnAction implements MaintenanceW
         data.setLabel(form.getString(FormData.LABEL));
         data.setScriptBody(form.getString(FormData.SCRIPT));
         data.setTimeout((Long) form.get(FormData.TIMEOUT));
+        data.setUseTransactionalUpdate(Boolean.TRUE.equals(form.get(FormData.USE_TRANSACTIONAL_UPDATE)));
 
         return data;
     }
@@ -314,6 +335,8 @@ public class SystemRemoteCommandAction extends RhnAction implements MaintenanceW
         // Are we set up to allow remote-commands on SID?
         request.setAttribute("has_script_run",
                               SystemManager.clientCapable(server.getId(), "script.run"));
+        request.setAttribute("has_transactional_update",
+                              server.isTransactionalUpdate());
 
         // Process submit
         if (form.get(RhnAction.SUBMITTED) != null) {
@@ -349,7 +372,8 @@ public class SystemRemoteCommandAction extends RhnAction implements MaintenanceW
         // End the page
         request.setAttribute("date", this.getStrutsDelegate().prepopulateDatePicker(
                 request, form, "date", DatePicker.YEAR_RANGE_POSITIVE));
-        populateMaintenanceWindows(request, Set.of(server.getId()));
+        MaintenanceWindowHelper.populateMaintenanceWindows(request, Set.of(server.getId()),
+                ActionTypeEnum.TYPE_SCRIPT_RUN);
         ActionChainHelper.prepopulateActionChains(request);
         request.setAttribute("system", server);
 
@@ -362,12 +386,5 @@ public class SystemRemoteCommandAction extends RhnAction implements MaintenanceW
                 mapping.findForward(RhnHelper.DEFAULT_FORWARD),
                 RequestContext.SID, server.getId().toString()
                 );
-    }
-
-    @Override
-    public void populateMaintenanceWindows(HttpServletRequest request, Set<Long> systemIds) {
-        if (TYPE_SCRIPT_RUN.isMaintenancemodeOnly()) {
-            MaintenanceWindowHelper.prepopulateMaintenanceWindows(request, systemIds);
-        }
     }
 }

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -83,10 +85,13 @@ public class ChannelOverviewAction extends RhnAction {
         // If submitting, validate
         if (isSubmitted(daForm)) {
             try {
-                helper.validate(daForm);
+                String label = daForm.getString("cofLabel");
+                String name = daForm.getString("cofName");
+                String description = daForm.getString("cofDescription");
+                helper.validate(label, name, description);
                 if (cc != null) {
                     String channelOldLabel = cc.getLabel();
-                    helper.update(cc, daForm);
+                    helper.update(cc, name, label, description);
                     ConfigurationManager.getInstance().save(cc,
                             ofNullable(channelOldLabel));
                     createInitSlsFile(cc, request, daForm);

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -38,7 +40,7 @@ public class KickstartIpSetupActionTest extends RhnMockStrutsTestCase {
 
     @Test
     public void testKickstartIpList() throws Exception {
-        UserTestUtils.addAccessGroup(user, AccessGroupFactory.CONFIG_ADMIN);
+        UserTestUtils.addAccessGroup(user, AccessGroupFactory.getConfigAdmin());
 
         // Create a kickstart and the ranges so the list
         // will return something.
@@ -63,7 +65,7 @@ public class KickstartIpSetupActionTest extends RhnMockStrutsTestCase {
         k.addIpRange(ip1);
         k.addIpRange(ip2);
 
-        k = TestUtils.saveAndFlush(k);
+        TestUtils.saveAndFlush(k); //reassign variable if still needed
 
         setRequestPathInfo("/kickstart/KickstartIpRanges");
         actionPerform();

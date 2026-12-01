@@ -8,12 +8,14 @@
 -- along with this software; if not, see
 -- http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 --
+-- SPDX-License-Identifier: GPL-2.0-only
+--
 
 CREATE TABLE Errata
 (
     mgm_id                        NUMERIC NOT NULL,
     errata_id                     NUMERIC NOT NULL,
-    advisory_name                 VARCHAR(100),
+    advisory_name                 VARCHAR(150),
     advisory_type                 VARCHAR(32),
     advisory_status               VARCHAR(32),
     issue_date                    TIMESTAMPTZ,

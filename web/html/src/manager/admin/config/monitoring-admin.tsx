@@ -1,4 +1,10 @@
-import { Fragment, useEffect } from "react";
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
+import { useEffect } from "react";
 
 import { docsLocale, isUyuni, productName } from "core/user-preferences";
 
@@ -213,6 +219,10 @@ const MonitoringAdmin = () => {
     }
     changeStatus(enable)
       .then((result: any) => {
+        if (!result) {
+          return;
+        }
+
         if (result.success) {
           setMessages(MessagesUtils.success(messageMap[result.message]));
         } else {
@@ -227,7 +237,7 @@ const MonitoringAdmin = () => {
     switch (action) {
       case "checking":
         buttons = (
-          <Fragment>
+          <>
             <Button
               id="enable-monitoring-btn"
               disabled={true}
@@ -242,12 +252,12 @@ const MonitoringAdmin = () => {
               icon="fa-stop"
               text={t("Disable")}
             />
-          </Fragment>
+          </>
         );
         break;
       case "enabling":
         buttons = (
-          <Fragment>
+          <>
             <Button
               id="enable-monitoring-btn"
               disabled={true}
@@ -262,12 +272,12 @@ const MonitoringAdmin = () => {
               icon="fa-pause"
               text={t("Disable")}
             />
-          </Fragment>
+          </>
         );
         break;
       case "disabling":
         buttons = (
-          <Fragment>
+          <>
             <Button
               id="enable-monitoring-btn"
               disabled={true}
@@ -282,7 +292,7 @@ const MonitoringAdmin = () => {
               icon="fa-circle-o-notch fa-spin"
               text={t("Disable")}
             />
-          </Fragment>
+          </>
         );
         break;
       default:
@@ -290,7 +300,7 @@ const MonitoringAdmin = () => {
     }
   } else {
     buttons = (
-      <Fragment>
+      <>
         <AsyncButton
           id="enable-monitoring-btn"
           defaultType="btn-default"
@@ -306,7 +316,7 @@ const MonitoringAdmin = () => {
           text={t("Disable")}
           action={() => changeMonitoringStatus(false)}
         />
-      </Fragment>
+      </>
     );
   }
 
@@ -358,6 +368,9 @@ const MonitoringAdmin = () => {
           </li>
           <li className="js-spa">
             <a href="/rhn/manager/admin/config/password-policy?">{t("Password Policy")}</a>
+          </li>
+          <li className="js-spa">
+            <a href="/rhn/manager/admin/config/server-settings?">{t("Server Settings")}</a>
           </li>
         </ul>
       </div>

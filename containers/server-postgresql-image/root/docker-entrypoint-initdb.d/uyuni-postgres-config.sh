@@ -1,4 +1,9 @@
 #!/bin/bash
+
+# SPDX-FileCopyrightText: 2026 SUSE LLC
+#
+# SPDX-License-Identifier: MIT
+
 # Adjust postgresql.conf for Uyuni
 # This is run automatically at the first start of the container
 # or it can be run manually later.
@@ -101,15 +106,11 @@ if [ -f $SSL_KEY ] ; then
     postgres_reconfig "ssl_key_file" "'$SSL_KEY'"
 fi
 
+if test -n "$TZ"; then
+    postgres_reconfig "log_timezone" "$TZ"
+fi
+
 mkdir -p /var/lib/pgsql/data/postgresql.conf.d
 postgres_reconfig "include_dir" "'postgresql.conf.d'"
 
 echo "postgresql.conf updated"
-
-cat > "$HBA_FILE" <<EOT
-local all all trust
-local replication all trust
-host all all all scram-sha-256
-EOT
-
-echo "pg_hba.conf updated"

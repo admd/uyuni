@@ -8,6 +8,8 @@
 -- along with this software; if not, see
 -- http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 --
+-- SPDX-License-Identifier: GPL-2.0-only
+--
 -- Red Hat trademarks are not licensed under GPLv2. No permission is
 -- granted to use or replicate Red Hat trademarks that are incorporated
 -- in this software or its documentation.
@@ -338,13 +340,6 @@ INSERT INTO rhnTaskoTemplate (id, bunch_id, task_id, ordering, start_if)
 
 INSERT INTO rhnTaskoTemplate (id, bunch_id, task_id, ordering, start_if)
              VALUES (sequence_nextval('rhn_tasko_template_id_seq'),
-                    (SELECT id FROM rhnTaskoBunch WHERE name='custom-gpg-key-import-bunch'),
-                    (SELECT id FROM rhnTaskoTask WHERE name='custom-gpg-key-import'),
-                    0,
-                    null);
-
-INSERT INTO rhnTaskoTemplate (id, bunch_id, task_id, ordering, start_if)
-            VALUES (sequence_nextval('rhn_tasko_template_id_seq'),
                     (SELECT id FROM rhnTaskoBunch WHERE name = 'errata-advisory-map-sync-bunch'),
                     (SELECT id FROM rhnTaskoTask WHERE name = 'errata-advisory-map-sync'),
                     0,
@@ -361,6 +356,13 @@ INSERT INTO rhnTaskoTemplate (id, bunch_id, task_id, ordering, start_if)
              VALUES (sequence_nextval('rhn_tasko_template_id_seq'),
                         (SELECT id FROM rhnTaskoBunch WHERE name='diskcheck-task-bunch'),
                         (SELECT id FROM rhnTaskoTask WHERE name='diskcheck-task'),
+                        0,
+                        null);
+
+INSERT INTO rhnTaskoTemplate (id, bunch_id, task_id, ordering, start_if)
+             VALUES (sequence_nextval('rhn_tasko_template_id_seq'),
+                        (SELECT id FROM rhnTaskoBunch WHERE name='clm-diff-bunch'),
+                        (SELECT id FROM rhnTaskoTask WHERE name='clm-diff'),
                         0,
                         null);
 commit;

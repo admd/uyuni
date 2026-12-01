@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -84,7 +86,7 @@ public abstract class RhnLookupDispatchAction extends LookupDispatchAction {
              */
             for (String key : keyset) {
                 // Look for the alternateParameter portion in the key
-                if (key.indexOf(alternateParameter) > 0) {
+                if (key.indexOf(alternateParameter) >= 1) {
                     // if we find alternateParameter in the key, set the method name
                     methodName = key.substring(0, key.indexOf(alternateParameter) - 1);
                 }

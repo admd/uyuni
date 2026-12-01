@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -25,8 +27,8 @@ import com.redhat.rhn.domain.server.ManagedServerGroup;
 import com.redhat.rhn.domain.server.MinionServer;
 import com.redhat.rhn.domain.server.MinionServerFactoryTest;
 import com.redhat.rhn.domain.server.ServerFactory;
+import com.redhat.rhn.testing.BaseTestCaseWithUser;
 import com.redhat.rhn.testing.ImageTestUtils;
-import com.redhat.rhn.testing.JMockBaseTestCaseWithUser;
 import com.redhat.rhn.testing.ServerGroupTestUtils;
 import com.redhat.rhn.testing.TestUtils;
 
@@ -45,15 +47,13 @@ import java.util.Optional;
 /**
  * Test for {@link ImageDeployedEvent}
  */
-public class ImageSyncedEventMessageActionTest extends JMockBaseTestCaseWithUser {
+public class ImageSyncedEventMessageActionTest extends BaseTestCaseWithUser {
     // Fixed test parameters
     private MinionServer testMinion;
     private ManagedServerGroup testGroup1, testGroup2;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
 
         // setup a minion
         testMinion = MinionServerFactoryTest.createTestMinionServer(user);

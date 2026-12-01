@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -64,7 +66,7 @@ public class ChannelDetailsAction extends RhnAction {
         Channel chan = ChannelManager.lookupByIdAndUser(cid, user);
 
         if (isSubmitted(form) && (
-                (chan.getOrg() == null && user.isMemberOf(AccessGroupFactory.CHANNEL_ADMIN)) ||
+                (chan.getOrg() == null && user.isMemberOf(AccessGroupFactory.getChannelAdmin())) ||
                     UserManager.verifyChannelAdmin(user, chan))) {
             String global = (String)form.get("global");
             chan.setGloballySubscribable("all".equals(global), user.getOrg());
@@ -108,7 +110,7 @@ public class ChannelDetailsAction extends RhnAction {
 
         request.setAttribute("gpg_check", chan.isGPGCheck());
 
-        boolean hasAccess = (chan.getOrg() == null && user.isMemberOf(AccessGroupFactory.CHANNEL_ADMIN)) ||
+        boolean hasAccess = (chan.getOrg() == null && user.isMemberOf(AccessGroupFactory.getChannelAdmin())) ||
                 UserManager.verifyChannelAdmin(user, chan);
         request.setAttribute("has_access", hasAccess);
 

@@ -1,11 +1,16 @@
-import { Component } from "react";
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
+import { Component, Fragment } from "react";
 
 import SpaRenderer from "core/spa/spa-renderer";
 import { productName } from "core/user-preferences";
 
 import { AsyncButton, Button } from "components/buttons";
 import { Dialog } from "components/dialog/Dialog";
-import { ModalLink } from "components/dialog/ModalLink";
 import { Messages, MessageType, Utils as MessagesUtils } from "components/messages/messages";
 import { TopPanel } from "components/panels/TopPanel";
 
@@ -46,7 +51,7 @@ class ErrorDetailsDialog extends Component<ErrorDetailsDialogProps> {
         <>
           <p>{this.props.error.message}</p>
           {this.props.error.standardOutput && (
-            <div className="form-group">
+            <div className="row">
               <label className="control-label" htmlFor="stdout">
                 {t("Standard Output:")}
               </label>
@@ -62,7 +67,7 @@ class ErrorDetailsDialog extends Component<ErrorDetailsDialogProps> {
             </div>
           )}
           {this.props.error.standardError && (
-            <div className="form-group">
+            <div className="row">
               <label className="control-label" htmlFor="stderr">
                 {t("Standard Error:")}
               </label>
@@ -78,7 +83,7 @@ class ErrorDetailsDialog extends Component<ErrorDetailsDialogProps> {
             </div>
           )}
           {this.props.error.result && (
-            <div className="form-group">
+            <div className="row">
               <label className="control-label" htmlFor="result">
                 {t("Result:")}
               </label>
@@ -379,19 +384,18 @@ class BootstrapMinions extends Component<Props, State> {
     } else if (this.state.errors.length > 0) {
       alertMessages = MessagesUtils.error(
         this.state.errors.map((error, index) => (
-          <>
+          <Fragment key={`${error.message}-${index}`}>
             {error.message}{" "}
             {this.hasDetails(error) && (
-              <ModalLink
+              <Button
                 id={"error-details-" + index}
                 text={t("Details")}
                 title={t("Show additional details about this error")}
-                target="show-error-details"
-                className="no-padding"
-                onClick={() => this.showErrorDetailsDialog(error)}
+                className="btn-tertiary no-padding"
+                handler={() => this.showErrorDetailsDialog(error)}
               />
             )}
-          </>
+          </Fragment>
         )),
         true,
         t("Unable to bootstrap host. The following errors have happened:")
@@ -423,7 +427,7 @@ class BootstrapMinions extends Component<Props, State> {
     const authenticationData = (
       <>
         {this.state.authMethod === AuthMethod.Password && (
-          <div className="form-group">
+          <div className="row">
             <label className="col-md-3 control-label">{t("Password")}:</label>
             <div className="col-md-6">
               <input
@@ -440,7 +444,7 @@ class BootstrapMinions extends Component<Props, State> {
         )}
         {this.state.authMethod === AuthMethod.SshKey && (
           <div>
-            <div className="form-group">
+            <div className="row">
               <label className="col-md-3 control-label">{t("SSH Private Key")}:</label>
               <div className="col-md-6">
                 <input name="privKeyFile" className="form-control" type="file" onChange={this.privKeyFileChanged} />
@@ -452,7 +456,7 @@ class BootstrapMinions extends Component<Props, State> {
                 </div>
               </div>
             </div>
-            <div className="form-group">
+            <div className="row">
               <label className="col-md-3 control-label">{t("SSH Private Key Passphrase")}:</label>
               <div className="col-md-6">
                 <input
@@ -482,7 +486,7 @@ class BootstrapMinions extends Component<Props, State> {
         <Messages items={alertMessages} />
         <ErrorDetailsDialog error={this.state.errorDetails} onDialogClose={this.closeErrorDetailsDialog} />
         <div className="form-horizontal">
-          <div className="form-group">
+          <div className="row">
             <label className="col-md-3 control-label">{t("Host")}:</label>
             <div className="col-md-6">
               <input
@@ -495,7 +499,7 @@ class BootstrapMinions extends Component<Props, State> {
               />
             </div>
           </div>
-          <div className="form-group">
+          <div className="row">
             <label className="col-md-3 control-label">{t("SSH Port")}:</label>
             <div className="col-md-6">
               <input
@@ -511,7 +515,7 @@ class BootstrapMinions extends Component<Props, State> {
               />
             </div>
           </div>
-          <div className="form-group">
+          <div className="row">
             <label className="col-md-3 control-label">{t("User")}:</label>
             <div className="col-md-6">
               <input
@@ -534,7 +538,7 @@ class BootstrapMinions extends Component<Props, State> {
             </div>
           </div>
 
-          <div className="form-group">
+          <div className="row">
             <label className="col-md-3 control-label">{t("Authentication Method")}:</label>
 
             <div className="col-md-6">
@@ -580,7 +584,7 @@ class BootstrapMinions extends Component<Props, State> {
           </div>
           {authenticationData}
 
-          <div className="form-group">
+          <div className="row">
             <label className="col-md-3 control-label">{t("Activation Key")}:</label>
             <div className="col-md-6">
               <select
@@ -602,7 +606,7 @@ class BootstrapMinions extends Component<Props, State> {
               </select>
             </div>
           </div>
-          <div className="form-group">
+          <div className="row">
             <label className="col-md-3 control-label">{t("Reactivation Key")}:</label>
             <div className="col-md-6">
               <input
@@ -615,7 +619,7 @@ class BootstrapMinions extends Component<Props, State> {
               />
             </div>
           </div>
-          <div className="form-group">
+          <div className="row">
             <label className="col-md-3 control-label">{t("Proxy")}:</label>
             <div className="col-md-6">
               <select value={this.state.proxy} onChange={this.proxyChanged} className="form-control" name="proxies">
@@ -644,7 +648,7 @@ class BootstrapMinions extends Component<Props, State> {
               </div>
             </div>
           </div>
-          <div className="form-group">
+          <div className="row">
             <div className="col-md-3"></div>
             <div className="col-md-6">
               <div className="checkbox">
@@ -660,7 +664,7 @@ class BootstrapMinions extends Component<Props, State> {
               </div>
             </div>
           </div>
-          <div className="form-group">
+          <div className="row">
             <div className="col-md-3"></div>
             <div className="col-md-6">
               <div className="checkbox">
@@ -676,7 +680,7 @@ class BootstrapMinions extends Component<Props, State> {
               </div>
             </div>
           </div>
-          <div className="form-group">
+          <div className="row">
             <div className="col-md-offset-3 offset-md-3 col-md-6">{buttons}</div>
           </div>
         </div>

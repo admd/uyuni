@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -151,7 +153,7 @@ public class ConfigChannelSaltManager {
      * @throws IOException in case of an IO error
      */
     private void doGenerateConfigChannelFiles(ConfigChannel channel) throws IOException {
-        // TODO synchronize at file level not on the class instance
+        // OLDTODO synchronize at file level not on the class instance
         if (!(channel.isNormalChannel() || channel.isStateChannel())) {
             LOG.debug("Trying to generate salt files for incompatible channel type (channel: {}). Skipping. " +
                     "(Only 'normal' and 'state' configuration channels are supported.)", channel);

@@ -1,3 +1,10 @@
+<%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
 <%@ taglib uri="http://rhn.redhat.com/rhn" prefix="rhn" %>
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="http://struts.apache.org/tags-html" prefix="html" %>
@@ -37,14 +44,14 @@
             </c:if>
             <h2><bean:message key="sdc.config.rank.jsp.subscribed_channels"/></h2>
             <%@ include file="/WEB-INF/pages/common/fragments/configuration/rankchannels.jspf" %>
-            <div class="form-group">
+            <div class="row">
                 <rhn:submitted/>
                 <div class="col-lg-offset-3 offset-lg-3 col-lg-6">
                     <html:hidden property="dispatch" value="${rhn:localize('sdc.config.rank.jsp.update')}"/>
                     <button type="submit" name="dispatcher"
                            role="button"
                            class="btn btn-primary"
-                           onclick="handle_ranking_dispatch('ranksWidget','rankedValues','channelRanksForm');">
+                           onclick="return handle_ranking_dispatch('ranksWidget','rankedValues');">
                            ${rhn:localize('sdc.config.rank.jsp.update')}
                     </button>
                 </div>

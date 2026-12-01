@@ -1,5 +1,5 @@
 # Copyright (c) 2010-2026 SUSE LLC.
-# Licensed under the terms of the MIT license.
+# SPDX-License-Identifier: MIT
 
 ### This file contains all step definitions concerning general product funtionality
 ### as well as those which do not fit into any other category or are temporary workarounds.
@@ -8,11 +8,10 @@
 
 require 'jwt'
 require 'securerandom'
-require 'pathname'
 
 # Used for debugging purposes
 When(/^I save a screenshot as "([^"]+)"$/) do |filename|
-  save_screenshot(filename)
+  save_screenshot(filename) # rubocop:disable Lint/Debugger
   attach File.open(filename, 'rb'), 'image/png'
 end
 
@@ -79,7 +78,7 @@ end
 
 Then(/^the IPv6 address for "([^"]*)" should be correct$/) do |host|
   node = get_target(host)
-  interface, code = node.run("ip -6 address show #{node.public_interface}")
+  interface, code = node.run("ip -6 address show #{node.public_interface}", runs_in_container: false)
   raise RuntimeError unless code.zero?
 
   lines = interface.lines
@@ -151,27 +150,31 @@ When(/^I wait until event "([^"]*)" is completed$/) do |event|
   step %(I wait at most #{DEFAULT_TIMEOUT} seconds until event "#{event}" is completed)
 end
 
-When(/^I wait (\d+) seconds until the event is picked up and (\d+) seconds until the event "([^"]*)" is completed$/) do |pickup_timeout, complete_timeout, event|
-  # The code below is not perfect because there might be other events with the
-  # same name in the events history - however, that's the best we have so far.
+When(/^I wait at most (\d+) seconds until the event "([^"]*)" is picked up$/) do |timeout, event|
   steps %(
     When I follow "Events"
     And I wait until I see "Pending Events" text
     And I follow "Pending"
     And I wait until I see "Pending Events" text
-    And I wait at most #{pickup_timeout} seconds until I do not see "#{event}" text, refreshing the page
-    And I follow "History"
+    And I wait at most #{timeout} seconds until I do not see "#{event}" text, refreshing the page
+  )
+end
+
+When(/^I wait at most (\d+) seconds until the event "([^"]*)" is completed in the history$/) do |timeout, event|
+  steps %(
+    When I follow "History"
     And I wait until I see "System History" text
-    And I wait until I see "#{event}" text, refreshing the page
+    And I wait at most #{timeout} seconds until I see "#{event}" text, refreshing the page
     And I follow first "#{event}"
     And I wait until I see "This action will be executed after" text
     And I wait until I see "#{event}" text
-    And I wait at most #{complete_timeout} seconds until the event is completed, refreshing the page
+    And I wait at most #{timeout} seconds until the event is completed, refreshing the page
   )
 end
 
 When(/^I wait at most (\d+) seconds until event "([^"]*)" is completed$/) do |final_timeout, event|
-  step %(I wait 180 seconds until the event is picked up and #{final_timeout} seconds until the event "#{event}" is completed)
+  step %(I wait at most #{DEFAULT_TIMEOUT} seconds until the event "#{event}" is picked up)
+  step %(I wait at most #{final_timeout} seconds until the event "#{event}" is completed in the history)
 end
 
 When(/^I wait until I see the event "([^"]*)" completed during last minute, refreshing the page$/) do |event|
@@ -180,7 +183,7 @@ When(/^I wait until I see the event "([^"]*)" completed during last minute, refr
     current_minute = now.strftime('%H:%M')
     previous_minute = (now - 60).strftime('%H:%M')
     begin
-      break if find(:xpath, "//a[contains(text(),'#{event}')]/../..//td[4]/time[contains(text(),'#{current_minute}') or contains(text(),'#{previous_minute}')]/../../td[3]/a[1]", wait: 1)
+      break if find(:xpath, "//a[contains(text(),'#{event}')]/../..//td/time[contains(text(),'#{current_minute}') or contains(text(),'#{previous_minute}')]/../../td[3]/a[1]", wait: 1)
     rescue Capybara::ElementNotFound
       # ignored - pending actions cannot be found
     end
@@ -200,9 +203,14 @@ When(/^I follow the event "([^"]*)" completed during last minute$/) do |event|
   now = Time.now
   current_minute = now.strftime('%H:%M')
   previous_minute = (now - 60).strftime('%H:%M')
-  xpath_query = "//a[contains(text(), '#{event}')]/../..//td[4]/time[contains(text(),'#{current_minute}') or contains(text(),'#{previous_minute}')]/../../td[3]/a[1]"
-  element = find_and_wait_click(:xpath, xpath_query)
-  element.click
+  xpath_query = "//a[contains(text(), '#{event}')]/../..//td/time[contains(text(),'#{current_minute}') or contains(text(),'#{previous_minute}')]/../../td[3]/a[1]"
+  # Use a Playwright locator instead of caching a Capybara element: the events table can
+  # re-render between find and click (previous step polls until the event completes), and
+  # capybara-playwright-driver raises StaleReferenceError on a detached cached node.
+  # wait_for_page_transition replaces the Senna-transition wait that the cached element's
+  # CapybaraNodeElementExtension#click used to provide.
+  page.driver.with_playwright_page { |pw_page| pw_page.locator(xpath_query).click }
+  wait_for_page_transition
 end
 
 # spacewalk errors steps
@@ -288,6 +296,21 @@ When(/^I attach the file "(.*)" to "(.*)"$/) do |path, field|
   attach_file(field, canonical_path)
 end
 
+When(/^I attach the remote file "([^"]*)" on "([^"]*)" to "([^"]*)"$/) do |remote_file, host, field|
+  attach_remote_file(remote_file, host, field)
+end
+
+When(/^I attach the SSG content of "([^"]*)" to the SCAP content upload form$/) do |host|
+  base = "/usr/share/xml/scap/ssg/content/ssg-rhel#{os_major_version(host)}"
+  attach_remote_file("#{base}-ds.xml", host, 'scapFile')
+  attach_remote_file("#{base}-xccdf.xml", host, 'xccdfFile')
+end
+
+Then(/^I should see the RHEL version of "([^"]*)" in the scan results$/) do |host|
+  text = "RHEL-#{os_major_version(host)}"
+  raise ScriptError, "Text '#{text}' not found" unless check_text?(text)
+end
+
 When(/^I refresh the metadata for "([^"]*)"$/) do |host|
   node = get_target(host)
   os_family = node.os_family
@@ -323,7 +346,8 @@ Given(/^metadata generation finished for "([^"]*)"$/) do |channel|
 end
 
 When(/^I push package "([^"]*)" into "([^"]*)" channel through "([^"]*)"$/) do |package_filepath, channel, minion|
-  command = "mgrpush -u admin -p admin --server=#{get_target('server').full_hostname} --nosig -c #{channel} #{package_filepath}"
+  # use https: without a scheme mgrpush calls http://<server>/APP, which the RKE2 ingress redirects to https (308) and mgrpush does not follow
+  command = "mgrpush -u admin -p admin --server=https://#{get_target('server').full_hostname} --nosig -c #{channel} #{package_filepath}"
   get_target(minion).run(command, timeout: 500)
   package_filename = File.basename(package_filepath)
   get_target('server').run_until_ok("find /var/spacewalk/packages -name \"#{package_filename}\" | grep -q \"#{package_filename}\"", timeout: 500)

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -220,6 +222,27 @@ public class TaskConstants {
 
     public static final String TASK_QUERY_PKGCLEANUP_FIND_ORPHAN_VENDOR_PACKAGES =
             "pkgcleanup_find_orphan_vendor_packages";
+
+    public static final String TASK_QUERY_CLMDIFF_DRIVER_QUERY =
+            "clmdiff_driver_query";
+
+    public static final String TASK_QUERY_CLMDIFF_DEQUEUE =
+            "clmdiff_dequeue";
+
+    public static final String TASK_QUERY_CLMDIFF_DETAILS_QUERY =
+            "clmdiff_details_query";
+
+    public static final String TASK_QUERY_CLMDIFF_MARK_IN_PROGRESS =
+            "clmdiff_mark_in_progress";
+
+    public static final String TASK_QUERY_CLMDIFF_UNMARK_IN_PROGRESS =
+            "clmdiff_unmark_in_progress";
+
+    public static final String TASK_QUERY_CLMDIFF_CLEAR_IN_PROGRESS =
+            "clmdiff_clear_in_progress";
+
+    public static final String TASK_QUERY_CLMDIFF_INSERT_TASK =
+            "clmdiff_insert_task";
 
     private TaskConstants() { }
 }

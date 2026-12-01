@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -22,7 +24,7 @@ import com.redhat.rhn.common.localization.LocalizationService;
 import com.redhat.rhn.domain.server.Server;
 import com.redhat.rhn.domain.server.ServerFactoryTest;
 import com.redhat.rhn.domain.user.User;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 import com.redhat.rhn.testing.RhnMockJspWriter;
 import com.redhat.rhn.testing.RhnMockPageContext;
 import com.redhat.rhn.testing.UserTestUtils;
@@ -35,7 +37,7 @@ import jakarta.servlet.jsp.JspWriter;
 /**
  * SystemTimeMessageTagTest
  */
-public class SystemTimeMessageTagTest extends RhnBaseTestCase {
+public class SystemTimeMessageTagTest extends BaseTestCase {
 
     @Test
     public void testDoEndTag() throws Exception {

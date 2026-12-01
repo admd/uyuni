@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -38,9 +40,7 @@ import com.redhat.rhn.testing.TestUtils;
 import com.redhat.rhn.testing.UserTestUtils;
 
 import com.suse.manager.webui.services.TestSaltApi;
-import com.suse.manager.webui.services.TestSystemQuery;
 import com.suse.manager.webui.services.iface.SaltApi;
-import com.suse.manager.webui.services.iface.SystemQuery;
 
 import org.apache.struts.util.LabelValueBean;
 import org.junit.jupiter.api.Assertions;
@@ -57,7 +57,6 @@ import java.util.Set;
 public class SystemDetailsEditActionTest extends RhnPostMockStrutsTestCase {
 
     protected Server s;
-    private final SystemQuery systemQuery = new TestSystemQuery();
     private final SaltApi saltApi = new TestSaltApi();
     private final SystemEntitlementManager systemEntitlementManager = new SystemEntitlementManager(
             new SystemUnentitler(saltApi), new SystemEntitler(saltApi)
@@ -66,10 +65,8 @@ public class SystemDetailsEditActionTest extends RhnPostMockStrutsTestCase {
     /**
      * {@inheritDoc}
      */
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         setRequestPathInfo("/systems/details/Edit");
         user.setOrg(TestUtils.saveAndFlush(user.getOrg()));
 
@@ -98,7 +95,7 @@ public class SystemDetailsEditActionTest extends RhnPostMockStrutsTestCase {
         actionPerform();
         s = TestUtils.reload(s);
         verifyActionMessage("sdc.details.edit.propertieschanged");
-        verifyForwardPath("/systems/details/Overview.do?sid=" + s.getId());
+        testForwardPath("/systems/details/Overview.do?sid=" + s.getId());
         assertEquals("Augustus", s.getName());
         assertEquals("First Emperor", s.getDescription());
         assertEquals("Palatine Hill", s.getLocation().getAddress1());
@@ -116,7 +113,7 @@ public class SystemDetailsEditActionTest extends RhnPostMockStrutsTestCase {
         request.addParameter(SystemDetailsEditAction.NAME, "ha");
         request.addParameter(RhnAction.SUBMITTED, Boolean.TRUE.toString());
         actionPerform();
-        verifyForward("error");
+        testForwardName("error");
         /* Verifying nothing changed */
         assertEquals(originalName, s.getName());
     }
@@ -124,7 +121,7 @@ public class SystemDetailsEditActionTest extends RhnPostMockStrutsTestCase {
     @Test
     public void testBaseEntitlementListForEntitledSystem() {
         actionPerform();
-        verifyForward(RhnHelper.DEFAULT_FORWARD);
+        testForwardName(RhnHelper.DEFAULT_FORWARD);
         List options = (List) request
                               .getAttribute(SystemDetailsEditAction
                                             .BASE_ENTITLEMENT_OPTIONS);
@@ -157,7 +154,7 @@ public class SystemDetailsEditActionTest extends RhnPostMockStrutsTestCase {
         systemEntitlementManager.removeAllServerEntitlements(s);
         s = TestUtils.saveAndFlush(s);
         actionPerform();
-        verifyForward(RhnHelper.DEFAULT_FORWARD);
+        testForwardName(RhnHelper.DEFAULT_FORWARD);
         List options = (List) request
                               .getAttribute(SystemDetailsEditAction
                                             .BASE_ENTITLEMENT_OPTIONS);
@@ -242,7 +239,7 @@ public class SystemDetailsEditActionTest extends RhnPostMockStrutsTestCase {
         request.addParameter(RhnAction.SUBMITTED, Boolean.TRUE.toString());
         s = TestUtils.saveAndFlush(s);
         actionPerform();
-        verifyForwardPath("/systems/details/Overview.do?sid=" + s.getId());
+        testForwardPath("/systems/details/Overview.do?sid=" + s.getId());
         /* here we look the server back up since entitling a server involves
          * a stored procedure call
          */
@@ -280,7 +277,7 @@ public class SystemDetailsEditActionTest extends RhnPostMockStrutsTestCase {
         request.addParameter(RhnAction.SUBMITTED, Boolean.TRUE.toString());
         s = TestUtils.saveAndFlush(s);
         actionPerform();
-        verifyForwardPath("/systems/details/Overview.do?sid=" + s.getId());
+        testForwardPath("/systems/details/Overview.do?sid=" + s.getId());
         TestUtils.flushAndEvict(s);
         s = ServerFactory.lookupById(s.getId());
         i = s.getValidAddonEntitlementsForServer().iterator();

@@ -1,4 +1,5 @@
 /*
+ * Copyright (c) 2026 SUSE LLC
  * Copyright (c) 2009--2014 Red Hat, Inc.
  *
  * This software is licensed to you under the GNU General Public License,
@@ -7,6 +8,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
@@ -33,6 +36,7 @@ import com.redhat.rhn.FaultException;
 import com.redhat.rhn.common.db.datasource.DataResult;
 import com.redhat.rhn.common.db.datasource.Row;
 import com.redhat.rhn.domain.channel.Channel;
+import com.redhat.rhn.domain.channel.ChannelFactory;
 import com.redhat.rhn.domain.channel.ChannelFactoryTest;
 import com.redhat.rhn.domain.channel.ChannelTestUtility;
 import com.redhat.rhn.domain.errata.AdvisoryStatus;
@@ -80,10 +84,8 @@ public class ErrataHandlerTest extends BaseHandlerTestCase {
     private ErrataHandler handler = new ErrataHandler();
     private User user;
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         user = new UserTestUtils.UserBuilder().orgId(admin.getOrg().getId()).build();
     }
 
@@ -118,7 +120,7 @@ public class ErrataHandlerTest extends BaseHandlerTestCase {
         // clone a channel with its errata, and the errata's packages are EMPTY
         Errata emptyErrata = ErrataFactoryTest.createTestErrata(admin.getOrg().getId());
 
-        emptyErrata.setPackages(new HashSet<>());
+        emptyErrata.clearPackages();
         ErrataFactory.save(emptyErrata);
 
         foundErrata = ErrataFactory.lookupById(emptyErrata.getId());
@@ -484,7 +486,7 @@ public class ErrataHandlerTest extends BaseHandlerTestCase {
 
         //unique errata for user's org. Applicable to one user channel
         Channel channel1 = ChannelFactoryTest.createTestChannel(admin);
-        userErrata.addChannel(channel1);
+        channel1.addErrata(userErrata);
 
         ErrataFactory.save(userErrata);
 
@@ -502,7 +504,7 @@ public class ErrataHandlerTest extends BaseHandlerTestCase {
         Errata vendorErrata = ErrataFactoryTest.createTestErrata(null, Optional.of(userErrata.getAdvisory()));
 
         Channel channel2 = ChannelFactoryTest.createTestChannel(admin);
-        vendorErrata.addChannel(channel2);
+        channel2.addErrata(vendorErrata);
 
         ErrataFactory.save(vendorErrata);
 
@@ -819,7 +821,7 @@ public class ErrataHandlerTest extends BaseHandlerTestCase {
         Map<String, Object> errataInfo = new HashMap<>();
 
 
-        String advisoryName = RandomStringUtils.randomAscii(101);
+        String advisoryName = RandomStringUtils.randomAscii(151);
         populateErrataInfo(errataInfo);
         errataInfo.put("advisory_name", advisoryName);
 
@@ -915,6 +917,29 @@ public class ErrataHandlerTest extends BaseHandlerTestCase {
         channel.setOrg(admin.getOrg());
         List<String> channels = List.of(channel.getLabel());
         Errata published = handler.publish(admin, e.getAdvisoryName(), channels);
+
+        assertEquals(e.getAdvisory(), published.getAdvisory());
+    }
+
+    @Test
+    public void publishCanUpdateExistingErrata() throws Exception {
+        Errata e = ErrataFactoryTest.createTestErrata(admin.getOrg().getId());
+
+        Channel channel = ChannelFactoryTest.createBaseChannel(admin);
+        String channelLabel = channel.getLabel();
+        channel.setOrg(admin.getOrg());
+        channel.addPackages(e.getPackages());
+        ChannelFactory.save(channel);
+
+        TestUtils.flushAndClearSession();
+
+        // Publish the first time to create it
+        handler.publish(admin, e.getAdvisoryName(), List.of(channelLabel));
+
+        TestUtils.flushAndClearSession();
+
+        // Publish a second time to trigger the update code path
+        Errata published = handler.publish(admin, e.getAdvisoryName(), List.of(channelLabel));
 
         assertEquals(e.getAdvisory(), published.getAdvisory());
     }

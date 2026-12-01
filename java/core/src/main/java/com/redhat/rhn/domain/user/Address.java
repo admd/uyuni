@@ -9,6 +9,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -20,16 +22,10 @@ import java.io.Serializable;
 import java.util.Date;
 
 /**
- * Class Address that reflects the DB representation of WEB_USER_SITE_INFO
- * and ancillary tables.
+ * Class Address that reflects the DB representation of WEB_USER_SITE_INFO.
  * DB table: WEB_USER_SITE_INFO
  */
 public interface Address extends Serializable {
-
-    /**
-    * Public string representing the marketing type of address
-    */
-    String TYPE_MARKETING = "M";
 
     /**
      * Getter for id
@@ -135,22 +131,15 @@ public interface Address extends Serializable {
 
     /**
      * Getter for isPoBox
-     * @return isPoBox
+     * @return true if this is a PO Box address
      */
-    String getIsPoBox();
+    boolean isPoBox();
 
     /**
      * Setter for isPoBox
-     * @param isPoBoxIn New value for isPoBox
+     * @param isPoBoxIn true if this is a PO Box address
      */
-    void setIsPoBox(String isPoBoxIn);
-
-    /**
-     * Getter for type
-     * @return Type
-     */
-    String getType();
-
+    void setIsPoBox(boolean isPoBoxIn);
 
     /**
      * Getter for created

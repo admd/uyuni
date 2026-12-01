@@ -9,6 +9,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -74,10 +76,8 @@ public class AccessTest extends BaseTestCaseWithUser {
             new SystemUnentitler(saltApi), new SystemEntitler(saltApi)
     );
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
         acl = new Acl();
         acl.registerHandler(new Access());
     }
@@ -180,7 +180,7 @@ public class AccessTest extends BaseTestCaseWithUser {
     public void testUserCanManageChannelAcl() {
         Map<String, Object> context = new HashMap<>();
         User user =  UserTestUtils.createUser(this);
-        user.addToGroup(AccessGroupFactory.CHANNEL_ADMIN);
+        user.addToGroup(AccessGroupFactory.getChannelAdmin());
         context.put("user", user);
         boolean rc = acl.evalAcl(context, "user_can_manage_channels()");
         assertTrue(rc);
@@ -289,7 +289,7 @@ public class AccessTest extends BaseTestCaseWithUser {
 
         // Check with a minion system with bootstrap entitlement
         SystemManager.addMinionInfoToServer(s.getId(), "testMid");
-        s = TestUtils.saveAndReload(s);
+        TestUtils.saveAndReload(s); //reassign variable if still needed
 
         assertTrue(acl.evalAcl(context, "system_is_bootstrap_minion_server()"));
 
@@ -328,7 +328,7 @@ public class AccessTest extends BaseTestCaseWithUser {
             Map<String, Object> context = new HashMap<>();
             User user =  UserTestUtils.createUser(this);
             context.put("user", user);
-            user.addToGroup(AccessGroupFactory.CHANNEL_ADMIN);
+            user.addToGroup(AccessGroupFactory.getChannelAdmin());
 
             Channel chan = ChannelFactoryTest.createBaseChannel(user);
             assertTrue(acl.evalAcl(context, "can_access_channel(" + chan.getId() + ")"));
@@ -344,7 +344,7 @@ public class AccessTest extends BaseTestCaseWithUser {
         User user = UserTestUtils.createUser(this);
         context.put("user", user);
 
-        user.addToGroup(AccessGroupFactory.CHANNEL_ADMIN);
+        user.addToGroup(AccessGroupFactory.getChannelAdmin());
         Channel chan = null;
 
         try {

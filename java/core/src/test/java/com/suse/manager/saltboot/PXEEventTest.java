@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -26,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.redhat.rhn.domain.kickstart.KickstartTestUtils;
 import com.redhat.rhn.domain.org.CustomDataKey;
 import com.redhat.rhn.domain.org.OrgFactory;
 import com.redhat.rhn.domain.server.CustomDataValue;
@@ -67,10 +70,10 @@ public class PXEEventTest extends JMockBaseTestCaseWithUser {
     private static final String MAC_ADDRESS = "00:11:22:33:44:55";
 
 
-    @Override
     @BeforeEach
     public void setUp() throws Exception {
-        super.setUp();
+        KickstartTestUtils.setupTestConfiguration(user);
+
         setImposteriser(ByteBuddyClassImposteriser.INSTANCE);
         cobblerMock = new MockConnection("http://localhost", "token");
 
@@ -93,10 +96,8 @@ public class PXEEventTest extends JMockBaseTestCaseWithUser {
         profile.save();
     }
 
-    @Override
-    @AfterEach
+        @AfterEach
     public void tearDown() throws Exception {
-        super.tearDown();
         MockConnection.clear();
     }
 

@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import { type FC, type ReactNode, useState } from "react";
 
 import { ChannelTreeType } from "core/channels/type/channels.type";
@@ -56,7 +62,12 @@ export const SSMProductMigration: FC<Props> = ({
   const [allowVendorChange, setAllowVendorChange] = useState(false);
   const [migrationOutcomeMessage, setMigrationOutcomeMessage] = useState<MessageType[]>([]);
 
-  async function performMigration(dryRun: boolean, earliest: moment.Moment, actionChain?: ActionChain): Promise<void> {
+  async function performMigration(
+    dryRun: boolean,
+    earliest: moment.Moment,
+    actionChain?: ActionChain,
+    actionDescription?: string
+  ): Promise<void> {
     if (selectedTarget === undefined || selectedChannelTree === undefined) {
       throw new Error("Illegal state: performMigration called with selectedTarget or selectedChannelTree undefined");
     }
@@ -69,6 +80,7 @@ export const SSMProductMigration: FC<Props> = ({
         allowVendorChange: allowVendorChange,
         earliest: earliest,
         actionChain: actionChain ? actionChain.text : null,
+        actionDescription: actionDescription,
         dryRun: dryRun,
       };
 
@@ -114,7 +126,6 @@ export const SSMProductMigration: FC<Props> = ({
   function renderProductDetails(system: MigrationSystemData): ReactNode {
     return (
       <LinkButton
-        className={system.installedProduct !== null ? "btn-link" : "btn-link disabled"}
         icon="fa-1-5x fa-list"
         title={t("Show product details")}
         handler={() => setInstalledProductData(system)}
@@ -144,7 +155,7 @@ export const SSMProductMigration: FC<Props> = ({
         {system.reason ?? t("The products installed on this system can be migrated.")}
         {system.details !== null && (
           <LinkButton
-            className="btn-link px-2 py-0"
+            className="px-2 py-0"
             handler={() => setStatusDetailsData(system)}
             text={"[" + t("show details") + "]"}
           />

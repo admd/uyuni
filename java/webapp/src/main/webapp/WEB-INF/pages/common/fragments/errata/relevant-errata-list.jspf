@@ -1,10 +1,17 @@
+<%--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
 <rl:listset name="groupSet" legend="errata">
     <rhn:csrf />
     <div class="spacewalk-section-toolbar">
         <div class="action-button-wrapper">
             <rl:csv
                 name="errataList"
-                exportColumns="errataAdvisoryType,advisoryName,advisorySynopsis,affectedSystemCount,updateDate"
+                exportColumns="${errataExportColumns}"
                 header="${system.name}"/>
         </div>
     </div>

@@ -1,4 +1,25 @@
 -------------------------------------------------------------------
+Tue Nov 24 14:28:21 CET 2026 - antonio.garofalo@suse.com
+
+- version 5.3.3-0
+  * Introduce handling of license handling using reuse
+
+-------------------------------------------------------------------
+Wed Oct 07 18:34:16 CEST 2026 - marina.latini@suse.com
+
+- version 5.3.2-0
+  * Align the pom files after 'com.ongres.scram:client/common' have
+    been renamed to 'com.ongres.scram:scram-client/scram-common'
+
+-------------------------------------------------------------------
+Wed Aug 05 13:50:44 CEST 2026 - antonio.garofalo@suse.com
+
+- version 5.3.1-0
+  * Ensure the certs directory is always created
+  * Allow pvattest module to be built on s390x
+  * Bump to version 5.3.0
+
+-------------------------------------------------------------------
 Fri May 22 11:46:48 CEST 2026 - michael.calmer@suse.com
 
 - version 5.2.6-0

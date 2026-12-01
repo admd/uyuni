@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2015--2025 SUSE LLC
+ * Copyright (c) 2015--2026 SUSE LLC
  *
  * This software is licensed to you under the GNU General Public License,
  * version 2 (GPLv2). There is NO WARRANTY for this software, express or
@@ -7,6 +7,8 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 package com.suse.manager.reactor.messaging;
 
@@ -21,10 +23,6 @@ import com.redhat.rhn.common.messaging.EventMessage;
 import com.redhat.rhn.common.messaging.MessageAction;
 import com.redhat.rhn.common.messaging.MessageQueue;
 import com.redhat.rhn.common.util.StringUtil;
-import com.redhat.rhn.domain.action.ActionFactory;
-import com.redhat.rhn.domain.action.dup.DistUpgradeAction;
-import com.redhat.rhn.domain.action.dup.DistUpgradeActionDetails;
-import com.redhat.rhn.domain.action.server.ServerAction;
 import com.redhat.rhn.domain.notification.NotificationMessage;
 import com.redhat.rhn.domain.notification.UserNotificationFactory;
 import com.redhat.rhn.domain.notification.types.OnboardingFailed;
@@ -54,6 +52,7 @@ import com.redhat.rhn.manager.system.entitling.SystemUnentitler;
 import com.redhat.rhn.taskomatic.TaskomaticApiException;
 
 import com.suse.cloud.CloudPaygManager;
+import com.suse.manager.action.TransactionalActionManager;
 import com.suse.manager.attestation.AttestationManager;
 import com.suse.manager.model.attestation.ServerCoCoAttestationConfig;
 import com.suse.manager.reactor.utils.ValueMap;
@@ -143,7 +142,8 @@ public class RegisterMinionEventMessageAction implements MessageAction {
         RegisterMinionEventMessage registerMinionEventMessage = ((RegisterMinionEventMessage) msg);
         Optional<MinionStartupGrains> startupGrainsOpt = Opt.or(registerMinionEventMessage.getMinionStartupGrains(),
                 () -> saltApi.getGrains(registerMinionEventMessage.getMinionId(),
-                        new TypeToken<MinionStartupGrains>() { }, "machine_id", "saltboot_initrd", "susemanager"));
+                        new TypeToken<MinionStartupGrains>() { },
+                        "machine_id", "saltboot_initrd", "susemanager", "boot_time"));
         registerMinion(registerMinionEventMessage.getMinionId(), false, empty(), empty(), empty(),  startupGrainsOpt);
     }
 
@@ -160,7 +160,7 @@ public class RegisterMinionEventMessageAction implements MessageAction {
                                   Optional<String> activationKeyOverride) {
         Optional<MinionStartupGrains> startupGrainsOpt = saltApi.getGrains(minionId,
                 new TypeToken<>() {
-                }, "machine_id", "saltboot_initrd", "susemanager");
+                }, "machine_id", "saltboot_initrd", "susemanager", "boot_time");
         registerMinion(minionId, true, of(sshPushPort), proxyId, activationKeyOverride, startupGrainsOpt);
     }
 
@@ -180,6 +180,7 @@ public class RegisterMinionEventMessageAction implements MessageAction {
                     StringUtil.sanitizeLogInput(minionId)),
             grains-> {
                 boolean saltbootInitrd = grains.getSaltbootInitrd();
+                Optional<Long> bootTime = grains.getBootTime();
                 Optional<String> mkey = grains.getSuseManagerGrain()
                         .flatMap(MinionStartupGrains.SuseManagerGrain::getManagementKey);
                 Optional<ActivationKey> managementKey =
@@ -191,7 +192,7 @@ public class RegisterMinionEventMessageAction implements MessageAction {
                 Opt.consume(machineIdOpt,
                     ()-> LOG.error("Aborting: cannot find machine id for minion: {}", minionId),
                     machineId -> registerMinion(minionId, isSaltSSH, sshPort, proxyId, activationKeyOverride,
-                            validReactivationKey, machineId, saltbootInitrd));
+                            validReactivationKey, machineId, saltbootInitrd, bootTime));
             });
     }
 
@@ -227,7 +228,8 @@ public class RegisterMinionEventMessageAction implements MessageAction {
      */
     private void registerMinion(String minionId, boolean isSaltSSH, Optional<Integer> sshPort,
                                 Optional<Long> saltSSHProxyId, Optional<String> actKeyOverride,
-                                Optional<String> reActivationKey, String machineId, boolean saltbootInitrd) {
+                                Optional<String> reActivationKey, String machineId, boolean saltbootInitrd,
+                                Optional<Long> bootTime) {
         Opt.consume(reActivationKey,
             //Case A: Registration
             () -> Opt.consume(ServerFactory.findByMachineId(machineId),
@@ -244,7 +246,7 @@ public class RegisterMinionEventMessageAction implements MessageAction {
                                     "machine-id ( %s vs. %s). Updating existing system with System ID: %s",
                                     minionId, machineId, minionServer.getMachineId(), minionServer.getId()));
                             updateAlreadyRegisteredInfo(minionId, machineId, minionServer);
-                            applyMinionStartStates(minionId, minionServer, saltbootInitrd);
+                            applyMinionStartStates(minionId, minionServer, saltbootInitrd, bootTime);
                         }),
                 server -> Opt.consume(MinionServerFactory.findByMinionId(minionId),
                         () -> {
@@ -257,14 +259,13 @@ public class RegisterMinionEventMessageAction implements MessageAction {
                                 },
                                 registeredMinion -> {
                                     updateAlreadyRegisteredInfo(minionId, machineId, registeredMinion);
-                                    applyMinionStartStates(minionId, registeredMinion, saltbootInitrd);
+                                    applyMinionStartStates(minionId, registeredMinion, saltbootInitrd, bootTime);
                                 });
                         },
                         minionServer -> server.asMinionServer().filter(ms -> ms.equals(minionServer)).ifPresentOrElse(
                                 serverAsMinion -> {
-                                    // Case 2.2a - minion_id and machine-id are the same
-                                    updateAlreadyRegisteredInfo(minionId, machineId, minionServer);
-                                    applyMinionStartStates(minionId, minionServer, saltbootInitrd);
+                                    // Case 2.2a - minion_id and machine-id are the same. Just apply start states
+                                    applyMinionStartStates(minionId, minionServer, saltbootInitrd, bootTime);
                                 },
                                 () -> {
                                     // Case 2.2b - Cleanup missing - salt DB got out of sync with Uyuni DB
@@ -312,12 +313,15 @@ public class RegisterMinionEventMessageAction implements MessageAction {
     }
 
     /**
-     * Apply the states needed for regular start of an already registered minion
-     * @param minionId
-     * @param registeredMinion
-     * @param saltbootInitrd
+     * Apply the states needed for regular start of an already registered minion.
+     *
+     * @param minionId minion id
+     * @param registeredMinion registered minion
+     * @param saltbootInitrd true when saltboot initrd grain is set
+     * @param bootTime boot time reported by the minion, in seconds since epoch
      */
-    private void applyMinionStartStates(String minionId, MinionServer registeredMinion, boolean saltbootInitrd) {
+    private void applyMinionStartStates(String minionId, MinionServer registeredMinion,
+                                        boolean saltbootInitrd, Optional<Long> bootTime) {
         if (saltbootInitrd) {
             // if we have the "saltboot_initrd" grain we want to re-deploy an image via saltboot,
             LOG.info("Applying saltboot for minion {}", minionId);
@@ -331,8 +335,9 @@ public class RegisterMinionEventMessageAction implements MessageAction {
             saltApi.updateSystemInfo(minionTarget);
             scheduleCoCoAttestation(registeredMinion);
             schedulePackageListRefresh(registeredMinion);
+            TransactionalActionManager.resumePendingRebootActionsIfNeeded(registeredMinion, bootTime);
             // Check for pending SLES 16 migration verification
-            scheduleSLES16VerificationIfNeeded(registeredMinion);
+            RegistrationUtils.scheduleSLES16VerificationIfNeeded(registeredMinion);
         }
     }
 
@@ -369,7 +374,7 @@ public class RegisterMinionEventMessageAction implements MessageAction {
      * @param minion the minion
      */
     private void schedulePackageListRefresh(MinionServer minion) {
-        if (!minion.doesOsSupportsTransactionalUpdate()) {
+        if (!minion.isTransactionalUpdate()) {
             // no package list refresh wanted on startup
             return;
         }
@@ -387,62 +392,6 @@ public class RegisterMinionEventMessageAction implements MessageAction {
     }
 
     /**
-     * Trigger SLES 16 post-migration verification if a qualifying migration is pending.
-     * This runs automatically when a minion reconnects. The 'sles16_verify' state
-     * independently checks for the presence of the migration marker file.
-     * @param minion the minion server instance
-     */
-    private void scheduleSLES16VerificationIfNeeded(MinionServer minion) {
-        // Find the specific migration action that triggered this flow
-        Optional<ServerAction> sles16MigrationAction = ActionFactory
-                .listServerActionsForServer(minion, ActionFactory.ALL_PENDING_STATUSES)
-                .stream()
-                .filter(sa -> isSles15To16Migration(sa, minion))
-                .findFirst();
-
-        if (sles16MigrationAction.isEmpty()) {
-            LOG.debug("No pending SLES 15 -> 16 DistUpgradeAction for minion {}, skipping verify.",
-                      minion.getMinionId());
-            return;
-        }
-
-        ServerAction action = sles16MigrationAction.get();
-        Long parentActionId = action.getParentAction().getId();
-
-        try {
-            LOG.info("SLES 16: Minion {} reconnected. Scheduling verification for action: {}",
-                     minion.getMinionId(), parentActionId);
-
-            // This publishes a Salt event to run the verification SLS
-            MessageQueue.publish(new ApplyStatesEventMessage(
-                minion.getId(),
-                false,
-                ApplyStatesEventMessage.DISTUPGRADE_SLES16_VERIFY
-            ));
-        }
-        catch (Exception e) {
-            LOG.error("SLES 16: Failed to schedule verification for minion: {} (Action: {})",
-                      minion.getMinionId(), parentActionId, e);
-        }
-    }
-
-    /**
-     * Determines if a ServerAction represents a cross-major migration from SLES 15 to SLES 16.
-     * This specific path requires the 'reboot-to-live' verification flow.
-     *
-     * @param sa the server action to check
-     * @param minion the minion to check
-     * @return true if the server action is a pending SLES 15 -> SLES 16 migration for the given minion
-     */
-    private boolean isSles15To16Migration(ServerAction sa, MinionServer minion) {
-        if (sa.getParentAction() instanceof DistUpgradeAction dup) {
-            DistUpgradeActionDetails details = dup.getDetails(minion.getId());
-            return (details != null) && details.isSles15To16Migration();
-        }
-        return false;
-    }
-
-    /**
      * Reactivate the system
      * @param minionId minion id of the minion
      * @param machineId machine_id of the minion
@@ -451,12 +400,17 @@ public class RegisterMinionEventMessageAction implements MessageAction {
     private void reactivateSystem(String minionId, String machineId, String reActivationKey) {
         // The machine id may have changed, but we know from the reactivation key
         // which system should become this one
-        of(ActivationKeyFactory.lookupByKey(reActivationKey))
-                .flatMap(ak -> ak.getServer().asMinionServer())
-                .ifPresent(minion -> {
-                    minion.setMachineId(machineId);
-                    minion.setMinionId(minionId);
-        });
+        Optional<ActivationKey> akOpt = of(ActivationKeyFactory.lookupByKey(reActivationKey));
+        LOG.debug("Reactivate '{}' with key id '{}'", minionId,
+                akOpt.map(ActivationKey::getId).orElse(0L));
+        akOpt.flatMap(ak -> ak.getServer().asMinionServer())
+                .ifPresentOrElse(minion -> {
+                            minion.setMachineId(machineId);
+                            minion.setMinionId(minionId);
+                        },
+                        () -> LOG.warn("Reactivation key with id '{}' did not point to a minion",
+                                akOpt.map(ActivationKey::getId).orElse(0L))
+                );
     }
 
     private void setMinionName(String minionId, MinionServer minion, Optional<ValueMap> grains) {
@@ -483,8 +437,11 @@ public class RegisterMinionEventMessageAction implements MessageAction {
             LOG.warn("Minion '{}' already registered, updating profile to '{}' [{}]", oldMinionId, minionId,
                     registeredMinion.getMachineId());
 
-            Optional<ValueMap> grainsOptional = saltApi.getSystemInfoFull(minionId).map(SystemInfo::getGrains);
+            Optional<SystemInfo> systemInfoOptional = saltApi.getSystemInfoFull(minionId);
+            Optional<ValueMap> grainsOptional = systemInfoOptional.map(SystemInfo::getGrains);
             setMinionName(minionId, registeredMinion, grainsOptional);
+            systemInfoOptional.map(SystemInfo::getTransactional)
+                    .ifPresent(registeredMinion::updateTransactionalMode);
 
             registeredMinion.setMinionId(minionId);
             ServerFactory.save(registeredMinion);
@@ -614,6 +571,9 @@ public class RegisterMinionEventMessageAction implements MessageAction {
                                 "existing server organization. " + ignoreAKMessage);
             }
 
+            LOG.info("Register '{}' to Org '{}' with activation key id '{}'. SSH: {} saltboot: {}", minionId,
+                    org.getName(), activationKey.map(ActivationKey::getId).orElse(0L), isSaltSSH, saltbootInitrd);
+
             // Set creator to the user who accepted the key if available
             minion.setCreator(creator.orElse(null));
 
@@ -656,6 +616,7 @@ public class RegisterMinionEventMessageAction implements MessageAction {
             }
             minion.updateServerInfo();
             mapHardwareGrains(minion, grains);
+            minion.updateTransactionalMode(systemInfo.getTransactional());
             ServerFactory.save(minion);
 
             if (isSaltSSH) {
@@ -904,18 +865,14 @@ public class RegisterMinionEventMessageAction implements MessageAction {
 
                 // Remove relations to previously used activation keys
                 List<ActivationKey> keys = ActivationKeyFactory.lookupByActivatedServer(minion);
-                keys.forEach(key -> {
-                    Set<Server> activatedServers = key.getToken().getActivatedServers();
-                    activatedServers.remove(minion);
-                });
+                keys.forEach(key -> ActivationKeyFactory.removeActivatedServer(key, minion));
 
                 // add reactivation event to server history
                 ServerHistoryEvent historyEvent = new ServerHistoryEvent();
                 historyEvent.setCreated(new Date());
                 historyEvent.setServer(minion);
                 historyEvent.setSummary("Server reactivated as Salt minion");
-                historyEvent.setDetails(
-                        "System type was changed from Management to Salt");
+                historyEvent.setDetails("System type was changed from Management to Salt");
                 minion.getHistory().add(historyEvent);
 
                 SystemManager.updateSystemOverview(minion.getId());

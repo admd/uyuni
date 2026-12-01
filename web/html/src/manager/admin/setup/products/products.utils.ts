@@ -1,3 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SUSE LLC
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+
 import _isEmpty from "lodash/isEmpty";
 
 function checkExtension(extension: any, criteria: string) {
@@ -21,4 +27,8 @@ export function searchCriteriaInExtension(baseExtension: any, criteria?: string)
     return extensionRecursiveIterator(baseExtension, criteria);
   }
   return true;
+}
+
+export function isProductRequestCancellation(error: JQueryXHR | Error | undefined): error is undefined {
+  return error === undefined;
 }

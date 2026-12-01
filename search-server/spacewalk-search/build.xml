@@ -1,3 +1,10 @@
+<!--
+SPDX-FileCopyrightText: Red Hat, Inc.
+SPDX-FileCopyrightText: 2026 SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+-->
+
 <project name="search-server" basedir="." default="all">
     <condition property="java_libdir" value="${JAVA_LIBDIR}" else="/usr/share/java">
       <isset property="JAVA_LIBDIR"/>
@@ -116,12 +123,13 @@
         <mkdir dir="${java.lib.dir}" />
     </target>
 
-    <target name="clean">
+    <target name="clean" description="clean project">
         <delete dir="${build.dir}" />
         <delete dir="${build.instrument.dir}" />
         <delete dir="${dist.dir}" />
         <delete dir="${java.lib.dir}" />
         <delete dir="${report.dir}" />
+        <delete dir="${basedir}/buildconf/repository/suse" />
         <delete file="coverage.ec" />
         <delete file="rhn_search_daemon.log" />
     </target>

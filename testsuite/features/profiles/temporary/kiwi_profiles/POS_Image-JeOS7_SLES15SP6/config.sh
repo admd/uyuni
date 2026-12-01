@@ -1,27 +1,8 @@
 #!/bin/bash
-# Copyright (c) 2019-2025 SUSE LLC
+
+# SPDX-FileCopyrightText: 2019-2026 SUSE LLC
 #
-# Permission is hereby granted, free of charge, to any person obtaining a copy
-# of this software and associated documentation files (the "Software"), to deal
-# in the Software without restriction, including without limitation the rights
-# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-# copies of the Software, and to permit persons to whom the Software is
-# furnished to do so, subject to the following conditions:
-#
-# The above copyright notice and this permission notice shall be included in
-# all copies or substantial portions of the Software.
-#
-# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-# SOFTWARE.
-#
-#======================================
-# Functions...
-#--------------------------------------
+# SPDX-License-Identifier: MIT
 test -f /.kconfig && . /.kconfig
 test -f /.profile && . /.profile
 
@@ -87,6 +68,10 @@ chkconfig sshd on
 echo '** Update sysconfig entries...'
 
 baseUpdateSysConfig /etc/sysconfig/network/dhcp DHCLIENT_SET_HOSTNAME yes
+# wicked defaults to RFC 4361 (DUID-based) client-ids since SLE15, which don't match
+# the branch DHCP server's MAC-based static reservations, so the terminal gets a
+# dynamic lease with no hostname instead of its reserved one
+baseUpdateSysConfig /etc/sysconfig/network/dhcp DHCLIENT_CREATE_CID rfc2132
 
 # Enable firewalld
 chkconfig firewalld on

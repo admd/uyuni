@@ -1,5 +1,5 @@
 # Copyright (c) 2015-2026 SUSE LLC
-# Licensed under the terms of the MIT license.
+# SPDX-License-Identifier: MIT
 
 ### This file contains the definitions for all steps concerning the API.
 
@@ -35,9 +35,9 @@ When(/^I delete all the imported terminals$/) do
   end
 end
 
-When(/^I delete "([^"]*)" system using the api$/) do |host|
+When(/^I delete "([^"]*)" system using the api(?: from "([^"]*)")?$/) do |host, mgr_server|
   system_name = get_system_name(host)
-  $api_test.system.delete_systems_by_name([system_name])
+  (mgr_server ? api_client_for(mgr_server) : $api_test).system.delete_systems_by_name([system_name])
 end
 
 Given(/^I want to operate on this "([^"]*)"$/) do |host|
@@ -130,6 +130,10 @@ Then(/^I should get at least user "([^"]*)"$/) do |user|
   assert_includes(@users.map { |u| u['login'] }, user)
 end
 
+Then(/^the user "([^"]*)" should not be present$/) do |user|
+  raise ScriptError, "The user #{user} is present" if $api_test.user.exists?(user)
+end
+
 When(/^I call user\.list_roles\(\) on user "([^"]*)"$/) do |user|
   @roles = $api_test.user.list_roles(user)
 end
@@ -158,11 +162,52 @@ When(/^I delete user "([^"]*)"$/) do |user|
   $api_test.user.delete(user)
 end
 
-When(/^I make sure "([^"]*)" is not present$/) do |user|
-  $api_test.user.list_users
-           .map { |u| u['login'] }
-           .select { |l| l == user }
-           .each { $api_test.user.delete(user) }
+# admin.gpg namespace
+
+# Return a canonical fingerprint string for comparisons and API calls.
+def normalized_gpg_fingerprint(fingerprint)
+  fingerprint.delete(' ').upcase
+end
+
+# Find an uploaded GPG key by fingerprint, ignoring spaces and case.
+def find_gpg_key(fingerprint)
+  expected = normalized_gpg_fingerprint(fingerprint)
+  $api_test.admin.gpg.list_keys.find do |key|
+    normalized_gpg_fingerprint(key['fingerprint']).casecmp(expected).zero?
+  end
+end
+
+When(/^I upload the GPG key "([^"]*)" via API$/) do |filename|
+  key_path = File.expand_path("../upload_files/#{filename}", __dir__)
+  assert_equal(1, $api_test.admin.gpg.upload_key(File.read(key_path)))
+end
+
+When(/^I make sure the GPG key with fingerprint "([^"]*)" is not present via API$/) do |fingerprint|
+  key = find_gpg_key(fingerprint)
+  assert_equal(1, $api_test.admin.gpg.remove_key(normalized_gpg_fingerprint(fingerprint))) unless key.nil?
+end
+
+When(/^I remove the GPG key with fingerprint "([^"]*)" via API$/) do |fingerprint|
+  assert_equal(1, $api_test.admin.gpg.remove_key(normalized_gpg_fingerprint(fingerprint)))
+end
+
+Then(/^I should see GPG key fingerprint "([^"]*)" via API$/) do |fingerprint|
+  @gpg_key = find_gpg_key(fingerprint)
+  refute_nil(@gpg_key)
+end
+
+Then(/^I should not see GPG key fingerprint "([^"]*)" via API$/) do |fingerprint|
+  assert_nil(find_gpg_key(fingerprint))
+end
+
+Then(/^the GPG key fingerprint "([^"]*)" should have user name "([^"]*)" via API$/) do |fingerprint, name|
+  key = find_gpg_key(fingerprint)
+  refute_nil(key)
+  assert_includes(key['names'], name)
+end
+
+Given(/^the user "([^"]*)" does not exist$/) do |user|
+  $api_test.user.remove_if_present(user)
 end
 
 When(/^I call user\.remove_role\(\) on "([^"]*)" with the role "([^"]*)"$/) do |luser, rolename|
@@ -170,9 +215,8 @@ When(/^I call user\.remove_role\(\) on "([^"]*)" with the role "([^"]*)"$/) do |
 end
 
 Given(/^I create a user with name "([^"]*)" and password "([^"]*)"(?: with roles "([^"]*)")?/) do |user, password, roles_string|
-  $current_user = user
-  $current_password = password
-  next if $api_test.user.list_users.to_s.include? user
+  Credentials.login_as(user, password)
+  next if $api_test.user.exists?(user)
 
   begin
     $api_test.user.create(user, password, user, user, 'galaxy-noise@localhost')
@@ -199,11 +243,97 @@ Given(/^I create a user with name "([^"]*)" and password "([^"]*)"(?: with roles
   end
 end
 
+# access namespace
+
+# access.* calls authenticate as the last identity logged into the web UI: log in as admin first.
+Given(/^the access group "([^"]*)" does not exist$/) do |label|
+  $api_test.access.remove_role_if_present(label)
+end
+
+When(/^I delete the access group "([^"]*)"$/) do |label|
+  raise ScriptError, "The access group #{label} could not be deleted" unless $api_test.access.delete_role(label) == 1
+end
+
+Then(/^the access group "([^"]*)" should be present$/) do |label|
+  raise ScriptError, "The access group #{label} is not present" unless $api_test.access.role_present?(label)
+end
+
+Then(/^the access group "([^"]*)" should not be present$/) do |label|
+  raise ScriptError, "The access group #{label} is present" if $api_test.access.role_present?(label)
+end
+
+When(/^I call access\.create_role\(\) with label "([^"]*)"(?: copying the permissions of ((?:"[^"]*"(?: and )?)+))?$/) do |label, sources|
+  role = $api_test.access.create_role(label, "QE RBAC #{label}", sources.to_s.scan(/"([^"]*)"/).flatten)
+  raise ScriptError, "The access group #{label} was created as #{role['label']}" unless role['label'] == label
+end
+
+When(/^I call access\.list_namespaces\(\)$/) do
+  @permissions = $api_test.access.list_namespaces
+end
+
+When(/^I call access\.list_permissions\(\) on "([^"]*)"$/) do |label|
+  @permissions = $api_test.access.list_permissions(label)
+end
+
+When(/^I call user\.list_permissions\(\) on user "([^"]*)"$/) do |user|
+  @permissions = $api_test.user.list_permissions(user)
+end
+
+When(/^I call access\.grant_access\(\) on "([^"]*)" with namespace "([^"]*)" and mode "([RW])"$/) do |label, namespace, mode|
+  raise ScriptError, "Access to #{namespace} (#{mode}) was not granted to #{label}" unless $api_test.access.grant_access(label, [namespace], [mode]) == 1
+end
+
+When(/^I call access\.revoke_access\(\) on "([^"]*)" with namespace "([^"]*)" and mode "([RW])"$/) do |label, namespace, mode|
+  raise ScriptError, "Access to #{namespace} (#{mode}) was not revoked from #{label}" unless $api_test.access.revoke_access(label, [namespace], [mode]) == 1
+end
+
+Then(/^I should get permission "([^"]*)" with mode "([RW])"$/) do |namespace, mode|
+  raise ScriptError, "Permission #{namespace} (#{mode}) not found" unless $api_test.access.permission_listed?(@permissions, namespace, mode)
+end
+
+Then(/^I should not get permission "([^"]*)" with mode "([RW])"$/) do |namespace, mode|
+  raise ScriptError, "Permission #{namespace} (#{mode}) found" if $api_test.access.permission_listed?(@permissions, namespace, mode)
+end
+
+Then(/^I should get no permissions$/) do
+  raise ScriptError, "Unexpected permissions: #{@permissions.map { |perm| perm['namespace'] }.join(', ')}" unless @permissions.empty?
+end
+
+Then(/^I should get an API fault with "([^"]*)" when I call access\.list_roles\(\)$/) do |message|
+  expect_api_fault(message, http_status: 403) { $api_test.access.list_roles }
+end
+
+Then(/^I should get an API fault with "([^"]*)" when I call access\.create_role\(\) with label "([^"]*)"$/) do |message, label|
+  expect_api_fault(message, http_status: 403) { $api_test.access.create_role(label, "QE RBAC #{label}") }
+end
+
+Then(/^I should get an API fault with "([^"]*)" when I call access\.delete_role\(\) on "([^"]*)"$/) do |message, label|
+  expect_api_fault(message) { $api_test.access.delete_role(label) }
+end
+
+Then(/^I should get an API fault with "([^"]*)" when I call access\.grant_access\(\) on "([^"]*)" with namespace "([^"]*)" and mode "([RW])"$/) do |message, label, namespace, mode|
+  expect_api_fault(message) { $api_test.access.grant_access(label, [namespace], [mode]) }
+end
+
 # channel namespace
+
+When(/^I call channel\.list_software_channels\(\)$/) do
+  @software_channels = $api_test.channel.list_software_channels
+end
+
+Then(/^I should get at least one software channel$/) do
+  raise ScriptError, 'No software channel listed' if @software_channels.empty?
+end
 
 When(/^I create a repo with label "([^"]*)" and url$/) do |label|
   url = "http://#{get_target('server').full_hostname}/pub/AnotherRepo/"
   assert($api_test.channel.software.create_repo(label, url))
+end
+
+When(/^I create a repo with label "([^"]*)" and a source URL of "([^"]*)" characters on the hub$/) do |label, length|
+  url = padded_repo_url("http://#{get_target('server').full_hostname}/pub/AnotherRepo/", length.to_i)
+  result = api_client_for('server').channel.software.create_repo(label, url)
+  raise StandardError, "Repo #{label} with a #{url.length}-character URL was not created, API returned #{result}" unless result
 end
 
 When(/^I associate repo "([^"]*)" with channel "([^"]*)"$/) do |repo_label, channel_label|
@@ -321,6 +451,10 @@ Then(/^I should get the new activation key "([^"]*)"$/) do |activation_key|
   raise ScriptError unless $api_test.activationkey.verified?(activation_key)
 end
 
+Then(/^the activation key "([^"]*)" should not exist$/) do |activation_key|
+  raise ScriptError, "Activation key #{activation_key} still exists" if $api_test.activationkey.verified?(activation_key)
+end
+
 When(/^I delete the activation key "([^"]*)"$/) do |activation_key|
   raise ScriptError unless $api_test.activationkey.delete(activation_key)
   raise ScriptError if $api_test.activationkey.verified?(activation_key)
@@ -340,65 +474,34 @@ Then(/^I get the description "([^"]*)" for the activation key "([^"]*)"$/) do |d
   raise ScriptError unless details['description'] == description
 end
 
-When(/^I create an activation key including custom channels for "([^"]*)" via API$/) do |client|
+When(/^I create an activation key including custom channels for "([^"]*)" via API(?: on (server|server2|server3|hub|peripheral1|peripheral2))?$/) do |client, host|
+  host ||= 'server'
+  api_test = api_client_for(host)
+
   # Create a key with the base channel for this client
   id = description = "#{client}_key"
-  client = 'proxy_nontransactional' if client == 'proxy' && !$is_transactional_server
-  base_channel = BASE_CHANNEL_BY_CLIENT[product][client]
-  base_channel_label = LABEL_BY_BASE_CHANNEL[product][base_channel]
-  key = $api_test.activationkey.create(id, description, base_channel_label, 100)
+  if client == 'proxy'
+    # In hub BV topologies peripheral1/peripheral2 use proxy2/proxy3, not the generic 'proxy' host.
+    proxy_host = { 'peripheral1' => 'proxy2', 'peripheral2' => 'proxy3' }.fetch(host, 'proxy')
+    client = 'proxy_nontransactional' unless host_transactional?(proxy_host)
+  end
+  client = 'server_nontransactional' if client == 'server' && !host_transactional?(host)
+  base_channel_label = LABEL_BY_BASE_CHANNEL[product][BASE_CHANNEL_BY_CLIENT[product][BOOTSTRAP_CLIENT_BY_CLIENT.fetch(client, client)]]
+
+  key = api_test.activationkey.create(id, description, base_channel_label, 100)
   raise StandardError, 'Error creating activation key via the API' if key.nil?
 
-  $stdout.puts "Activation key #{key} created" unless key.nil?
+  $stdout.puts "Activation key #{key} created"
+  contact_method = client.include?('sshminion') ? 'ssh-push' : 'default'
+  success = api_test.activationkey.details_set?(key, description, base_channel_label, 100, contact_method)
+  raise 'Failed to set activation key details' unless success
 
-  is_ssh_minion = client.include? 'ssh_minion'
-  $api_test.activationkey.details_set?(key, description, base_channel_label, 100, is_ssh_minion ? 'ssh-push' : 'default')
-  entitlements = client.include?('buildhost') ? ['osimage_build_host'] : ''
-  $api_test.activationkey.set_entitlement(key, entitlements) unless entitlements.empty?
+  api_test.activationkey.set_entitlement(key, ['osimage_build_host']) if client.include?('buildhost')
 
-  # Get the list of child channels for this base channel
-  child_channels = $api_test.channel.software.list_child_channels(base_channel_label)
-
-  # Define which clients trigger which exclusions
-  channel_filters = {
-    /sle15sp6|slemicro55/ => %w[
-      suse-manager-proxy
-      suse-manager-retail-branch-server
-      suse-manager-server
-    ],
-    /sle15sp7|slmicro6[12]/ => %w[
-      suse-multi-linux-manager-proxy
-      suse-multi-linux-manager-retail-branch-server
-      suse-multi-linux-manager-server
-    ]
-  }.freeze
-
-  # Apply the filters to don't have wrong child channels on normal minions
-  channel_filters.each do |pattern, exclusions|
-    child_channels.reject! { |channel| exclusions.any? { |ex| channel.include?(ex) } } if client.match?(pattern)
-  end
-
-  if client.include?('proxy_nontransactional')
-    # The non-transactional proxy for 5.1 and 5.2 is based on the same HostOS SLES15 SP7
-    # we need to determine the proxy version and exclude the channels for the other proxy version.
-    version = product_version_full
-    version_to_exclude =
-      if version&.include?('5.1')
-        '5.2'
-      elsif version&.include?('5.2') || version&.include?('head')
-        '5.1'
-      else
-        nil
-      end
-
-    # Reject the channels containing the version we want to exclude
-    child_channels.reject! { |channel| channel.include?(version_to_exclude) } if version_to_exclude
-  end
-
+  # Attach the child channels appropriate for this client's role
+  child_channels = child_channels_for_activation_key(client, base_channel_label, api_test)
   $stdout.puts "Child_channels for #{key}: <#{child_channels}>"
-
-  # Add child channels to the key
-  $api_test.activationkey.add_child_channels(key, child_channels)
+  api_test.activationkey.add_child_channels(key, child_channels)
 end
 
 # actionchain namespace

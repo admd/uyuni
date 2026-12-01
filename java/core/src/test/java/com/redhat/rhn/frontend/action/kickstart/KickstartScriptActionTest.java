@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -68,14 +70,14 @@ public class KickstartScriptActionTest extends BaseKickstartEditTestCase {
         setRequestPathInfo("/kickstart/KickstartScriptCreate");
         actionPerform();
         String[] keys = {"errors.maxlength"};
-        verifyActionErrors(keys);
+        testActionHasErrors(keys);
 
         contents = RandomStringUtils.randomAscii(50000);
         addRequestParameter(KickstartScriptCreateAction.CONTENTS,
                 contents);
         actionPerform();
         String[] successkeys = {"kickstart.script.success"};
-        verifyActionMessages(successkeys);
+        testActionHasMessages(successkeys);
     }
 
     @Test
@@ -100,13 +102,13 @@ public class KickstartScriptActionTest extends BaseKickstartEditTestCase {
         setRequestPathInfo("/kickstart/KickstartScriptCreate");
         actionPerform();
         String[] keys = {"kickstart.script.success"};
-        verifyActionMessages(keys);
+        testActionHasMessages(keys);
         assertNotNull(ksdata.getScripts());
         KickstartScript ks = ksdata.getScripts().iterator().next();
         assertEquals(contents, ks.getDataContents());
         assertEquals(language, ks.getInterpreter());
         assertEquals(KickstartScript.TYPE_POST, ks.getScriptType());
-        verifyForward("success");
+        testForwardName("success");
     }
 
     @Test
@@ -144,13 +146,13 @@ public class KickstartScriptActionTest extends BaseKickstartEditTestCase {
         setRequestPathInfo("/kickstart/KickstartScriptEdit");
         actionPerform();
         String[] keys = {"kickstart.script.success"};
-        verifyActionMessages(keys);
+        testActionHasMessages(keys);
         assertNotNull(ksdata.getScripts());
         KickstartScript ks = ksdata.getScripts().iterator().next();
         assertEquals(contents, ks.getDataContents());
         assertEquals(language, ks.getInterpreter());
         assertEquals(KickstartScript.TYPE_POST, ks.getScriptType());
-        verifyForward("success");
+        testForwardName("success");
     }
 
     private static KickstartData clearScripts(KickstartData ksdataIn) {

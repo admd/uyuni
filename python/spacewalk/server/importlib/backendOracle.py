@@ -9,6 +9,8 @@
 # along with this software; if not, see
 # http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
 #
+# SPDX-License-Identifier: GPL-2.0-only
+#
 # Red Hat trademarks are not licensed under GPLv2. No permission is
 # granted to use or replicate Red Hat trademarks that are incorporated
 # in this software or its documentation.
@@ -275,10 +277,10 @@ class OracleBackend(Backend):
             "rhnErrata",
             fields={
                 "id": DBint(),
-                "advisory": DBstring(100),
+                "advisory": DBstring(150),
                 "advisory_type": DBstring(32),
                 "advisory_status": DBstring(32),
-                "advisory_name": DBstring(100),
+                "advisory_name": DBstring(150),
                 "advisory_rel": DBint(),
                 "product": DBstring(64),
                 "description": DBstring(4000),

@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -19,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.redhat.rhn.frontend.dto.PackageListItem;
 import com.redhat.rhn.frontend.dto.PackageMetadata;
+import com.redhat.rhn.frontend.dto.PackageMetadataOtherNewer;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +42,7 @@ public class PackageMetadataSerializerTest  {
         builtin = new XmlRpcSerializer();
         builtin.addCustomSerializer(new BigDecimalSerializer());
     }
+
     @Test
     public void testSerialize() throws XmlRpcException {
 
@@ -55,14 +59,14 @@ public class PackageMetadataSerializerTest  {
         otherListItem.setEvr("2.2.25-5");
 
         // Configure package metadata:
-        PackageMetadata pkgData = new PackageMetadata(systemListItem, otherListItem);
-        pkgData.setComparison(4);
+        PackageMetadata pkgData = new PackageMetadataOtherNewer(systemListItem, otherListItem, null);
+
 
         Writer output = new StringWriter();
         os.serialize(pkgData, output, builtin);
         String result = output.toString();
 
-        assertEquals(os.getSupportedClass(), PackageMetadata.class);
+        assertEquals(PackageMetadata.class, os.getSupportedClass());
 
         assertTrue(result.contains("<name>package_name_id</name>"));
         assertTrue(result.contains("<name>package_name</name>"));

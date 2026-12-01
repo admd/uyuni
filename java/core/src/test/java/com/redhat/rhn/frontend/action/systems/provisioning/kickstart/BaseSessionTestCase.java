@@ -8,6 +8,8 @@
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
  *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
  * Red Hat trademarks are not licensed under GPLv2. No permission is
  * granted to use or replicate Red Hat trademarks that are incorporated
  * in this software or its documentation.
@@ -15,8 +17,8 @@
 package com.redhat.rhn.frontend.action.systems.provisioning.kickstart;
 
 import com.redhat.rhn.domain.action.Action;
-import com.redhat.rhn.domain.action.ActionFactory;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
+import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.kickstart.KickstartData;
 import com.redhat.rhn.domain.kickstart.KickstartDataTest;
 import com.redhat.rhn.domain.kickstart.KickstartFactory;
@@ -42,10 +44,8 @@ public class BaseSessionTestCase extends RhnMockStrutsTestCase {
     /**
      * {@inheritDoc}
      */
-    @Override
     @BeforeEach
-    public void setUp() throws Exception {
-        super.setUp();
+    public void setUpBaseSessionTestCase() throws Exception {
         KickstartData k = KickstartDataTest.createKickstartWithOptions(user.getOrg());
 
         sess = KickstartSessionTest.createKickstartSession(k, user);
@@ -53,8 +53,7 @@ public class BaseSessionTestCase extends RhnMockStrutsTestCase {
         addRequestParameter(RequestContext.SID,
                 s.getId().toString());
 
-        Action a = ActionFactoryTest.createAction(user,
-                ActionFactory.TYPE_KICKSTART_INITIATE);
+        Action a = ActionFactoryTest.createAction(user, ActionTypeEnum.TYPE_KICKSTART_INITIATE);
         sess.setAction(a);
 
         sess = KickstartSessionTest.addHistory(sess);

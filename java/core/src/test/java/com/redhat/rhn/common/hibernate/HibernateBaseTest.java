@@ -7,11 +7,13 @@
  * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
  * along with this software; if not, see
  * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
  */
 package com.redhat.rhn.common.hibernate;
 
 import com.redhat.rhn.domain.TestFactory;
-import com.redhat.rhn.testing.RhnBaseTestCase;
+import com.redhat.rhn.testing.BaseTestCase;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
@@ -31,17 +33,16 @@ import java.sql.Statement;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
-abstract class HibernateBaseTest extends RhnBaseTestCase {
+abstract class HibernateBaseTest extends BaseTestCase {
     private static final Logger LOG = LogManager.getLogger(HibernateBaseTest.class);
 
-    @Override
     @BeforeEach
-    public void setUp() {
+    public void setUpHibernateBaseTest() {
         TestFactory.getSession();
     }
 
     @AfterEach
-    public void tearDown() {
+    public void tearDownHibernateBaseTest() {
         try {
             if (HibernateFactory.inTransaction()) {
                 HibernateFactory.commitTransaction();
