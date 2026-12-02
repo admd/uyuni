@@ -253,6 +253,15 @@ class ContainerRegistrySyncTest(unittest.TestCase):
         )
         self.assertEqual(2, self.mod.rhnSQL.commit.call_count)
 
+    def test_update_image_status_keeps_digest_and_size_on_failure(self):
+        # A failed sync must not erase the digest/size recorded by a previous
+        # successful sync: the SQL uses COALESCE so a NULL bind leaves the
+        # existing column value in place.
+        # pylint: disable-next=protected-access
+        statement = self.mod._UPDATE_IMAGE_STATUS.statement
+        self.assertIn("digest = COALESCE(:digest, digest)", statement)
+        self.assertIn("size_bytes = COALESCE(:size_bytes, size_bytes)", statement)
+
     def test_sync_registry_filters_by_image_ids(self):
         registry_cursor = MagicMock()
         registry_cursor.fetchone_dict.return_value = {

@@ -38,11 +38,6 @@ const messageMap = {
   not_found: t("Not found."),
 };
 
-const statusLabel = {
-  success: t("Success"),
-  failed: t("Failed"),
-};
-
 const formatSize = (bytes?: number | null) => {
   if (!bytes) {
     return "";
@@ -140,17 +135,16 @@ class ContainerRegistryView extends Component<Props, State> {
   };
 
   removeImage = (image) => {
-    return Network.post(
-      "/rhn/manager/api/admin/containerregistry/" + window.registryId + "/images/remove",
-      image
-    ).then((data) => {
-      if (data.success) {
-        this.showSuccess(t("Container image removed."));
-        this.reloadImages();
-      } else {
-        this.showErrors(data);
+    return Network.post("/rhn/manager/api/admin/containerregistry/" + window.registryId + "/images/remove", image).then(
+      (data) => {
+        if (data.success) {
+          this.showSuccess(t("Container image removed."));
+          this.reloadImages();
+        } else {
+          this.showErrors(data);
+        }
       }
-    });
+    );
   };
 
   handleSelectItems = (items) => {
@@ -186,6 +180,23 @@ class ContainerRegistryView extends Component<Props, State> {
 
   selectImage = (row) => {
     this.setState({ selectedImage: row });
+  };
+
+  renderStatus = (row) => {
+    if (row.lastSyncStatus === "success") {
+      return <i className="fa fa-check-circle text-success" data-bs-toggle="tooltip" title={t("Success")} />;
+    }
+    if (row.lastSyncStatus === "failed") {
+      return (
+        <i
+          className="fa fa-times-circle-o text-danger"
+          data-bs-toggle="tooltip"
+          data-bs-custom-class="wide-tooltip"
+          title={row.errorMessage || t("Failed")}
+        />
+      );
+    }
+    return <i className="fa fa-minus-circle text-muted" data-bs-toggle="tooltip" title={t("Never synced")} />;
   };
 
   render() {
@@ -260,12 +271,6 @@ class ContainerRegistryView extends Component<Props, State> {
             <Column columnKey="tag" comparator={Utils.sortByText} header={t("Tag")} cell={(row) => row.tag} />
             <Column columnKey="arch" comparator={Utils.sortByText} header={t("Arch")} cell={(row) => row.arch} />
             <Column
-              columnKey="lastSyncStatus"
-              comparator={Utils.sortByText}
-              header={t("Last sync status")}
-              cell={(row) => statusLabel[row.lastSyncStatus] || t("Never synced")}
-            />
-            <Column
               columnKey="lastSyncDate"
               comparator={Utils.sortByDate}
               header={t("Last sync date")}
@@ -278,7 +283,7 @@ class ContainerRegistryView extends Component<Props, State> {
               header={t("Size")}
               cell={(row) => formatSize(row.sizeBytes)}
             />
-            <Column columnKey="errorMessage" header={t("Error")} cell={(row) => row.errorMessage} />
+            <Column columnKey="status" header={t("Status")} cell={(row) => this.renderStatus(row)} />
             <Column
               columnKey="actions"
               columnClass="text-right"

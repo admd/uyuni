@@ -51,12 +51,16 @@ _QUERY_IMAGES_BY_IDS_TEMPLATE = """
        AND id IN (%s)
     """
 
+# digest/size_bytes use COALESCE: a failed sync passes None for both, and a
+# failed attempt must not erase the digest/size recorded by a previous
+# successful sync of the same image (the image mirrored then is still there,
+# untouched, since a failed copy never reaches the final destination push).
 _UPDATE_IMAGE_STATUS = rhnSQL.Statement("""
     UPDATE suseContainerRegistryImage
        SET last_sync_date = current_timestamp,
            last_sync_status = :status,
-           digest = :digest,
-           size_bytes = :size_bytes,
+           digest = COALESCE(:digest, digest),
+           size_bytes = COALESCE(:size_bytes, size_bytes),
            error_message = :error_message,
            modified = current_timestamp
      WHERE id = :id
