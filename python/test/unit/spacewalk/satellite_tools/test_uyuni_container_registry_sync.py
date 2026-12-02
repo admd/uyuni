@@ -82,8 +82,8 @@ class ContainerRegistrySyncTest(unittest.TestCase):
         self.assertIsNone(creds)
         self.mod.rhnSQL.prepare.assert_not_called()
 
-    def test_sync_mirror_success(self):
-        mirror = {"repository": "suse/kea", "tag": "3.0", "arch": "amd64"}
+    def test_sync_image_success(self):
+        image = {"repository": "suse/kea", "tag": "3.0", "arch": "amd64"}
         copy_result = Mock(returncode=0)
         inspect_result = Mock(
             returncode=0,
@@ -98,8 +98,8 @@ class ContainerRegistrySyncTest(unittest.TestCase):
         self.mod._run = Mock(side_effect=[copy_result, inspect_result])
 
         # pylint: disable-next=protected-access
-        success, digest, size_bytes, error = self.mod._sync_mirror(
-            "registry.suse.com", ("user", "pass"), "localhost:5000", mirror
+        success, digest, size_bytes, error = self.mod._sync_image(
+            "registry.suse.com", ("user", "pass"), "localhost:5000", image
         )
 
         self.assertTrue(success)
@@ -123,13 +123,13 @@ class ContainerRegistrySyncTest(unittest.TestCase):
         self.assertIn("--tls-verify=false", inspect_cmd)
         self.assertIn("docker://localhost:5000/suse/kea:3.0-amd64", inspect_cmd)
 
-    def test_sync_mirror_dest_tag_is_arch_suffixed_to_avoid_overwrite(self):
-        # Two mirror rows for the same (repository, tag) but different arch must
+    def test_sync_image_dest_tag_is_arch_suffixed_to_avoid_overwrite(self):
+        # Two image rows for the same (repository, tag) but different arch must
         # write to different destination tags, otherwise the second sync would
         # silently replace the first arch's image (skopeo --override-arch always
         # produces a single-arch image at the destination, never a merged list).
-        amd64_mirror = {"repository": "suse/kea", "tag": "latest", "arch": "amd64"}
-        arm64_mirror = {"repository": "suse/kea", "tag": "latest", "arch": "arm64"}
+        amd64_image = {"repository": "suse/kea", "tag": "latest", "arch": "amd64"}
+        arm64_image = {"repository": "suse/kea", "tag": "latest", "arch": "arm64"}
         # pylint: disable-next=protected-access
         self.mod._run = Mock(
             return_value=Mock(
@@ -139,9 +139,9 @@ class ContainerRegistrySyncTest(unittest.TestCase):
         )
 
         # pylint: disable-next=protected-access
-        self.mod._sync_mirror("registry.suse.com", None, "localhost:5000", amd64_mirror)
+        self.mod._sync_image("registry.suse.com", None, "localhost:5000", amd64_image)
         # pylint: disable-next=protected-access
-        self.mod._sync_mirror("registry.suse.com", None, "localhost:5000", arm64_mirror)
+        self.mod._sync_image("registry.suse.com", None, "localhost:5000", arm64_image)
 
         # pylint: disable-next=protected-access
         amd64_copy_cmd = self.mod._run.call_args_list[0].args[0]
@@ -160,8 +160,8 @@ class ContainerRegistrySyncTest(unittest.TestCase):
         self.assertIsNone(digest)
         self.assertIsNone(size_bytes)
 
-    def test_sync_mirror_no_credentials(self):
-        mirror = {"repository": "suse/kea", "tag": "3.0", "arch": "amd64"}
+    def test_sync_image_no_credentials(self):
+        image = {"repository": "suse/kea", "tag": "3.0", "arch": "amd64"}
         # pylint: disable-next=protected-access
         self.mod._run = Mock(
             return_value=Mock(
@@ -171,20 +171,20 @@ class ContainerRegistrySyncTest(unittest.TestCase):
         )
 
         # pylint: disable-next=protected-access
-        self.mod._sync_mirror("registry.opensuse.org", None, "localhost:5000", mirror)
+        self.mod._sync_image("registry.opensuse.org", None, "localhost:5000", image)
 
         # pylint: disable-next=protected-access
         copy_cmd = self.mod._run.call_args_list[0].args[0]
         self.assertFalse(any(arg.startswith("--src-creds") for arg in copy_cmd))
 
-    def test_sync_mirror_failure(self):
-        mirror = {"repository": "suse/kea", "tag": "3.0", "arch": "amd64"}
+    def test_sync_image_failure(self):
+        image = {"repository": "suse/kea", "tag": "3.0", "arch": "amd64"}
         # pylint: disable-next=protected-access
         self.mod._run = Mock(return_value=Mock(returncode=1, stderr="not found"))
 
         # pylint: disable-next=protected-access
-        success, digest, size_bytes, error = self.mod._sync_mirror(
-            "registry.suse.com", None, "localhost:5000", mirror
+        success, digest, size_bytes, error = self.mod._sync_image(
+            "registry.suse.com", None, "localhost:5000", image
         )
 
         self.assertFalse(success)
@@ -217,20 +217,20 @@ class ContainerRegistrySyncTest(unittest.TestCase):
             "uri": "registry.opensuse.org",
             "creds_id": None,
         }
-        mirrors_cursor = MagicMock()
-        mirrors_cursor.fetchall_dict.return_value = [
+        images_cursor = MagicMock()
+        images_cursor.fetchall_dict.return_value = [
             {"id": 1, "repository": "suse/kea", "tag": "3.0", "arch": "amd64"},
             {"id": 2, "repository": "suse/kea", "tag": "3.0", "arch": "arm64"},
         ]
         update_cursor = MagicMock()
         self.mod.rhnSQL.prepare.side_effect = [
             registry_cursor,
-            mirrors_cursor,
+            images_cursor,
             update_cursor,
             update_cursor,
         ]
         # pylint: disable-next=protected-access
-        self.mod._sync_mirror = Mock(
+        self.mod._sync_image = Mock(
             side_effect=[
                 (True, "sha256:aaa", 3000, None),
                 (False, None, None, "boom"),
@@ -253,32 +253,32 @@ class ContainerRegistrySyncTest(unittest.TestCase):
         )
         self.assertEqual(2, self.mod.rhnSQL.commit.call_count)
 
-    def test_sync_registry_filters_by_mirror_ids(self):
+    def test_sync_registry_filters_by_image_ids(self):
         registry_cursor = MagicMock()
         registry_cursor.fetchone_dict.return_value = {
             "uri": "registry.opensuse.org",
             "creds_id": None,
         }
-        mirrors_cursor = MagicMock()
-        mirrors_cursor.fetchall_dict.return_value = [
+        images_cursor = MagicMock()
+        images_cursor.fetchall_dict.return_value = [
             {"id": 2, "repository": "suse/kea", "tag": "3.0", "arch": "arm64"},
         ]
         update_cursor = MagicMock()
         self.mod.rhnSQL.prepare.side_effect = [
             registry_cursor,
-            mirrors_cursor,
+            images_cursor,
             update_cursor,
         ]
         # pylint: disable-next=protected-access
-        self.mod._sync_mirror = Mock(return_value=(True, "sha256:aaa", 3000, None))
+        self.mod._sync_image = Mock(return_value=(True, "sha256:aaa", 3000, None))
 
         failures = self.mod.sync_registry(1, "localhost:5000", [2])
 
         self.assertEqual(0, failures)
-        # the mirrors query was built from the by-ids template with one placeholder
-        mirrors_query = self.mod.rhnSQL.prepare.call_args_list[1].args[0]
-        self.assertIn("id IN (:p_0)", mirrors_query)
-        mirrors_cursor.execute.assert_called_once_with(registry_id=1, p_0=2)
+        # the images query was built from the by-ids template with one placeholder
+        images_query = self.mod.rhnSQL.prepare.call_args_list[1].args[0]
+        self.assertIn("id IN (:p_0)", images_query)
+        images_cursor.execute.assert_called_once_with(registry_id=1, p_0=2)
 
     def test_main_requires_registry_id(self):
         self.mod.systemExit = Mock(side_effect=SystemExit)
@@ -298,7 +298,7 @@ class ContainerRegistrySyncTest(unittest.TestCase):
             7, self.mod.DEFAULT_LOCAL_REGISTRY, None
         )
 
-    def test_main_passes_repeatable_mirror_ids(self):
+    def test_main_passes_repeatable_image_ids(self):
         self.mod.sync_registry = Mock(return_value=0)
         with patch(
             "sys.argv",
@@ -306,9 +306,9 @@ class ContainerRegistrySyncTest(unittest.TestCase):
                 "uyuni-container-registry-sync",
                 "--registry-id",
                 "7",
-                "--mirror-id",
+                "--image-id",
                 "2",
-                "--mirror-id",
+                "--image-id",
                 "5",
             ],
         ):

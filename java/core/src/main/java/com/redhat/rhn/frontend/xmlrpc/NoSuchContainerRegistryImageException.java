@@ -17,13 +17,13 @@ import com.redhat.rhn.FaultException;
 /**
  * No such mirrored repository under a container registry
  */
-public class NoSuchContainerRegistryMirrorException extends FaultException {
+public class NoSuchContainerRegistryImageException extends FaultException {
 
     /**
      * Constructor
      */
-    public NoSuchContainerRegistryMirrorException() {
-        super(11011, "noSuchContainerRegistryMirror", "Mirrored repository not found");
+    public NoSuchContainerRegistryImageException() {
+        super(11011, "noSuchContainerRegistryImage", "Mirrored repository not found");
     }
 
     /**
@@ -31,7 +31,7 @@ public class NoSuchContainerRegistryMirrorException extends FaultException {
      *
      * @param message exception message
      */
-    public NoSuchContainerRegistryMirrorException(String message) {
-        super(11011, "noSuchContainerRegistryMirror", "Mirrored repository not found: " + message);
+    public NoSuchContainerRegistryImageException(String message) {
+        super(11011, "noSuchContainerRegistryImage", "Mirrored repository not found: " + message);
     }
 }

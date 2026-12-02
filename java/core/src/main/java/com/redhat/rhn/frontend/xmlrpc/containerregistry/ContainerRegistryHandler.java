@@ -14,13 +14,13 @@ package com.redhat.rhn.frontend.xmlrpc.containerregistry;
 
 import com.redhat.rhn.domain.containerregistry.ContainerRegistry;
 import com.redhat.rhn.domain.containerregistry.ContainerRegistryFactory;
-import com.redhat.rhn.domain.containerregistry.ContainerRegistryMirror;
-import com.redhat.rhn.domain.containerregistry.ContainerRegistryMirrorFactory;
+import com.redhat.rhn.domain.containerregistry.ContainerRegistryImage;
+import com.redhat.rhn.domain.containerregistry.ContainerRegistryImageFactory;
 import com.redhat.rhn.domain.user.User;
 import com.redhat.rhn.frontend.xmlrpc.BaseHandler;
 import com.redhat.rhn.frontend.xmlrpc.InvalidParameterException;
 import com.redhat.rhn.frontend.xmlrpc.NoSuchContainerRegistryException;
-import com.redhat.rhn.frontend.xmlrpc.NoSuchContainerRegistryMirrorException;
+import com.redhat.rhn.frontend.xmlrpc.NoSuchContainerRegistryImageException;
 import com.redhat.rhn.frontend.xmlrpc.TaskomaticApiException;
 import com.redhat.rhn.taskomatic.TaskomaticApi;
 
@@ -201,7 +201,7 @@ public class ContainerRegistryHandler extends BaseHandler {
      */
     public int syncNow(User loggedInUser, String label) {
         ContainerRegistry registry = lookupRegistry(loggedInUser, label);
-        markMirrorsForSync(registry);
+        markImagesForSync(registry);
         try {
             taskomaticApi.scheduleSingleContainerRegistrySync(registry, loggedInUser);
         }
@@ -235,7 +235,7 @@ public class ContainerRegistryHandler extends BaseHandler {
                 taskomaticApi.unscheduleContainerRegistrySync(registry, loggedInUser);
             }
             else {
-                markMirrorsForSync(registry);
+                markImagesForSync(registry);
                 taskomaticApi.scheduleContainerRegistrySync(registry, loggedInUser, cronExpr);
             }
             return 1;
@@ -248,13 +248,13 @@ public class ContainerRegistryHandler extends BaseHandler {
     /**
      * Marks every repository currently mirrored from a container registry as included in
      * the nightly default sync sweep (and any explicit whole-registry sync), since the
-     * sweep only ever touches mirrors explicitly opted in this way.
+     * sweep only ever touches images explicitly opted in this way.
      * @param registry the container registry
      */
-    private void markMirrorsForSync(ContainerRegistry registry) {
-        for (ContainerRegistryMirror mirror : ContainerRegistryMirrorFactory.listByRegistry(registry)) {
-            mirror.setAutoSync(true);
-            ContainerRegistryMirrorFactory.save(mirror);
+    private void markImagesForSync(ContainerRegistry registry) {
+        for (ContainerRegistryImage image : ContainerRegistryImageFactory.listByRegistry(registry)) {
+            image.setAutoSync(true);
+            ContainerRegistryImageFactory.save(image);
         }
     }
 
@@ -299,22 +299,22 @@ public class ContainerRegistryHandler extends BaseHandler {
      * @apidoc.param #param("string", "arch")
      * @apidoc.returntype #return_int_success()
      */
-    public int addMirror(User loggedInUser, String label, String repository, String tag, String arch) {
+    public int addImage(User loggedInUser, String label, String repository, String tag, String arch) {
         ContainerRegistry registry = lookupRegistry(loggedInUser, label);
 
         if (StringUtils.isEmpty(repository) || StringUtils.isEmpty(tag) || StringUtils.isEmpty(arch)) {
             throw new InvalidParameterException("Repository, tag and arch cannot be empty.");
         }
-        if (ContainerRegistryMirrorFactory.lookupByCoordinates(registry, repository, tag, arch).isPresent()) {
+        if (ContainerRegistryImageFactory.lookupByCoordinates(registry, repository, tag, arch).isPresent()) {
             throw new InvalidParameterException("This repository/tag/arch is already mirrored.");
         }
 
-        ContainerRegistryMirror mirror = new ContainerRegistryMirror();
-        mirror.setRegistry(registry);
-        mirror.setRepository(repository);
-        mirror.setTag(tag);
-        mirror.setArch(arch);
-        ContainerRegistryMirrorFactory.save(mirror);
+        ContainerRegistryImage image = new ContainerRegistryImage();
+        image.setRegistry(registry);
+        image.setRepository(repository);
+        image.setTag(tag);
+        image.setArch(arch);
+        ContainerRegistryImageFactory.save(image);
 
         return 1;
     }
@@ -323,17 +323,17 @@ public class ContainerRegistryHandler extends BaseHandler {
      * List repositories mirrored from a container registry
      * @param loggedInUser the current User
      * @param label the container registry label
-     * @return Array of ContainerRegistryMirror Objects
+     * @return Array of ContainerRegistryImage Objects
      *
      * @apidoc.doc List the repositories mirrored from a container registry
      * @apidoc.param #session_key()
      * @apidoc.param #param("string", "label")
-     * @apidoc.returntype #return_array_begin() $ContainerRegistryMirrorSerializer #array_end()
+     * @apidoc.returntype #return_array_begin() $ContainerRegistryImageSerializer #array_end()
      */
     @ReadOnly
-    public List<ContainerRegistryMirror> listMirrors(User loggedInUser, String label) {
+    public List<ContainerRegistryImage> listImages(User loggedInUser, String label) {
         ContainerRegistry registry = lookupRegistry(loggedInUser, label);
-        return ContainerRegistryMirrorFactory.listByRegistry(registry);
+        return ContainerRegistryImageFactory.listByRegistry(registry);
     }
 
     /**
@@ -354,12 +354,12 @@ public class ContainerRegistryHandler extends BaseHandler {
      * @apidoc.param #param("string", "arch")
      * @apidoc.returntype #return_int_success()
      */
-    public int removeMirror(User loggedInUser, String label, String repository, String tag, String arch) {
+    public int removeImage(User loggedInUser, String label, String repository, String tag, String arch) {
         ContainerRegistry registry = lookupRegistry(loggedInUser, label);
-        ContainerRegistryMirror mirror = ContainerRegistryMirrorFactory
+        ContainerRegistryImage image = ContainerRegistryImageFactory
                 .lookupByCoordinates(registry, repository, tag, arch)
-                .orElseThrow(NoSuchContainerRegistryMirrorException::new);
-        ContainerRegistryMirrorFactory.delete(mirror);
+                .orElseThrow(NoSuchContainerRegistryImageException::new);
+        ContainerRegistryImageFactory.delete(image);
         return 1;
     }
 

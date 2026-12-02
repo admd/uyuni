@@ -13,9 +13,9 @@
 package com.suse.manager.webui.utils.gson;
 
 /**
- * JSON request wrapper identifying a (repository, tag, arch) mirror of a container registry.
+ * JSON request wrapper identifying a (repository, tag, arch) image mirrored from a container registry.
  */
-public class ContainerRegistryMirrorRequest {
+public class ContainerRegistryImageRequest {
 
     private String repository;
     private String tag;

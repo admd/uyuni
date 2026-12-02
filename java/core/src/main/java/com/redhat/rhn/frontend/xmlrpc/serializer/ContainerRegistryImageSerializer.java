@@ -12,14 +12,14 @@
  */
 package com.redhat.rhn.frontend.xmlrpc.serializer;
 
-import com.redhat.rhn.domain.containerregistry.ContainerRegistryMirror;
+import com.redhat.rhn.domain.containerregistry.ContainerRegistryImage;
 
 import com.suse.manager.api.ApiResponseSerializer;
 import com.suse.manager.api.SerializationBuilder;
 import com.suse.manager.api.SerializedApiResponse;
 
 /**
- * ContainerRegistryMirrorSerializer
+ * ContainerRegistryImageSerializer
  *
  * @apidoc.doc
  * #struct_begin("mirrored repository information")
@@ -33,15 +33,15 @@ import com.suse.manager.api.SerializedApiResponse;
  *   #prop_desc("string", "errorMessage", "empty if the last sync succeeded or never ran")
  * #struct_end()
  */
-public class ContainerRegistryMirrorSerializer extends ApiResponseSerializer<ContainerRegistryMirror> {
+public class ContainerRegistryImageSerializer extends ApiResponseSerializer<ContainerRegistryImage> {
 
     @Override
-    public Class<ContainerRegistryMirror> getSupportedClass() {
-        return ContainerRegistryMirror.class;
+    public Class<ContainerRegistryImage> getSupportedClass() {
+        return ContainerRegistryImage.class;
     }
 
     @Override
-    public SerializedApiResponse serialize(ContainerRegistryMirror src) {
+    public SerializedApiResponse serialize(ContainerRegistryImage src) {
         return new SerializationBuilder()
                 .add("repository", src.getRepository())
                 .add("tag", src.getTag())

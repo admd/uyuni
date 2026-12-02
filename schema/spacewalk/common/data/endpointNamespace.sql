@@ -7328,18 +7328,18 @@ INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     ON CONFLICT DO NOTHING;
 INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
-    WHERE ns.namespace = 'api.containerregistry.add_mirror' AND ns.access_mode = 'W'
-    AND ep.endpoint = '/manager/api/containerregistry/addMirror' AND ep.http_method = 'POST'
+    WHERE ns.namespace = 'api.containerregistry.add_image' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/api/containerregistry/addImage' AND ep.http_method = 'POST'
     ON CONFLICT DO NOTHING;
 INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
-    WHERE ns.namespace = 'api.containerregistry.list_mirrors' AND ns.access_mode = 'R'
-    AND ep.endpoint = '/manager/api/containerregistry/listMirrors' AND ep.http_method = 'GET'
+    WHERE ns.namespace = 'api.containerregistry.list_images' AND ns.access_mode = 'R'
+    AND ep.endpoint = '/manager/api/containerregistry/listImages' AND ep.http_method = 'GET'
     ON CONFLICT DO NOTHING;
 INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
-    WHERE ns.namespace = 'api.containerregistry.remove_mirror' AND ns.access_mode = 'W'
-    AND ep.endpoint = '/manager/api/containerregistry/removeMirror' AND ep.http_method = 'POST'
+    WHERE ns.namespace = 'api.containerregistry.remove_image' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/api/containerregistry/removeImage' AND ep.http_method = 'POST'
     ON CONFLICT DO NOTHING;
 INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
@@ -9933,21 +9933,21 @@ INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     ON CONFLICT DO NOTHING;
 INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
-    WHERE ns.namespace = 'api.admin.containerregistry.list_mirrors' AND ns.access_mode = 'R'
-    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/mirrors' AND ep.http_method = 'GET'
+    WHERE ns.namespace = 'api.admin.containerregistry.list_images' AND ns.access_mode = 'R'
+    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/images' AND ep.http_method = 'GET'
     ON CONFLICT DO NOTHING;
 INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
-    WHERE ns.namespace = 'api.admin.containerregistry.add_mirror' AND ns.access_mode = 'W'
-    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/mirrors/add' AND ep.http_method = 'POST'
+    WHERE ns.namespace = 'api.admin.containerregistry.add_image' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/images/add' AND ep.http_method = 'POST'
     ON CONFLICT DO NOTHING;
 INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
-    WHERE ns.namespace = 'api.admin.containerregistry.remove_mirror' AND ns.access_mode = 'W'
-    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/mirrors/remove' AND ep.http_method = 'POST'
+    WHERE ns.namespace = 'api.admin.containerregistry.remove_image' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/images/remove' AND ep.http_method = 'POST'
     ON CONFLICT DO NOTHING;
 INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
-    WHERE ns.namespace = 'api.admin.containerregistry.sync_mirrors' AND ns.access_mode = 'W'
-    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/mirrors/sync' AND ep.http_method = 'POST'
+    WHERE ns.namespace = 'api.admin.containerregistry.sync_images' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/images/sync' AND ep.http_method = 'POST'
     ON CONFLICT DO NOTHING;

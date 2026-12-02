@@ -38,21 +38,21 @@ _QUERY_PRIMARY_SCC_CREDENTIALS = rhnSQL.Statement("""
      ORDER BY id
     """)
 
-_QUERY_MIRRORS = rhnSQL.Statement("""
+_QUERY_IMAGES = rhnSQL.Statement("""
     SELECT id, repository, tag, arch
-      FROM suseContainerRegistryMirror
+      FROM suseContainerRegistryImage
      WHERE registry_id = :registry_id
     """)
 
-_QUERY_MIRRORS_BY_IDS_TEMPLATE = """
+_QUERY_IMAGES_BY_IDS_TEMPLATE = """
     SELECT id, repository, tag, arch
-      FROM suseContainerRegistryMirror
+      FROM suseContainerRegistryImage
      WHERE registry_id = :registry_id
        AND id IN (%s)
     """
 
-_UPDATE_MIRROR_STATUS = rhnSQL.Statement("""
-    UPDATE suseContainerRegistryMirror
+_UPDATE_IMAGE_STATUS = rhnSQL.Statement("""
+    UPDATE suseContainerRegistryImage
        SET last_sync_date = current_timestamp,
            last_sync_status = :status,
            digest = :digest,
@@ -152,11 +152,11 @@ def _inspect(image_ref):
     return info["Digest"], size_bytes
 
 
-def _sync_mirror(uri, credentials, local_registry, mirror):
-    repository = mirror["repository"]
-    tag = mirror["tag"]
-    arch = mirror["arch"]
-    # The destination tag is arch-suffixed so distinct mirror rows for the same
+def _sync_image(uri, credentials, local_registry, image):
+    repository = image["repository"]
+    tag = image["tag"]
+    arch = image["arch"]
+    # The destination tag is arch-suffixed so distinct image rows for the same
     # (repository, tag) never share a destination: "skopeo copy --override-arch"
     # replaces whatever was at the destination tag with a single-arch image, so
     # two rows writing to the same bare "repository:tag" would silently overwrite
@@ -188,10 +188,10 @@ def _sync_mirror(uri, credentials, local_registry, mirror):
     return True, digest, size_bytes, None
 
 
-def _update_mirror_status(mirror_id, success, digest, size_bytes, error_message):
-    h = rhnSQL.prepare(_UPDATE_MIRROR_STATUS)
+def _update_image_status(image_id, success, digest, size_bytes, error_message):
+    h = rhnSQL.prepare(_UPDATE_IMAGE_STATUS)
     h.execute(
-        id=mirror_id,
+        id=image_id,
         status="success" if success else "failed",
         digest=digest,
         size_bytes=size_bytes,
@@ -199,10 +199,10 @@ def _update_mirror_status(mirror_id, success, digest, size_bytes, error_message)
     )
 
 
-def sync_registry(registry_id, local_registry, mirror_ids=None):
+def sync_registry(registry_id, local_registry, image_ids=None):
     """Sync mirrored repositories of a container registry: every one of them,
-    or, if mirror_ids is given, only those specific ids. Returns the number of
-    mirrors that failed to sync."""
+    or, if image_ids is given, only those specific ids. Returns the number of
+    images that failed to sync."""
     h = rhnSQL.prepare(_QUERY_REGISTRY)
     h.execute(id=registry_id)
     registry = h.fetchone_dict()
@@ -211,28 +211,28 @@ def sync_registry(registry_id, local_registry, mirror_ids=None):
 
     credentials = _resolve_credentials(registry["uri"], registry["creds_id"])
 
-    if mirror_ids:
-        params, placeholders = _bind_many(mirror_ids)
-        h = rhnSQL.prepare(_QUERY_MIRRORS_BY_IDS_TEMPLATE % ", ".join(placeholders))
+    if image_ids:
+        params, placeholders = _bind_many(image_ids)
+        h = rhnSQL.prepare(_QUERY_IMAGES_BY_IDS_TEMPLATE % ", ".join(placeholders))
         params["registry_id"] = registry_id
         h.execute(**params)
     else:
-        h = rhnSQL.prepare(_QUERY_MIRRORS)
+        h = rhnSQL.prepare(_QUERY_IMAGES)
         h.execute(registry_id=registry_id)
-    mirrors = h.fetchall_dict() or []
+    images = h.fetchall_dict() or []
 
     failures = 0
-    for mirror in mirrors:
-        success, digest, size_bytes, error_message = _sync_mirror(
-            registry["uri"], credentials, local_registry, mirror
+    for image in images:
+        success, digest, size_bytes, error_message = _sync_image(
+            registry["uri"], credentials, local_registry, image
         )
-        _update_mirror_status(mirror["id"], success, digest, size_bytes, error_message)
+        _update_image_status(image["id"], success, digest, size_bytes, error_message)
         rhnSQL.commit()
         if not success:
             failures += 1
-            repository = mirror["repository"]
-            tag = mirror["tag"]
-            arch = mirror["arch"]
+            repository = image["repository"]
+            tag = image["tag"]
+            arch = image["arch"]
             sys.stderr.write(
                 f"Failed to sync {repository}:{tag} ({arch}): {error_message}\n"
             )
@@ -250,12 +250,12 @@ def main():
         help="Id of the container registry to sync.",
     )
     parser.add_option(
-        "--mirror-id",
+        "--image-id",
         action="append",
         type="int",
-        dest="mirror_ids",
+        dest="image_ids",
         help="Id of a specific mirrored repository to sync (repeatable). "
-        "If omitted, every mirror of the registry is synced.",
+        "If omitted, every image of the registry is synced.",
     )
     parser.add_option(
         "--local-registry",
@@ -280,7 +280,7 @@ def main():
     rhnSQL.initDB()
     try:
         failures = sync_registry(
-            options.registry_id, options.local_registry, options.mirror_ids
+            options.registry_id, options.local_registry, options.image_ids
         )
     finally:
         rhnSQL.closeDB()

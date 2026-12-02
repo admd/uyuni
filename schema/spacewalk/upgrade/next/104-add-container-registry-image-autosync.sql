@@ -17,6 +17,6 @@
 -- the Setup Wizard page or the XML-RPC API.
 BEGIN;
 
-ALTER TABLE suseContainerRegistryMirror ADD COLUMN IF NOT EXISTS auto_sync BOOLEAN DEFAULT FALSE NOT NULL;
+ALTER TABLE suseContainerRegistryImage ADD COLUMN IF NOT EXISTS auto_sync BOOLEAN DEFAULT FALSE NOT NULL;
 
 COMMIT;

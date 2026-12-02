@@ -13,7 +13,7 @@
 package com.redhat.rhn.domain.containerregistry;
 
 import static com.redhat.rhn.testing.ContainerRegistryTestUtils.createCredentials;
-import static com.redhat.rhn.testing.ContainerRegistryTestUtils.createMirror;
+import static com.redhat.rhn.testing.ContainerRegistryTestUtils.createImage;
 import static com.redhat.rhn.testing.ContainerRegistryTestUtils.createRegistry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -136,11 +136,11 @@ public class ContainerRegistryFactoryTest extends BaseTestCaseWithUser {
     @Test
     public void testDelete() {
         ContainerRegistry registry = createRegistry("myregistry", user);
-        createMirror(registry, "suse/kea", "3.0", "amd64");
+        createImage(registry, "suse/kea", "3.0", "amd64");
 
         ContainerRegistryFactory.delete(registry);
 
         assertFalse(ContainerRegistryFactory.lookupByLabelAndOrg("myregistry", user.getOrg()).isPresent());
-        assertTrue(ContainerRegistryMirrorFactory.listByRegistry(registry).isEmpty());
+        assertTrue(ContainerRegistryImageFactory.listByRegistry(registry).isEmpty());
     }
 }

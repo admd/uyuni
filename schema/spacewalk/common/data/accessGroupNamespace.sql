@@ -611,14 +611,14 @@ INSERT INTO access.accessGroupNamespace
     FROM access.accessGroup ag, access.namespace ns
     WHERE ag.label = 'channel_admin'
     AND ns.namespace IN (
-        'api.containerregistry.add_mirror',
+        'api.containerregistry.add_image',
         'api.containerregistry.create',
         'api.containerregistry.delete',
         'api.containerregistry.get_details',
         'api.containerregistry.get_sync_schedule',
-        'api.containerregistry.list_mirrors',
+        'api.containerregistry.list_images',
         'api.containerregistry.list_registries',
-        'api.containerregistry.remove_mirror',
+        'api.containerregistry.remove_image',
         'api.containerregistry.schedule_sync',
         'api.containerregistry.set_details',
         'api.containerregistry.sync_now'

@@ -181,11 +181,11 @@ class ContainerRegistries extends Component<Props, State> {
               cell={(row) => (row.hasCredentials ? t("Yes") : t("No"))}
             />
             <Column
-              columnKey="mirrorCount"
+              columnKey="imageCount"
               width="10%"
               comparator={Utils.sortByNumber}
-              header={t("Mirrors")}
-              cell={(row) => row.mirrorCount}
+              header={t("Images")}
+              cell={(row) => row.imageCount}
             />
             <Column
               columnKey="actions"

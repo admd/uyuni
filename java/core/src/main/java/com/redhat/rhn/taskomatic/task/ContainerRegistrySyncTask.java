@@ -17,8 +17,8 @@ import com.redhat.rhn.common.conf.ConfigDefaults;
 import com.redhat.rhn.common.hibernate.HibernateFactory;
 import com.redhat.rhn.domain.access.AccessGroupFactory;
 import com.redhat.rhn.domain.containerregistry.ContainerRegistry;
-import com.redhat.rhn.domain.containerregistry.ContainerRegistryMirror;
-import com.redhat.rhn.domain.containerregistry.ContainerRegistryMirrorFactory;
+import com.redhat.rhn.domain.containerregistry.ContainerRegistryImage;
+import com.redhat.rhn.domain.containerregistry.ContainerRegistryImageFactory;
 import com.redhat.rhn.domain.notification.UserNotificationFactory;
 import com.redhat.rhn.domain.notification.types.ContainerRegistrySyncFailed;
 import com.redhat.rhn.domain.notification.types.ContainerRegistrySyncFinished;
@@ -61,53 +61,53 @@ public class ContainerRegistrySyncTask extends RhnJavaJob {
     public void execute(JobExecutionContext context) throws JobExecutionException {
         final JobDataMap jobDataMap = context.getJobDetail().getJobDataMap();
 
-        Optional<List<Long>> explicitMirrorIds = getMirrorIds(jobDataMap);
-        List<Long> targetMirrorIds;
-        if (explicitMirrorIds.isPresent()) {
-            // explicit per-mirror sync, requested by the UI/API for a specific selection
-            targetMirrorIds = explicitMirrorIds.get();
+        Optional<List<Long>> explicitImageIds = getImageIds(jobDataMap);
+        List<Long> targetImageIds;
+        if (explicitImageIds.isPresent()) {
+            // explicit per-image sync, requested by the UI/API for a specific selection
+            targetImageIds = explicitImageIds.get();
         }
         else {
             // Whether an explicit whole-registry sync (XML-RPC syncNow/scheduleSync) or the
-            // default nightly schedule (no parameters at all): only ever sync mirrors the
+            // default nightly schedule (no parameters at all): only ever sync images the
             // admin has explicitly opted in by syncing them at least once before
-            // (auto_sync=true), never every configured mirror. An explicit registry_id/
-            // registry_ids further narrows this to just those registries' auto_sync mirrors.
-            List<ContainerRegistryMirror> autoSyncMirrors = ContainerRegistryMirrorFactory.listAutoSync();
+            // (auto_sync=true), never every configured image. An explicit registry_id/
+            // registry_ids further narrows this to just those registries' auto_sync images.
+            List<ContainerRegistryImage> autoSyncImages = ContainerRegistryImageFactory.listAutoSync();
             if (jobDataMap != null &&
                     (jobDataMap.containsKey("registry_id") || jobDataMap.containsKey("registry_ids"))) {
                 Set<Long> registryIds = new HashSet<>(getRegistryIds(jobDataMap));
-                autoSyncMirrors = autoSyncMirrors.stream()
-                        .filter(mirror -> registryIds.contains(mirror.getRegistry().getId()))
+                autoSyncImages = autoSyncImages.stream()
+                        .filter(image -> registryIds.contains(image.getRegistry().getId()))
                         .toList();
             }
-            targetMirrorIds = autoSyncMirrors.stream().map(ContainerRegistryMirror::getId).toList();
+            targetImageIds = autoSyncImages.stream().map(ContainerRegistryImage::getId).toList();
         }
 
-        syncMirrorGroups(groupMirrorsByRegistry(targetMirrorIds));
+        syncImageGroups(groupImagesByRegistry(targetImageIds));
     }
 
-    private void syncMirrorGroups(Map<ContainerRegistry, List<Long>> groups) {
+    private void syncImageGroups(Map<ContainerRegistry, List<Long>> groups) {
         for (Map.Entry<ContainerRegistry, List<Long>> entry : groups.entrySet()) {
             syncRegistry(entry.getKey(), entry.getValue());
         }
     }
 
-    private Map<ContainerRegistry, List<Long>> groupMirrorsByRegistry(List<Long> mirrorIds) {
+    private Map<ContainerRegistry, List<Long>> groupImagesByRegistry(List<Long> imageIds) {
         Map<ContainerRegistry, List<Long>> result = new LinkedHashMap<>();
-        for (Long mirrorId : mirrorIds) {
-            ContainerRegistryMirrorFactory.lookupById(mirrorId).ifPresentOrElse(
-                    mirror -> result.computeIfAbsent(mirror.getRegistry(), r -> new ArrayList<>()).add(mirrorId),
-                    () -> log.error("No such container registry mirror with id {}", mirrorId));
+        for (Long imageId : imageIds) {
+            ContainerRegistryImageFactory.lookupById(imageId).ifPresentOrElse(
+                    image -> result.computeIfAbsent(image.getRegistry(), r -> new ArrayList<>()).add(imageId),
+                    () -> log.error("No such container registry image with id {}", imageId));
         }
         return result;
     }
 
-    private void syncRegistry(ContainerRegistry registry, List<Long> mirrorIds) {
+    private void syncRegistry(ContainerRegistry registry, List<Long> imageIds) {
         log.info("Syncing container registry: {}", registry.getLabel());
 
         Long registryId = registry.getId();
-        String[] cmd = getSyncCommand(registry, mirrorIds).toArray(new String[0]);
+        String[] cmd = getSyncCommand(registry, imageIds).toArray(new String[0]);
         String registryLabel = registry.getLabel();
         Org registryOrg = registry.getOrg();
         // do not keep the transaction open while the external sync runs
@@ -168,40 +168,40 @@ public class ContainerRegistrySyncTask extends RhnJavaJob {
     }
 
     /**
-     * Gets the ids of specific container registry mirrors in a schedule/job data map, if
-     * any were given ("mirror_ids").
+     * Gets the ids of specific container registry images in a schedule/job data map, if
+     * any were given ("image_ids").
      *
      * @param dataMap the data map
-     * @return the mirror ids, if "mirror_ids" was set
+     * @return the image ids, if "image_ids" was set
      */
     @SuppressWarnings("unchecked")
-    public static Optional<List<Long>> getMirrorIds(final Map<String, Object> dataMap) {
-        if (dataMap == null || !dataMap.containsKey("mirror_ids")) {
+    public static Optional<List<Long>> getImageIds(final Map<String, Object> dataMap) {
+        if (dataMap == null || !dataMap.containsKey("image_ids")) {
             return Optional.empty();
         }
 
         List<Long> result = new LinkedList<>();
-        for (String mirrorId : (List<String>) dataMap.get("mirror_ids")) {
+        for (String imageId : (List<String>) dataMap.get("image_ids")) {
             try {
-                result.add(Long.parseLong(mirrorId));
+                result.add(Long.parseLong(imageId));
             }
             catch (NumberFormatException nfe) {
-                // there is a mirror id but it is not valid
+                // there is an image id but it is not valid
             }
         }
         return Optional.of(result);
     }
 
-    private static List<String> getSyncCommand(ContainerRegistry registry, List<Long> mirrorIds) {
+    private static List<String> getSyncCommand(ContainerRegistry registry, List<Long> imageIds) {
         List<String> cmd = new ArrayList<>();
         cmd.add(Config.get().getString(ConfigDefaults.CONTAINER_REGISTRY_SYNC_PATH,
                 "/usr/bin/uyuni-container-registry-sync"));
         cmd.add("--registry-id");
         cmd.add(registry.getId().toString());
-        if (mirrorIds != null) {
-            for (Long mirrorId : mirrorIds) {
-                cmd.add("--mirror-id");
-                cmd.add(mirrorId.toString());
+        if (imageIds != null) {
+            for (Long imageId : imageIds) {
+                cmd.add("--image-id");
+                cmd.add(imageId.toString());
             }
         }
         cmd.add("--non-interactive");

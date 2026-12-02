@@ -19,11 +19,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import com.redhat.rhn.domain.containerregistry.ContainerRegistry;
-import com.redhat.rhn.domain.containerregistry.ContainerRegistryMirror;
+import com.redhat.rhn.domain.containerregistry.ContainerRegistryImage;
 import com.redhat.rhn.frontend.xmlrpc.BaseHandlerTestCase;
 import com.redhat.rhn.frontend.xmlrpc.InvalidParameterException;
 import com.redhat.rhn.frontend.xmlrpc.NoSuchContainerRegistryException;
-import com.redhat.rhn.frontend.xmlrpc.NoSuchContainerRegistryMirrorException;
+import com.redhat.rhn.frontend.xmlrpc.NoSuchContainerRegistryImageException;
 import com.redhat.rhn.taskomatic.TaskomaticApi;
 import com.redhat.rhn.testing.TestUtils;
 
@@ -121,36 +121,36 @@ public class ContainerRegistryHandlerTest extends BaseHandlerTestCase {
     }
 
     @Test
-    public void testAddListRemoveMirror() {
+    public void testAddListRemoveImage() {
         int ret = handler.create(admin, "registry.mgr", "registry.suse.com", null);
         assertEquals(1, ret);
 
-        ret = handler.addMirror(admin, "registry.mgr", "suse/kea", "3.0", "amd64");
+        ret = handler.addImage(admin, "registry.mgr", "suse/kea", "3.0", "amd64");
         assertEquals(1, ret);
 
         try {
-            handler.addMirror(admin, "registry.mgr", "suse/kea", "3.0", "amd64");
+            handler.addImage(admin, "registry.mgr", "suse/kea", "3.0", "amd64");
             fail("Should throw InvalidParameterException.");
         }
         catch (InvalidParameterException e) {
             assertEquals("This repository/tag/arch is already mirrored.", e.getMessage());
         }
 
-        List<ContainerRegistryMirror> mirrors = handler.listMirrors(admin, "registry.mgr");
-        assertEquals(1, mirrors.size());
-        assertEquals("suse/kea", mirrors.get(0).getRepository());
-        assertEquals("3.0", mirrors.get(0).getTag());
-        assertEquals("amd64", mirrors.get(0).getArch());
+        List<ContainerRegistryImage> images = handler.listImages(admin, "registry.mgr");
+        assertEquals(1, images.size());
+        assertEquals("suse/kea", images.get(0).getRepository());
+        assertEquals("3.0", images.get(0).getTag());
+        assertEquals("amd64", images.get(0).getArch());
 
-        ret = handler.removeMirror(admin, "registry.mgr", "suse/kea", "3.0", "amd64");
+        ret = handler.removeImage(admin, "registry.mgr", "suse/kea", "3.0", "amd64");
         assertEquals(1, ret);
-        assertTrue(handler.listMirrors(admin, "registry.mgr").isEmpty());
+        assertTrue(handler.listImages(admin, "registry.mgr").isEmpty());
 
         try {
-            handler.removeMirror(admin, "registry.mgr", "suse/kea", "3.0", "amd64");
-            fail("Should throw NoSuchContainerRegistryMirrorException.");
+            handler.removeImage(admin, "registry.mgr", "suse/kea", "3.0", "amd64");
+            fail("Should throw NoSuchContainerRegistryImageException.");
         }
-        catch (NoSuchContainerRegistryMirrorException e) {
+        catch (NoSuchContainerRegistryImageException e) {
             // expected
             assertNotNull(e.getMessage());
         }

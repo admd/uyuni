@@ -33,8 +33,8 @@ import jakarta.persistence.Table;
  * {@link ContainerRegistry}, along with the status of its last sync attempt.
  */
 @Entity
-@Table(name = "suseContainerRegistryMirror")
-public class ContainerRegistryMirror extends BaseDomainHelper {
+@Table(name = "suseContainerRegistryImage")
+public class ContainerRegistryImage extends BaseDomainHelper {
 
     /** Last sync attempt succeeded. */
     public static final String STATUS_SUCCESS = "success";
@@ -207,7 +207,7 @@ public class ContainerRegistryMirror extends BaseDomainHelper {
     }
 
     /**
-     * @return whether this mirror is included in the nightly default sync sweep
+     * @return whether this image is included in the nightly default sync sweep
      */
     @Column(name = "auto_sync")
     public boolean getAutoSync() {
@@ -226,7 +226,7 @@ public class ContainerRegistryMirror extends BaseDomainHelper {
      */
     @Override
     public boolean equals(final Object other) {
-        if (!(other instanceof ContainerRegistryMirror castOther)) {
+        if (!(other instanceof ContainerRegistryImage castOther)) {
             return false;
         }
         return new EqualsBuilder().append(registry, castOther.registry)

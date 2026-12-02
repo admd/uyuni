@@ -902,16 +902,16 @@ INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.admin.containerregistry.delete', 'W', 'Delete container registries in the Setup Wizard')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
-    VALUES ('api.admin.containerregistry.list_mirrors', 'R', 'List mirrored repositories in the Setup Wizard')
+    VALUES ('api.admin.containerregistry.list_images', 'R', 'List mirrored repositories in the Setup Wizard')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
-    VALUES ('api.admin.containerregistry.add_mirror', 'W', 'Add a mirrored repository in the Setup Wizard')
+    VALUES ('api.admin.containerregistry.add_image', 'W', 'Add a mirrored repository in the Setup Wizard')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
-    VALUES ('api.admin.containerregistry.remove_mirror', 'W', 'Remove a mirrored repository in the Setup Wizard')
+    VALUES ('api.admin.containerregistry.remove_image', 'W', 'Remove a mirrored repository in the Setup Wizard')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
-    VALUES ('api.admin.containerregistry.sync_mirrors', 'W',
+    VALUES ('api.admin.containerregistry.sync_images', 'W',
         'Trigger an immediate sync of specific mirrored repositories in the Setup Wizard')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
@@ -1704,13 +1704,13 @@ INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.containerregistry.set_details', 'W', 'Set details of a container registry')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
-    VALUES ('api.containerregistry.add_mirror', 'W', 'Add a repository to mirror from a container registry')
+    VALUES ('api.containerregistry.add_image', 'W', 'Add a repository to mirror from a container registry')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
-    VALUES ('api.containerregistry.list_mirrors', 'R', 'List repositories mirrored from a container registry')
+    VALUES ('api.containerregistry.list_images', 'R', 'List repositories mirrored from a container registry')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
-    VALUES ('api.containerregistry.remove_mirror', 'W', 'Stop mirroring a repository')
+    VALUES ('api.containerregistry.remove_image', 'W', 'Stop mirroring a repository')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.containerregistry.sync_now', 'W', 'Trigger immediate synchronization of a container registry')

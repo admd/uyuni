@@ -34,7 +34,7 @@ declare global {
 
 const messageMap = {
   repository_tag_arch_required: t("Repository, tag and architecture are required."),
-  mirror_exists: t("This repository/tag/architecture is already mirrored."),
+  image_exists: t("This repository/tag/architecture is already mirrored."),
   not_found: t("Not found."),
 };
 
@@ -61,10 +61,10 @@ type Props = Record<never, never>;
 
 type State = {
   registry?: any;
-  mirrors: any[];
-  newMirror: any;
+  images: any[];
+  newImage: any;
   messages: any;
-  selectedMirror?: any;
+  selectedImage?: any;
   selectedItems: any[];
 };
 
@@ -72,8 +72,8 @@ class ContainerRegistryView extends Component<Props, State> {
   constructor(props: Props) {
     super(props);
     this.state = {
-      mirrors: [],
-      newMirror: {},
+      images: [],
+      newImage: {},
       messages: [],
       selectedItems: [],
     };
@@ -81,7 +81,7 @@ class ContainerRegistryView extends Component<Props, State> {
 
   componentDidMount() {
     this.reloadRegistry();
-    this.reloadMirrors();
+    this.reloadImages();
   }
 
   reloadRegistry = () => {
@@ -94,9 +94,9 @@ class ContainerRegistryView extends Component<Props, State> {
     });
   };
 
-  reloadMirrors = () => {
-    return Network.get("/rhn/manager/api/admin/containerregistry/" + window.registryId + "/mirrors").then((data) => {
-      this.setState({ mirrors: data });
+  reloadImages = () => {
+    return Network.get("/rhn/manager/api/admin/containerregistry/" + window.registryId + "/images").then((data) => {
+      this.setState({ images: data });
     });
   };
 
@@ -118,20 +118,20 @@ class ContainerRegistryView extends Component<Props, State> {
     });
   };
 
-  onAddMirrorChange = (model) => {
-    this.setState({ newMirror: model });
+  onAddImageChange = (model) => {
+    this.setState({ newImage: model });
   };
 
-  addMirror = (model) => {
-    return Network.post("/rhn/manager/api/admin/containerregistry/" + window.registryId + "/mirrors/add", model).then(
+  addImage = (model) => {
+    return Network.post("/rhn/manager/api/admin/containerregistry/" + window.registryId + "/images/add", model).then(
       (data) => {
         if (data.success) {
           this.setState((prevState) => ({
-            newMirror: {},
+            newImage: {},
             selectedItems: [...prevState.selectedItems, data.data.id],
           }));
           this.showSuccess(t("Container image added."));
-          this.reloadMirrors();
+          this.reloadImages();
         } else {
           this.showErrors(data);
         }
@@ -139,14 +139,14 @@ class ContainerRegistryView extends Component<Props, State> {
     );
   };
 
-  removeMirror = (mirror) => {
+  removeImage = (image) => {
     return Network.post(
-      "/rhn/manager/api/admin/containerregistry/" + window.registryId + "/mirrors/remove",
-      mirror
+      "/rhn/manager/api/admin/containerregistry/" + window.registryId + "/images/remove",
+      image
     ).then((data) => {
       if (data.success) {
         this.showSuccess(t("Container image removed."));
-        this.reloadMirrors();
+        this.reloadImages();
       } else {
         this.showErrors(data);
       }
@@ -162,11 +162,11 @@ class ContainerRegistryView extends Component<Props, State> {
   };
 
   syncIds = (ids) => {
-    return Network.post("/rhn/manager/api/admin/containerregistry/" + window.registryId + "/mirrors/sync", ids).then(
+    return Network.post("/rhn/manager/api/admin/containerregistry/" + window.registryId + "/images/sync", ids).then(
       (data) => {
         if (data.success) {
           this.showSuccess(t("Synchronization has been scheduled."));
-          this.reloadMirrors();
+          this.reloadImages();
         } else {
           this.showErrors(data);
         }
@@ -184,8 +184,8 @@ class ContainerRegistryView extends Component<Props, State> {
     return this.syncIds([row.id]);
   };
 
-  selectMirror = (row) => {
-    this.setState({ selectedMirror: row });
+  selectImage = (row) => {
+    this.setState({ selectedImage: row });
   };
 
   render() {
@@ -244,7 +244,7 @@ class ContainerRegistryView extends Component<Props, State> {
             </div>
           </SectionToolbar>
           <Table
-            data={this.state.mirrors}
+            data={this.state.images}
             identifier={(row) => row.id}
             initialSortColumnKey="repository"
             selectable
@@ -296,9 +296,9 @@ class ContainerRegistryView extends Component<Props, State> {
                     className="btn-default btn-sm"
                     title={t("Remove")}
                     icon="fa-trash"
-                    target="remove-mirror-modal"
+                    target="remove-image-modal"
                     item={row}
-                    onClick={this.selectMirror}
+                    onClick={this.selectImage}
                   />
                 </div>
               )}
@@ -306,34 +306,34 @@ class ContainerRegistryView extends Component<Props, State> {
           </Table>
 
           <h4>{t("Add Container Image")}</h4>
-          <Form model={this.state.newMirror} onChange={this.onAddMirrorChange} onSubmit={this.addMirror}>
+          <Form model={this.state.newImage} onChange={this.onAddImageChange} onSubmit={this.addImage}>
             <Text name="repository" label={t("Repository")} required labelClass="col-md-3" divClass="col-md-6" />
             <Text name="tag" label={t("Tag")} required labelClass="col-md-3" divClass="col-md-6" />
             <Text name="arch" label={t("Arch")} required labelClass="col-md-3" divClass="col-md-6" />
             <div className="row">
               <div className="col-md-offset-3 offset-md-3 col-md-6">
-                <SubmitButton id="add-mirror" className="btn-primary" text={t("Add Container Image")} />
+                <SubmitButton id="add-image" className="btn-primary" text={t("Add Container Image")} />
               </div>
             </div>
           </Form>
         </TopPanel>
         <DeleteDialog
-          id="remove-mirror-modal"
+          id="remove-image-modal"
           title={t("Remove Container Image")}
           content={
             <span>
               {t("Are you sure you want to stop mirroring")}{" "}
               <strong>
-                {this.state.selectedMirror
-                  ? `${this.state.selectedMirror.repository}:${this.state.selectedMirror.tag} (${this.state.selectedMirror.arch})`
+                {this.state.selectedImage
+                  ? `${this.state.selectedImage.repository}:${this.state.selectedImage.tag} (${this.state.selectedImage.arch})`
                   : ""}
               </strong>
               ?
             </span>
           }
-          item={this.state.selectedMirror}
-          onConfirm={(item) => this.removeMirror(item)}
-          onClosePopUp={() => this.selectMirror(undefined)}
+          item={this.state.selectedImage}
+          onConfirm={(item) => this.removeImage(item)}
+          onClosePopUp={() => this.selectImage(undefined)}
         />
       </>
     );

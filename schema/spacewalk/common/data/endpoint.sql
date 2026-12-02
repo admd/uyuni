@@ -4639,13 +4639,13 @@ INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_re
     VALUES ('com.redhat.rhn.frontend.xmlrpc.containerregistry.ContainerRegistryHandler.getSyncSchedule', '/manager/api/containerregistry/getSyncSchedule', 'GET', 'A', True)
     ON CONFLICT (endpoint, http_method) DO NOTHING;
 INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_required)
-    VALUES ('com.redhat.rhn.frontend.xmlrpc.containerregistry.ContainerRegistryHandler.addMirror', '/manager/api/containerregistry/addMirror', 'POST', 'A', True)
+    VALUES ('com.redhat.rhn.frontend.xmlrpc.containerregistry.ContainerRegistryHandler.addImage', '/manager/api/containerregistry/addImage', 'POST', 'A', True)
     ON CONFLICT (endpoint, http_method) DO NOTHING;
 INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_required)
-    VALUES ('com.redhat.rhn.frontend.xmlrpc.containerregistry.ContainerRegistryHandler.listMirrors', '/manager/api/containerregistry/listMirrors', 'GET', 'A', True)
+    VALUES ('com.redhat.rhn.frontend.xmlrpc.containerregistry.ContainerRegistryHandler.listImages', '/manager/api/containerregistry/listImages', 'GET', 'A', True)
     ON CONFLICT (endpoint, http_method) DO NOTHING;
 INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_required)
-    VALUES ('com.redhat.rhn.frontend.xmlrpc.containerregistry.ContainerRegistryHandler.removeMirror', '/manager/api/containerregistry/removeMirror', 'POST', 'A', True)
+    VALUES ('com.redhat.rhn.frontend.xmlrpc.containerregistry.ContainerRegistryHandler.removeImage', '/manager/api/containerregistry/removeImage', 'POST', 'A', True)
     ON CONFLICT (endpoint, http_method) DO NOTHING;
 INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_required)
     VALUES ('com.redhat.rhn.frontend.xmlrpc.kickstart.profile.keys.KeysHandler.addActivationKey', '/manager/api/kickstart/profile/keys/addActivationKey', 'POST', 'A', True)
@@ -6194,14 +6194,14 @@ INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_re
     VALUES ('', '/manager/api/admin/containerregistry/delete', 'POST', 'W', True)
     ON CONFLICT (endpoint, http_method) DO NOTHING;
 INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_required)
-    VALUES ('', '/manager/api/admin/containerregistry/:id/mirrors', 'GET', 'W', True)
+    VALUES ('', '/manager/api/admin/containerregistry/:id/images', 'GET', 'W', True)
     ON CONFLICT (endpoint, http_method) DO NOTHING;
 INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_required)
-    VALUES ('', '/manager/api/admin/containerregistry/:id/mirrors/add', 'POST', 'W', True)
+    VALUES ('', '/manager/api/admin/containerregistry/:id/images/add', 'POST', 'W', True)
     ON CONFLICT (endpoint, http_method) DO NOTHING;
 INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_required)
-    VALUES ('', '/manager/api/admin/containerregistry/:id/mirrors/remove', 'POST', 'W', True)
+    VALUES ('', '/manager/api/admin/containerregistry/:id/images/remove', 'POST', 'W', True)
     ON CONFLICT (endpoint, http_method) DO NOTHING;
 INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_required)
-    VALUES ('', '/manager/api/admin/containerregistry/:id/mirrors/sync', 'POST', 'W', True)
+    VALUES ('', '/manager/api/admin/containerregistry/:id/images/sync', 'POST', 'W', True)
     ON CONFLICT (endpoint, http_method) DO NOTHING;

@@ -14,7 +14,7 @@
 package com.redhat.rhn.testing;
 
 import com.redhat.rhn.domain.containerregistry.ContainerRegistry;
-import com.redhat.rhn.domain.containerregistry.ContainerRegistryMirror;
+import com.redhat.rhn.domain.containerregistry.ContainerRegistryImage;
 import com.redhat.rhn.domain.credentials.CredentialsFactory;
 import com.redhat.rhn.domain.credentials.RegistryCredentials;
 import com.redhat.rhn.domain.user.User;
@@ -71,15 +71,15 @@ public class ContainerRegistryTestUtils {
      * @param repository the repository path
      * @param tag the tag
      * @param arch the OCI platform architecture
-     * @return the mirror entry
+     * @return the image entry
      */
-    public static ContainerRegistryMirror createMirror(ContainerRegistry registry, String repository, String tag,
+    public static ContainerRegistryImage createImage(ContainerRegistry registry, String repository, String tag,
             String arch) {
-        ContainerRegistryMirror mirror = new ContainerRegistryMirror();
-        mirror.setRegistry(registry);
-        mirror.setRepository(repository);
-        mirror.setTag(tag);
-        mirror.setArch(arch);
-        return TestUtils.saveAndFlush(mirror);
+        ContainerRegistryImage image = new ContainerRegistryImage();
+        image.setRegistry(registry);
+        image.setRepository(repository);
+        image.setTag(tag);
+        image.setArch(arch);
+        return TestUtils.saveAndFlush(image);
     }
 }

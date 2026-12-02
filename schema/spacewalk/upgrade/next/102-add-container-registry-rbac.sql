@@ -27,13 +27,13 @@ INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.containerregistry.set_details', 'W', 'Set details of a container registry')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
-    VALUES ('api.containerregistry.add_mirror', 'W', 'Add a repository to mirror from a container registry')
+    VALUES ('api.containerregistry.add_image', 'W', 'Add a repository to mirror from a container registry')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
-    VALUES ('api.containerregistry.list_mirrors', 'R', 'List repositories mirrored from a container registry')
+    VALUES ('api.containerregistry.list_images', 'R', 'List repositories mirrored from a container registry')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
-    VALUES ('api.containerregistry.remove_mirror', 'W', 'Stop mirroring a repository')
+    VALUES ('api.containerregistry.remove_image', 'W', 'Stop mirroring a repository')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.containerregistry.sync_now', 'W', 'Trigger immediate synchronization of a container registry')
@@ -50,14 +50,14 @@ INSERT INTO access.accessGroupNamespace
     FROM access.accessGroup ag, access.namespace ns
     WHERE ag.label = 'channel_admin'
     AND ns.namespace IN (
-        'api.containerregistry.add_mirror',
+        'api.containerregistry.add_image',
         'api.containerregistry.create',
         'api.containerregistry.delete',
         'api.containerregistry.get_details',
         'api.containerregistry.get_sync_schedule',
-        'api.containerregistry.list_mirrors',
+        'api.containerregistry.list_images',
         'api.containerregistry.list_registries',
-        'api.containerregistry.remove_mirror',
+        'api.containerregistry.remove_image',
         'api.containerregistry.schedule_sync',
         'api.containerregistry.set_details',
         'api.containerregistry.sync_now'
@@ -89,13 +89,13 @@ INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_re
     VALUES ('com.redhat.rhn.frontend.xmlrpc.containerregistry.ContainerRegistryHandler.getSyncSchedule', '/manager/api/containerregistry/getSyncSchedule', 'GET', 'A', True)
     ON CONFLICT (endpoint, http_method) DO NOTHING;
 INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_required)
-    VALUES ('com.redhat.rhn.frontend.xmlrpc.containerregistry.ContainerRegistryHandler.addMirror', '/manager/api/containerregistry/addMirror', 'POST', 'A', True)
+    VALUES ('com.redhat.rhn.frontend.xmlrpc.containerregistry.ContainerRegistryHandler.addImage', '/manager/api/containerregistry/addImage', 'POST', 'A', True)
     ON CONFLICT (endpoint, http_method) DO NOTHING;
 INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_required)
-    VALUES ('com.redhat.rhn.frontend.xmlrpc.containerregistry.ContainerRegistryHandler.listMirrors', '/manager/api/containerregistry/listMirrors', 'GET', 'A', True)
+    VALUES ('com.redhat.rhn.frontend.xmlrpc.containerregistry.ContainerRegistryHandler.listImages', '/manager/api/containerregistry/listImages', 'GET', 'A', True)
     ON CONFLICT (endpoint, http_method) DO NOTHING;
 INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_required)
-    VALUES ('com.redhat.rhn.frontend.xmlrpc.containerregistry.ContainerRegistryHandler.removeMirror', '/manager/api/containerregistry/removeMirror', 'POST', 'A', True)
+    VALUES ('com.redhat.rhn.frontend.xmlrpc.containerregistry.ContainerRegistryHandler.removeImage', '/manager/api/containerregistry/removeImage', 'POST', 'A', True)
     ON CONFLICT (endpoint, http_method) DO NOTHING;
 
 INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
@@ -140,16 +140,16 @@ INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     ON CONFLICT DO NOTHING;
 INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
-    WHERE ns.namespace = 'api.containerregistry.add_mirror' AND ns.access_mode = 'W'
-    AND ep.endpoint = '/manager/api/containerregistry/addMirror' AND ep.http_method = 'POST'
+    WHERE ns.namespace = 'api.containerregistry.add_image' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/api/containerregistry/addImage' AND ep.http_method = 'POST'
     ON CONFLICT DO NOTHING;
 INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
-    WHERE ns.namespace = 'api.containerregistry.list_mirrors' AND ns.access_mode = 'R'
-    AND ep.endpoint = '/manager/api/containerregistry/listMirrors' AND ep.http_method = 'GET'
+    WHERE ns.namespace = 'api.containerregistry.list_images' AND ns.access_mode = 'R'
+    AND ep.endpoint = '/manager/api/containerregistry/listImages' AND ep.http_method = 'GET'
     ON CONFLICT DO NOTHING;
 INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
-    WHERE ns.namespace = 'api.containerregistry.remove_mirror' AND ns.access_mode = 'W'
-    AND ep.endpoint = '/manager/api/containerregistry/removeMirror' AND ep.http_method = 'POST'
+    WHERE ns.namespace = 'api.containerregistry.remove_image' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/api/containerregistry/removeImage' AND ep.http_method = 'POST'
     ON CONFLICT DO NOTHING;
