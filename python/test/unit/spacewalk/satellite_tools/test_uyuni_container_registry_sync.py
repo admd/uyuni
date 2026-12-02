@@ -116,11 +116,39 @@ class ContainerRegistrySyncTest(unittest.TestCase):
         self.assertIn("--src-creds=user:pass", copy_cmd)
         self.assertIn("--remove-signatures", copy_cmd)
         self.assertIn("docker://registry.suse.com/suse/kea:3.0", copy_cmd)
-        self.assertIn("docker://localhost:5000/suse/kea:3.0", copy_cmd)
+        self.assertIn("docker://localhost:5000/suse/kea:3.0-amd64", copy_cmd)
 
         # pylint: disable-next=protected-access
         inspect_cmd = self.mod._run.call_args_list[1].args[0]
         self.assertIn("--tls-verify=false", inspect_cmd)
+        self.assertIn("docker://localhost:5000/suse/kea:3.0-amd64", inspect_cmd)
+
+    def test_sync_mirror_dest_tag_is_arch_suffixed_to_avoid_overwrite(self):
+        # Two mirror rows for the same (repository, tag) but different arch must
+        # write to different destination tags, otherwise the second sync would
+        # silently replace the first arch's image (skopeo --override-arch always
+        # produces a single-arch image at the destination, never a merged list).
+        amd64_mirror = {"repository": "suse/kea", "tag": "latest", "arch": "amd64"}
+        arm64_mirror = {"repository": "suse/kea", "tag": "latest", "arch": "arm64"}
+        # pylint: disable-next=protected-access
+        self.mod._run = Mock(
+            return_value=Mock(
+                returncode=0,
+                stdout=json.dumps({"Digest": "sha256:abcd", "LayersData": []}),
+            )
+        )
+
+        # pylint: disable-next=protected-access
+        self.mod._sync_mirror("registry.suse.com", None, "localhost:5000", amd64_mirror)
+        # pylint: disable-next=protected-access
+        self.mod._sync_mirror("registry.suse.com", None, "localhost:5000", arm64_mirror)
+
+        # pylint: disable-next=protected-access
+        amd64_copy_cmd = self.mod._run.call_args_list[0].args[0]
+        # pylint: disable-next=protected-access
+        arm64_copy_cmd = self.mod._run.call_args_list[2].args[0]
+        self.assertIn("docker://localhost:5000/suse/kea:latest-amd64", amd64_copy_cmd)
+        self.assertIn("docker://localhost:5000/suse/kea:latest-arm64", arm64_copy_cmd)
 
     def test_inspect_failure_is_reported(self):
         # pylint: disable-next=protected-access

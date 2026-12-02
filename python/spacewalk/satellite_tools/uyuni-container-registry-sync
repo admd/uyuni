@@ -155,7 +155,13 @@ def _inspect(image_ref):
 def _sync_mirror(uri, credentials, local_registry, mirror):
     repository = mirror["repository"]
     tag = mirror["tag"]
-    dest_ref = f"{local_registry}/{repository}:{tag}"
+    arch = mirror["arch"]
+    # The destination tag is arch-suffixed so distinct mirror rows for the same
+    # (repository, tag) never share a destination: "skopeo copy --override-arch"
+    # replaces whatever was at the destination tag with a single-arch image, so
+    # two rows writing to the same bare "repository:tag" would silently overwrite
+    # each other's content instead of coexisting.
+    dest_ref = f"{local_registry}/{repository}:{tag}-{arch}"
 
     cmd = [
         "skopeo",
@@ -163,7 +169,7 @@ def _sync_mirror(uri, credentials, local_registry, mirror):
         "--override-os",
         "linux",
         "--override-arch",
-        mirror["arch"],
+        arch,
         "--dest-tls-verify=false",
         "--remove-signatures",
     ]
