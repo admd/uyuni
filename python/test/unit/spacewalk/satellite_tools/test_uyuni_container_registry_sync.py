@@ -19,6 +19,7 @@ import importlib
 import importlib.machinery
 import importlib.util
 import inspect
+import json
 import os
 import unittest
 from unittest.mock import MagicMock, Mock, patch
@@ -84,17 +85,26 @@ class ContainerRegistrySyncTest(unittest.TestCase):
     def test_sync_mirror_success(self):
         mirror = {"repository": "suse/kea", "tag": "3.0", "arch": "amd64"}
         copy_result = Mock(returncode=0)
-        inspect_result = Mock(returncode=0, stdout="sha256:abcd\n")
+        inspect_result = Mock(
+            returncode=0,
+            stdout=json.dumps(
+                {
+                    "Digest": "sha256:abcd",
+                    "LayersData": [{"Size": 1000}, {"Size": 2000}],
+                }
+            ),
+        )
         # pylint: disable-next=protected-access
         self.mod._run = Mock(side_effect=[copy_result, inspect_result])
 
         # pylint: disable-next=protected-access
-        success, digest, error = self.mod._sync_mirror(
+        success, digest, size_bytes, error = self.mod._sync_mirror(
             "registry.suse.com", ("user", "pass"), "localhost:5000", mirror
         )
 
         self.assertTrue(success)
         self.assertEqual("sha256:abcd", digest)
+        self.assertEqual(3000, size_bytes)
         self.assertIsNone(error)
 
         # pylint: disable-next=protected-access
@@ -112,19 +122,25 @@ class ContainerRegistrySyncTest(unittest.TestCase):
         inspect_cmd = self.mod._run.call_args_list[1].args[0]
         self.assertIn("--tls-verify=false", inspect_cmd)
 
-    def test_inspect_digest_failure_is_reported(self):
+    def test_inspect_failure_is_reported(self):
         # pylint: disable-next=protected-access
         self.mod._run = Mock(return_value=Mock(returncode=1, stderr="boom"))
 
         # pylint: disable-next=protected-access
-        digest = self.mod._inspect_digest("localhost:5000/suse/kea:3.0")
+        digest, size_bytes = self.mod._inspect("localhost:5000/suse/kea:3.0")
 
         self.assertIsNone(digest)
+        self.assertIsNone(size_bytes)
 
     def test_sync_mirror_no_credentials(self):
         mirror = {"repository": "suse/kea", "tag": "3.0", "arch": "amd64"}
         # pylint: disable-next=protected-access
-        self.mod._run = Mock(return_value=Mock(returncode=0, stdout=""))
+        self.mod._run = Mock(
+            return_value=Mock(
+                returncode=0,
+                stdout=json.dumps({"Digest": "sha256:abcd", "LayersData": []}),
+            )
+        )
 
         # pylint: disable-next=protected-access
         self.mod._sync_mirror("registry.opensuse.org", None, "localhost:5000", mirror)
@@ -139,12 +155,13 @@ class ContainerRegistrySyncTest(unittest.TestCase):
         self.mod._run = Mock(return_value=Mock(returncode=1, stderr="not found"))
 
         # pylint: disable-next=protected-access
-        success, digest, error = self.mod._sync_mirror(
+        success, digest, size_bytes, error = self.mod._sync_mirror(
             "registry.suse.com", None, "localhost:5000", mirror
         )
 
         self.assertFalse(success)
         self.assertIsNone(digest)
+        self.assertIsNone(size_bytes)
         self.assertEqual("not found", error)
         # skopeo inspect must not run after a failed copy
         # pylint: disable-next=protected-access
@@ -186,7 +203,10 @@ class ContainerRegistrySyncTest(unittest.TestCase):
         ]
         # pylint: disable-next=protected-access
         self.mod._sync_mirror = Mock(
-            side_effect=[(True, "sha256:aaa", None), (False, None, "boom")]
+            side_effect=[
+                (True, "sha256:aaa", 3000, None),
+                (False, None, None, "boom"),
+            ]
         )
 
         failures = self.mod.sync_registry(1, "localhost:5000")
@@ -194,10 +214,14 @@ class ContainerRegistrySyncTest(unittest.TestCase):
         self.assertEqual(1, failures)
         self.assertEqual(2, update_cursor.execute.call_count)
         update_cursor.execute.assert_any_call(
-            id=1, status="success", digest="sha256:aaa", error_message=None
+            id=1,
+            status="success",
+            digest="sha256:aaa",
+            size_bytes=3000,
+            error_message=None,
         )
         update_cursor.execute.assert_any_call(
-            id=2, status="failed", digest=None, error_message="boom"
+            id=2, status="failed", digest=None, size_bytes=None, error_message="boom"
         )
         self.assertEqual(2, self.mod.rhnSQL.commit.call_count)
 
@@ -218,7 +242,7 @@ class ContainerRegistrySyncTest(unittest.TestCase):
             update_cursor,
         ]
         # pylint: disable-next=protected-access
-        self.mod._sync_mirror = Mock(return_value=(True, "sha256:aaa", None))
+        self.mod._sync_mirror = Mock(return_value=(True, "sha256:aaa", 3000, None))
 
         failures = self.mod.sync_registry(1, "localhost:5000", [2])
 

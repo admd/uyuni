@@ -29,6 +29,7 @@ import com.suse.manager.api.SerializedApiResponse;
  *   #prop("string", "lastSyncStatus")
  *   #prop("dateTime.iso8601", "lastSyncDate")
  *   #prop("string", "digest")
+ *   #prop_desc("long", "sizeBytes", "0 if the last sync failed or never ran")
  *   #prop_desc("string", "errorMessage", "empty if the last sync succeeded or never ran")
  * #struct_end()
  */
@@ -48,6 +49,7 @@ public class ContainerRegistryMirrorSerializer extends ApiResponseSerializer<Con
                 .add("lastSyncStatus", src.getLastSyncStatus() != null ? src.getLastSyncStatus() : "")
                 .add("lastSyncDate", src.getLastSyncDate())
                 .add("digest", src.getDigest() != null ? src.getDigest() : "")
+                .add("sizeBytes", src.getSizeBytes() != null ? src.getSizeBytes() : 0L)
                 .add("errorMessage", src.getErrorMessage() != null ? src.getErrorMessage() : "")
                 .build();
     }

@@ -43,6 +43,20 @@ const statusLabel = {
   failed: t("Failed"),
 };
 
+const formatSize = (bytes?: number | null) => {
+  if (!bytes) {
+    return "";
+  }
+  const units = ["B", "KiB", "MiB", "GiB"];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return unit === 0 ? `${value} ${units[unit]}` : `${value.toFixed(2)} ${units[unit]}`;
+};
+
 type Props = Record<never, never>;
 
 type State = {
@@ -258,6 +272,12 @@ class ContainerRegistryView extends Component<Props, State> {
               cell={(row) => (row.lastSyncDate ? <FromNow value={row.lastSyncDate} /> : t("never"))}
             />
             <Column columnKey="digest" header={t("Digest")} cell={(row) => row.digest} />
+            <Column
+              columnKey="sizeBytes"
+              comparator={Utils.sortByNumber}
+              header={t("Size")}
+              cell={(row) => formatSize(row.sizeBytes)}
+            />
             <Column columnKey="errorMessage" header={t("Error")} cell={(row) => row.errorMessage} />
             <Column
               columnKey="actions"

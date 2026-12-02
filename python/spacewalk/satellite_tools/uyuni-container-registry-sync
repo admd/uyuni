@@ -14,6 +14,7 @@
 #
 
 import base64
+import json
 import subprocess
 import sys
 from optparse import OptionParser
@@ -55,6 +56,7 @@ _UPDATE_MIRROR_STATUS = rhnSQL.Statement("""
        SET last_sync_date = current_timestamp,
            last_sync_status = :status,
            digest = :digest,
+           size_bytes = :size_bytes,
            error_message = :error_message,
            modified = current_timestamp
      WHERE id = :id
@@ -126,23 +128,28 @@ def _run(cmd):
     )
 
 
-def _inspect_digest(image_ref):
+def _inspect(image_ref):
+    """Return (digest, size_bytes) of a mirrored image, or (None, None) on failure.
+
+    size_bytes is the sum of the compressed layer sizes skopeo reports
+    (LayersData), i.e. the same figure "podman images"/registry storage use
+    report; it does not include the (tiny) config blob.
+    """
     result = _run(
         [
             "skopeo",
             "inspect",
             "--tls-verify=false",
-            "--format",
-            "{{.Digest}}",
             "docker://" + image_ref,
         ]
     )
     if result.returncode != 0:
-        sys.stderr.write(
-            f"Could not inspect digest of {image_ref}: {result.stderr.strip()}\n"
-        )
-        return None
-    return result.stdout.strip()
+        sys.stderr.write(f"Could not inspect {image_ref}: {result.stderr.strip()}\n")
+        return None, None
+
+    info = json.loads(result.stdout)
+    size_bytes = sum(layer["Size"] for layer in info.get("LayersData", []))
+    return info["Digest"], size_bytes
 
 
 def _sync_mirror(uri, credentials, local_registry, mirror):
@@ -169,17 +176,19 @@ def _sync_mirror(uri, credentials, local_registry, mirror):
 
     result = _run(cmd)
     if result.returncode != 0:
-        return False, None, result.stderr.strip()
+        return False, None, None, result.stderr.strip()
 
-    return True, _inspect_digest(dest_ref), None
+    digest, size_bytes = _inspect(dest_ref)
+    return True, digest, size_bytes, None
 
 
-def _update_mirror_status(mirror_id, success, digest, error_message):
+def _update_mirror_status(mirror_id, success, digest, size_bytes, error_message):
     h = rhnSQL.prepare(_UPDATE_MIRROR_STATUS)
     h.execute(
         id=mirror_id,
         status="success" if success else "failed",
         digest=digest,
+        size_bytes=size_bytes,
         error_message=error_message,
     )
 
@@ -208,10 +217,10 @@ def sync_registry(registry_id, local_registry, mirror_ids=None):
 
     failures = 0
     for mirror in mirrors:
-        success, digest, error_message = _sync_mirror(
+        success, digest, size_bytes, error_message = _sync_mirror(
             registry["uri"], credentials, local_registry, mirror
         )
-        _update_mirror_status(mirror["id"], success, digest, error_message)
+        _update_mirror_status(mirror["id"], success, digest, size_bytes, error_message)
         rhnSQL.commit()
         if not success:
             failures += 1
