@@ -61,6 +61,7 @@ type State = {
   messages: any;
   selectedImage?: any;
   selectedItems: any[];
+  showAddForm: boolean;
 };
 
 class ContainerRegistryView extends Component<Props, State> {
@@ -71,6 +72,7 @@ class ContainerRegistryView extends Component<Props, State> {
       newImage: {},
       messages: [],
       selectedItems: [],
+      showAddForm: false,
     };
   }
 
@@ -153,6 +155,10 @@ class ContainerRegistryView extends Component<Props, State> {
 
   clearSelection = () => {
     this.setState({ selectedItems: [] });
+  };
+
+  toggleAddForm = () => {
+    this.setState((prevState) => ({ showAddForm: !prevState.showAddForm }));
   };
 
   syncIds = (ids) => {
@@ -251,6 +257,14 @@ class ContainerRegistryView extends Component<Props, State> {
                   disabled={this.state.selectedItems.length === 0}
                   action={this.syncSelected}
                 />
+                <Button
+                  id="toggle-add-image"
+                  icon={this.state.showAddForm ? "fa-minus" : "fa-plus"}
+                  className="btn-success"
+                  title={t("Add Container Image")}
+                  text={t("Add Container Image")}
+                  handler={this.toggleAddForm}
+                />
               </div>
             </div>
           </SectionToolbar>
@@ -310,17 +324,21 @@ class ContainerRegistryView extends Component<Props, State> {
             />
           </Table>
 
-          <h4>{t("Add Container Image")}</h4>
-          <Form model={this.state.newImage} onChange={this.onAddImageChange} onSubmit={this.addImage}>
-            <Text name="repository" label={t("Repository")} required labelClass="col-md-3" divClass="col-md-6" />
-            <Text name="tag" label={t("Tag")} required labelClass="col-md-3" divClass="col-md-6" />
-            <Text name="arch" label={t("Arch")} required labelClass="col-md-3" divClass="col-md-6" />
-            <div className="row">
-              <div className="col-md-offset-3 offset-md-3 col-md-6">
-                <SubmitButton id="add-image" className="btn-primary" text={t("Add Container Image")} />
-              </div>
-            </div>
-          </Form>
+          {this.state.showAddForm && (
+            <>
+              <h4>{t("Add Container Image")}</h4>
+              <Form model={this.state.newImage} onChange={this.onAddImageChange} onSubmit={this.addImage}>
+                <Text name="repository" label={t("Repository")} required labelClass="col-md-3" divClass="col-md-6" />
+                <Text name="tag" label={t("Tag")} required labelClass="col-md-3" divClass="col-md-6" />
+                <Text name="arch" label={t("Arch")} required labelClass="col-md-3" divClass="col-md-6" />
+                <div className="row">
+                  <div className="col-md-offset-3 offset-md-3 col-md-6">
+                    <SubmitButton id="add-image" className="btn-primary" text={t("Add Container Image")} />
+                  </div>
+                </div>
+              </Form>
+            </>
+          )}
         </TopPanel>
         <DeleteDialog
           id="remove-image-modal"
