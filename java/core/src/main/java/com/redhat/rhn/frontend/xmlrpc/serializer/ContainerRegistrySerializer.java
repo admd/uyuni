@@ -41,6 +41,7 @@ public class ContainerRegistrySerializer extends ApiResponseSerializer<Container
         return new SerializationBuilder()
                 .add("label", src.getLabel())
                 .add("uri", src.getUri())
+                .add("isDefault", src.isDefault())
                 .add("hasCredentials", src.getCreds() != null)
                 .add("username", src.getCreds() != null ? src.getCreds().getUsername() : "")
                 .build();

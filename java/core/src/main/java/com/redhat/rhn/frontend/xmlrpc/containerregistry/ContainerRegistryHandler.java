@@ -34,6 +34,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 /**
  * ContainerRegistryHandler
@@ -82,7 +84,7 @@ public class ContainerRegistryHandler extends BaseHandler {
         if (StringUtils.isEmpty(label)) {
             throw new InvalidParameterException("Label cannot be empty.");
         }
-        else if (ContainerRegistryFactory.lookupByLabelAndOrg(label, loggedInUser.getOrg()).isPresent()) {
+        else if (ContainerRegistryFactory.lookupByLabel(label).isPresent()) {
             throw new InvalidParameterException("Container registry already exists.");
         }
         if (StringUtils.isEmpty(uri)) {
@@ -92,7 +94,6 @@ public class ContainerRegistryHandler extends BaseHandler {
         ContainerRegistry registry = new ContainerRegistry();
         registry.setLabel(label);
         registry.setUri(uri);
-        registry.setOrg(loggedInUser.getOrg());
 
         if (credentials != null) {
             registry.setCreds(ContainerRegistryFactory.createCredentials(credentials));
@@ -103,7 +104,7 @@ public class ContainerRegistryHandler extends BaseHandler {
     }
 
     /**
-     * List all configured container registries visible for the logged in user
+     * List all configured container registries
      * @param loggedInUser The current User
      * @return Array of ContainerRegistry Objects
      *
@@ -113,7 +114,7 @@ public class ContainerRegistryHandler extends BaseHandler {
      */
     @ReadOnly
     public List<ContainerRegistry> listRegistries(User loggedInUser) {
-        return new ArrayList<>(ContainerRegistryFactory.listByOrg(loggedInUser.getOrg()));
+        return new ArrayList<>(ContainerRegistryFactory.listAll());
     }
 
     /**
@@ -145,6 +146,10 @@ public class ContainerRegistryHandler extends BaseHandler {
      */
     public int delete(User loggedInUser, String label) {
         ContainerRegistry registry = lookupRegistry(loggedInUser, label);
+        if (registry.isDefault()) {
+            throw new InvalidParameterException(
+                    "The default container registry cannot be deleted.");
+        }
         ContainerRegistryFactory.delete(registry);
         return 1;
     }
@@ -192,16 +197,16 @@ public class ContainerRegistryHandler extends BaseHandler {
      * @param label the container registry label
      * @return 1 on success
      *
-     * @apidoc.doc Trigger immediate synchronization of all repositories currently mirrored
-     * from a container registry. Marks them as included in the nightly default sync sweep
-     * going forward.
+     * @apidoc.doc Trigger immediate synchronization of the images of a container registry
+     * that are enrolled in automatic synchronization. Images are enrolled when they are
+     * added, or by explicitly enabling automatic synchronization on them; syncNow itself
+     * does not enroll anything.
      * @apidoc.param #session_key()
      * @apidoc.param #param("string", "label")
      * @apidoc.returntype #return_int_success()
      */
     public int syncNow(User loggedInUser, String label) {
         ContainerRegistry registry = lookupRegistry(loggedInUser, label);
-        markImagesForSync(registry);
         try {
             taskomaticApi.scheduleSingleContainerRegistrySync(registry, loggedInUser);
         }
@@ -218,10 +223,10 @@ public class ContainerRegistryHandler extends BaseHandler {
      * @param cronExpr cron expression, if empty all periodic schedules will be disabled
      * @return 1 on success
      *
-     * @apidoc.doc Schedule periodic synchronization of all repositories currently mirrored
-     * from a container registry, marking them as included in the nightly default sync
-     * sweep going forward. Repositories added to the registry afterwards are not picked up
-     * retroactively; call this (or {@code syncNow}) again to include them.
+     * @apidoc.doc Schedule periodic synchronization of the images of a container registry
+     * that are enrolled in automatic synchronization. Images are enrolled when they are
+     * added, or by explicitly enabling automatic synchronization on them; scheduling does
+     * not enroll anything.
      * @apidoc.param #session_key()
      * @apidoc.param #param("string", "label")
      * @apidoc.param #param_desc("string", "cronExpr",
@@ -235,26 +240,12 @@ public class ContainerRegistryHandler extends BaseHandler {
                 taskomaticApi.unscheduleContainerRegistrySync(registry, loggedInUser);
             }
             else {
-                markImagesForSync(registry);
                 taskomaticApi.scheduleContainerRegistrySync(registry, loggedInUser, cronExpr);
             }
             return 1;
         }
         catch (com.redhat.rhn.taskomatic.TaskomaticApiException e) {
             throw new TaskomaticApiException(e.getMessage());
-        }
-    }
-
-    /**
-     * Marks every repository currently mirrored from a container registry as included in
-     * the nightly default sync sweep (and any explicit whole-registry sync), since the
-     * sweep only ever touches images explicitly opted in this way.
-     * @param registry the container registry
-     */
-    private void markImagesForSync(ContainerRegistry registry) {
-        for (ContainerRegistryImage image : ContainerRegistryImageFactory.listByRegistry(registry)) {
-            image.setAutoSync(true);
-            ContainerRegistryImageFactory.save(image);
         }
     }
 
@@ -288,10 +279,49 @@ public class ContainerRegistryHandler extends BaseHandler {
      * @param repository the repository path, e.g. "suse/kea"
      * @param tag the tag to mirror
      * @param arch the OCI platform architecture, e.g. "amd64"
+     * @param trackLatest whether to follow newer tags of the same series; when false the
+     *                    given tag is mirrored as it is
+     * @param tagPattern pattern selecting the tags to follow, derived from the tag when
+     *                   empty
+     * @param keepPreviousCount how many previous tags to keep locally besides the current
+     *                          one, -1 to use the global default
      * @return 1 on success
      *
-     * @apidoc.doc Add a repository/tag/architecture to mirror from a container registry.
+     * @apidoc.doc Add a repository/architecture to mirror from a container registry.
      * It is synced on the next scheduled or on-demand sync.
+     * @apidoc.param #session_key()
+     * @apidoc.param #param("string", "label")
+     * @apidoc.param #param("string", "repository")
+     * @apidoc.param #param("string", "tag")
+     * @apidoc.param #param("string", "arch")
+     * @apidoc.param #param_desc("boolean", "trackLatest",
+     *      "follow newer tags of the same series, defaults to true")
+     * @apidoc.param #param_desc("string", "tagPattern",
+     *      "pattern selecting the tags to follow, derived from the tag when empty")
+     * @apidoc.param #param_desc("int", "keepPreviousCount",
+     *      "previous tags to keep locally, -1 for the global default")
+     * @apidoc.returntype #return_int_success()
+     */
+    public int addImage(User loggedInUser, String label, String repository, String tag,
+            String arch, Boolean trackLatest, String tagPattern, Integer keepPreviousCount) {
+        return addImageInternal(loggedInUser, label, repository, tag, arch, trackLatest,
+                tagPattern, keepPreviousCount);
+    }
+
+    /**
+     * Add a repository/architecture to mirror, following newer tags of the tag's series
+     * with the default settings.
+     *
+     * @param loggedInUser the current User
+     * @param label the container registry label
+     * @param repository the repository path, e.g. "suse/kea"
+     * @param tag the starting tag
+     * @param arch the OCI platform architecture, e.g. "amd64"
+     * @return 1 on success
+     *
+     * @apidoc.doc Add a repository/architecture to mirror from a container registry,
+     * following newer tags of the same series. It is synced on the next scheduled or
+     * on-demand sync.
      * @apidoc.param #session_key()
      * @apidoc.param #param("string", "label")
      * @apidoc.param #param("string", "repository")
@@ -299,14 +329,37 @@ public class ContainerRegistryHandler extends BaseHandler {
      * @apidoc.param #param("string", "arch")
      * @apidoc.returntype #return_int_success()
      */
-    public int addImage(User loggedInUser, String label, String repository, String tag, String arch) {
+    public int addImage(User loggedInUser, String label, String repository, String tag,
+            String arch) {
+        return addImageInternal(loggedInUser, label, repository, tag, arch, null, null, null);
+    }
+
+    private int addImageInternal(User loggedInUser, String label, String repository, String tag,
+            String arch, Boolean trackLatest, String tagPattern, Integer keepPreviousCount) {
         ContainerRegistry registry = lookupRegistry(loggedInUser, label);
 
         if (StringUtils.isEmpty(repository) || StringUtils.isEmpty(tag) || StringUtils.isEmpty(arch)) {
             throw new InvalidParameterException("Repository, tag and arch cannot be empty.");
         }
-        if (ContainerRegistryImageFactory.lookupByCoordinates(registry, repository, tag, arch).isPresent()) {
-            throw new InvalidParameterException("This repository/tag/arch is already mirrored.");
+
+        Optional<ContainerRegistryImage> existing =
+                ContainerRegistryImageFactory.lookupByRepositoryAndArch(repository, arch);
+        if (existing.isPresent()) {
+            throw new InvalidParameterException(
+                    "This repository and architecture is already mirrored from registry '" +
+                    existing.get().getRegistry().getLabel() + "'.");
+        }
+
+        boolean track = trackLatest == null || trackLatest;
+        String pattern = StringUtils.isEmpty(tagPattern) ?
+                ContainerRegistryImage.tagPatternFor(tag, track) : tagPattern;
+        if (track) {
+            try {
+                Pattern.compile(pattern);
+            }
+            catch (PatternSyntaxException e) {
+                throw new InvalidParameterException("Invalid tag pattern: " + e.getMessage());
+            }
         }
 
         ContainerRegistryImage image = new ContainerRegistryImage();
@@ -314,6 +367,10 @@ public class ContainerRegistryHandler extends BaseHandler {
         image.setRepository(repository);
         image.setTag(tag);
         image.setArch(arch);
+        image.setTrackLatest(track);
+        image.setTagPattern(pattern);
+        image.setKeepPreviousCount(
+                keepPreviousCount == null || keepPreviousCount < 0 ? null : keepPreviousCount);
         ContainerRegistryImageFactory.save(image);
 
         return 1;
@@ -337,27 +394,25 @@ public class ContainerRegistryHandler extends BaseHandler {
     }
 
     /**
-     * Remove a mirrored repository/tag/architecture
+     * Remove a mirrored repository/architecture
      * @param loggedInUser the current User
      * @param label the container registry label
      * @param repository the repository path
-     * @param tag the tag
      * @param arch the OCI platform architecture
      * @return 1 on success
      *
-     * @apidoc.doc Stop mirroring a repository/tag/architecture. Any content already synced
+     * @apidoc.doc Stop mirroring a repository/architecture. Any content already synced
      * locally is left in place.
      * @apidoc.param #session_key()
      * @apidoc.param #param("string", "label")
      * @apidoc.param #param("string", "repository")
-     * @apidoc.param #param("string", "tag")
      * @apidoc.param #param("string", "arch")
      * @apidoc.returntype #return_int_success()
      */
-    public int removeImage(User loggedInUser, String label, String repository, String tag, String arch) {
-        ContainerRegistry registry = lookupRegistry(loggedInUser, label);
+    public int removeImage(User loggedInUser, String label, String repository, String arch) {
+        lookupRegistry(loggedInUser, label);
         ContainerRegistryImage image = ContainerRegistryImageFactory
-                .lookupByCoordinates(registry, repository, tag, arch)
+                .lookupByRepositoryAndArch(repository, arch)
                 .orElseThrow(NoSuchContainerRegistryImageException::new);
         ContainerRegistryImageFactory.delete(image);
         return 1;
@@ -367,8 +422,7 @@ public class ContainerRegistryHandler extends BaseHandler {
         if (StringUtils.isEmpty(label)) {
             throw new InvalidParameterException("Label cannot be empty.");
         }
-        Optional<ContainerRegistry> registry = ContainerRegistryFactory.lookupByLabelAndOrg(label,
-                loggedInUser.getOrg());
+        Optional<ContainerRegistry> registry = ContainerRegistryFactory.lookupByLabel(label);
         if (!registry.isPresent()) {
             throw new NoSuchContainerRegistryException(label);
         }

@@ -26,6 +26,10 @@ import com.suse.manager.api.SerializedApiResponse;
  *   #prop("string", "repository")
  *   #prop("string", "tag")
  *   #prop("string", "arch")
+ *   #prop("boolean", "trackLatest")
+ *   #prop_desc("string", "tagPattern", "empty when the image is pinned to its tag")
+ *   #prop_desc("long", "keepPreviousCount",
+ *              "number of previous tags kept locally, 0 when the global default applies")
  *   #prop("string", "lastSyncStatus")
  *   #prop("dateTime.iso8601", "lastSyncDate")
  *   #prop("string", "digest")
@@ -46,6 +50,10 @@ public class ContainerRegistryImageSerializer extends ApiResponseSerializer<Cont
                 .add("repository", src.getRepository())
                 .add("tag", src.getTag())
                 .add("arch", src.getArch())
+                .add("trackLatest", src.isTrackLatest())
+                .add("tagPattern", src.getTagPattern() != null ? src.getTagPattern() : "")
+                .add("keepPreviousCount",
+                        src.getKeepPreviousCount() != null ? src.getKeepPreviousCount() : 0)
                 .add("lastSyncStatus", src.getLastSyncStatus() != null ? src.getLastSyncStatus() : "")
                 .add("lastSyncDate", src.getLastSyncDate())
                 .add("digest", src.getDigest() != null ? src.getDigest() : "")

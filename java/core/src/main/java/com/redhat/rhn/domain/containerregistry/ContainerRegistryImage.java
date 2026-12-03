@@ -18,6 +18,8 @@ import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 
 import java.util.Date;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -29,8 +31,11 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 /**
- * A single (repository, tag, architecture) tuple mirrored locally from a
+ * A single repository and architecture mirrored locally from a
  * {@link ContainerRegistry}, along with the status of its last sync attempt.
+ *
+ * <p>The tag it points at advances over time when the image tracks newer
+ * releases of its series, so the tag is state rather than identity.</p>
  */
 @Entity
 @Table(name = "suseContainerRegistryImage")
@@ -38,6 +43,36 @@ public class ContainerRegistryImage extends BaseDomainHelper {
 
     /** Last sync attempt succeeded. */
     public static final String STATUS_SUCCESS = "success";
+
+    /**
+     * A tag whose last dotted component is a number, e.g. "5.2.2" or
+     * "3.0-30.15". Group "series" is everything before that last component.
+     */
+    private static final Pattern NUMERIC_TAG =
+            Pattern.compile("^(?<series>.+)\\.\\d+(-\\d+)?$");
+
+    /**
+     * Derive the pattern selecting the series a tag belongs to.
+     *
+     * <p>The series is everything up to the last dotted component, so a start
+     * tag of 5.2.2 selects 5.2.x and never jumps to 5.3.x. A trailing build
+     * suffix such as the "-1" of "5.1.3-1" is part of the same series.</p>
+     *
+     * @param tag the starting tag
+     * @param track whether the image tracks newer tags at all
+     * @return the derived pattern, or null when the tag has no dotted numeric
+     * component and therefore cannot be tracked
+     */
+    public static String tagPatternFor(String tag, boolean track) {
+        if (!track || tag == null) {
+            return null;
+        }
+        Matcher matcher = NUMERIC_TAG.matcher(tag);
+        if (!matcher.matches()) {
+            return null;
+        }
+        return "^" + Pattern.quote(matcher.group("series")) + "\\.\\d+(-\\d+)?$";
+    }
     /** Last sync attempt failed. */
     public static final String STATUS_FAILED = "failed";
 
@@ -46,6 +81,9 @@ public class ContainerRegistryImage extends BaseDomainHelper {
     private String repository;
     private String tag;
     private String arch;
+    private boolean trackLatest = true;
+    private String tagPattern;
+    private Integer keepPreviousCount;
     private Date lastSyncDate;
     private String lastSyncStatus;
     private String digest;
@@ -128,6 +166,53 @@ public class ContainerRegistryImage extends BaseDomainHelper {
      */
     public void setArch(String archIn) {
         this.arch = archIn;
+    }
+
+    /**
+     * @return whether the tag follows newer releases of its series
+     */
+    @Column(name = "track_latest")
+    public boolean isTrackLatest() {
+        return trackLatest;
+    }
+
+    /**
+     * @param trackLatestIn whether the tag follows newer releases of its series
+     */
+    public void setTrackLatest(boolean trackLatestIn) {
+        this.trackLatest = trackLatestIn;
+    }
+
+    /**
+     * @return the pattern selecting the tags this image follows, or null when
+     * the image is pinned to its tag
+     */
+    @Column(name = "tag_pattern")
+    public String getTagPattern() {
+        return tagPattern;
+    }
+
+    /**
+     * @param tagPatternIn the tag pattern to set
+     */
+    public void setTagPattern(String tagPatternIn) {
+        this.tagPattern = tagPatternIn;
+    }
+
+    /**
+     * @return how many previous tags to keep locally in addition to the
+     * current one, or null to use the global default
+     */
+    @Column(name = "keep_previous_count")
+    public Integer getKeepPreviousCount() {
+        return keepPreviousCount;
+    }
+
+    /**
+     * @param keepPreviousCountIn the number of previous tags to keep
+     */
+    public void setKeepPreviousCount(Integer keepPreviousCountIn) {
+        this.keepPreviousCount = keepPreviousCountIn;
     }
 
     /**
@@ -231,7 +316,6 @@ public class ContainerRegistryImage extends BaseDomainHelper {
         }
         return new EqualsBuilder().append(registry, castOther.registry)
                                   .append(repository, castOther.repository)
-                                  .append(tag, castOther.tag)
                                   .append(arch, castOther.arch)
                                   .isEquals();
     }
@@ -243,8 +327,8 @@ public class ContainerRegistryImage extends BaseDomainHelper {
     public int hashCode() {
         return new HashCodeBuilder().append(registry)
                                     .append(repository)
-                                    .append(tag)
                                     .append(arch)
                                     .toHashCode();
     }
 }
+

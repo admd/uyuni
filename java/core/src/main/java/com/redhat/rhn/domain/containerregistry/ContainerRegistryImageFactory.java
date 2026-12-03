@@ -68,22 +68,23 @@ public class ContainerRegistryImageFactory extends HibernateFactory {
     }
 
     /**
-     * Lookup a {@link ContainerRegistryImage} by its unique (registry, repository, tag, arch) tuple.
-     * @param registry the registry
+     * Lookup a {@link ContainerRegistryImage} by its unique (repository, arch) pair.
+     *
+     * <p>The lookup spans every registry: all registries mirror into the same
+     * local registry namespace, so the same repository and architecture cannot
+     * be mirrored twice.</p>
+     *
      * @param repository the repository path, e.g. "suse/kea"
-     * @param tag the tag
      * @param arch the OCI platform architecture, e.g. "amd64"
      * @return the matching image entry, if any
      */
-    public static Optional<ContainerRegistryImage> lookupByCoordinates(
-            ContainerRegistry registry, String repository, String tag, String arch) {
+    public static Optional<ContainerRegistryImage> lookupByRepositoryAndArch(
+            String repository, String arch) {
         CriteriaBuilder builder = getSession().getCriteriaBuilder();
         CriteriaQuery<ContainerRegistryImage> criteria = builder.createQuery(ContainerRegistryImage.class);
         Root<ContainerRegistryImage> root = criteria.from(ContainerRegistryImage.class);
         criteria.where(builder.and(
-                builder.equal(root.get("registry"), registry),
                 builder.equal(root.get("repository"), repository),
-                builder.equal(root.get("tag"), tag),
                 builder.equal(root.get("arch"), arch)));
         return getSession().createQuery(criteria).uniqueResultOptional();
     }
@@ -112,5 +113,30 @@ public class ContainerRegistryImageFactory extends HibernateFactory {
         Root<ContainerRegistryImage> root = criteria.from(ContainerRegistryImage.class);
         criteria.where(builder.isTrue(root.get("autoSync")));
         return getSession().createQuery(criteria).getResultList();
+    }
+
+    /**
+     * List the local tags currently held by an image, besides its current one.
+     * @param image the image
+     * @return the tag entries
+     */
+    public static List<ContainerRegistryImageTag> listTags(ContainerRegistryImage image) {
+        return getSession()
+                .createQuery(
+                        "SELECT t FROM ContainerRegistryImageTag t WHERE t.id.imageId = :imageId",
+                        ContainerRegistryImageTag.class)
+                .setParameter("imageId", image.getId())
+                .getResultList();
+    }
+
+    /**
+     * Delete all the recorded local tags of an image.
+     * @param image the image
+     */
+    public static void deleteTags(ContainerRegistryImage image) {
+        getSession()
+                .createMutationQuery("DELETE FROM ContainerRegistryImageTag t WHERE t.id.imageId = :imageId")
+                .setParameter("imageId", image.getId())
+                .executeUpdate();
     }
 }

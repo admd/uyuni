@@ -14,7 +14,6 @@ package com.redhat.rhn.domain.containerregistry;
 
 import com.redhat.rhn.domain.BaseDomainHelper;
 import com.redhat.rhn.domain.credentials.RegistryCredentials;
-import com.redhat.rhn.domain.org.Org;
 
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
@@ -32,6 +31,9 @@ import jakarta.persistence.Table;
 /**
  * An upstream container registry Uyuni mirrors selected images from, e.g.
  * registry.opensuse.org, registry.suse.com, or a custom/private registry.
+ *
+ * <p>Registries are global: every organization on the server shares them,
+ * because they all mirror into the same local registry namespace.</p>
  */
 @Entity
 @Table(name = "suseContainerRegistry")
@@ -40,7 +42,7 @@ public class ContainerRegistry extends BaseDomainHelper {
     private Long id;
     private String label;
     private String uri;
-    private Org org;
+    private boolean isDefault;
     private RegistryCredentials creds;
 
     /**
@@ -90,18 +92,19 @@ public class ContainerRegistry extends BaseDomainHelper {
     }
 
     /**
-     * @return the org
+     * @return whether this is the registry shipped with the product, which
+     * cannot be deleted and whose label and uri cannot be changed
      */
-    @ManyToOne
-    public Org getOrg() {
-        return org;
+    @Column(name = "is_default")
+    public boolean isDefault() {
+        return isDefault;
     }
 
     /**
-     * @param orgIn the org to set
+     * @param defaultIn whether this is the default registry
      */
-    public void setOrg(Org orgIn) {
-        this.org = orgIn;
+    public void setDefault(boolean defaultIn) {
+        this.isDefault = defaultIn;
     }
 
     /**
@@ -129,7 +132,6 @@ public class ContainerRegistry extends BaseDomainHelper {
         }
         return new EqualsBuilder().append(label, castOther.label)
                                   .append(uri, castOther.uri)
-                                  .append(org, castOther.org)
                                   .isEquals();
     }
 
@@ -140,7 +142,6 @@ public class ContainerRegistry extends BaseDomainHelper {
     public int hashCode() {
         return new HashCodeBuilder().append(label)
                                     .append(uri)
-                                    .append(org)
                                     .toHashCode();
     }
 }

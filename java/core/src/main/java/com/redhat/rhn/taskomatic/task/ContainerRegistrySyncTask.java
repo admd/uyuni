@@ -23,7 +23,6 @@ import com.redhat.rhn.domain.notification.UserNotificationFactory;
 import com.redhat.rhn.domain.notification.types.ContainerRegistrySyncFailed;
 import com.redhat.rhn.domain.notification.types.ContainerRegistrySyncFinished;
 import com.redhat.rhn.domain.notification.types.NotificationData;
-import com.redhat.rhn.domain.org.Org;
 
 import org.quartz.JobDataMap;
 import org.quartz.JobExecutionContext;
@@ -109,7 +108,6 @@ public class ContainerRegistrySyncTask extends RhnJavaJob {
         Long registryId = registry.getId();
         String[] cmd = getSyncCommand(registry, imageIds).toArray(new String[0]);
         String registryLabel = registry.getLabel();
-        Org registryOrg = registry.getOrg();
         // do not keep the transaction open while the external sync runs
         HibernateFactory.commitTransaction();
         HibernateFactory.closeSession();
@@ -125,10 +123,12 @@ public class ContainerRegistrySyncTask extends RhnJavaJob {
             log.error("Unable to sync container registry {}", registryId, e);
         }
 
+        // Registries are global, so there is no organization to scope the
+        // notification to.
         UserNotificationFactory.storeNotificationMessageFor(
             UserNotificationFactory.createNotificationMessage(notificationData),
             Set.of(AccessGroupFactory.getChannelAdmin()),
-            Optional.ofNullable(registryOrg)
+            Optional.empty()
         );
     }
 

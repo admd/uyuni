@@ -15,7 +15,6 @@ package com.suse.manager.webui.controllers;
 import static com.suse.manager.webui.utils.SparkApplicationHelper.json;
 import static com.suse.manager.webui.utils.SparkApplicationHelper.result;
 import static com.suse.manager.webui.utils.SparkApplicationHelper.withCsrfToken;
-import static com.suse.manager.webui.utils.SparkApplicationHelper.withOrgAdmin;
 import static com.suse.manager.webui.utils.SparkApplicationHelper.withProductAdmin;
 import static com.suse.manager.webui.utils.SparkApplicationHelper.withUserPreferences;
 import static spark.Spark.get;
@@ -25,6 +24,7 @@ import com.redhat.rhn.domain.containerregistry.ContainerRegistry;
 import com.redhat.rhn.domain.containerregistry.ContainerRegistryFactory;
 import com.redhat.rhn.domain.containerregistry.ContainerRegistryImage;
 import com.redhat.rhn.domain.containerregistry.ContainerRegistryImageFactory;
+import com.redhat.rhn.domain.containerregistry.ContainerRegistryImageTag;
 import com.redhat.rhn.domain.user.User;
 import com.redhat.rhn.taskomatic.TaskomaticApi;
 import com.redhat.rhn.taskomatic.TaskomaticApiException;
@@ -36,6 +36,7 @@ import com.suse.manager.webui.utils.gson.ResultJson;
 import com.suse.utils.Json;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.reflect.TypeToken;
@@ -75,29 +76,31 @@ public class ContainerRegistryController {
      */
     public static void initRoutes(JadeTemplateEngine jade) {
         get("/manager/admin/setup/containerregistry",
-                withUserPreferences(withCsrfToken(withOrgAdmin(ContainerRegistryController::listView))), jade);
+                withUserPreferences(withCsrfToken(withProductAdmin(ContainerRegistryController::listView))), jade);
         get("/manager/admin/setup/containerregistry/create",
-                withCsrfToken(withOrgAdmin(ContainerRegistryController::createView)), jade);
+                withCsrfToken(withProductAdmin(ContainerRegistryController::createView)), jade);
         get("/manager/admin/setup/containerregistry/edit/:id",
-                withCsrfToken(withOrgAdmin(ContainerRegistryController::editView)), jade);
+                withCsrfToken(withProductAdmin(ContainerRegistryController::editView)), jade);
         get("/manager/admin/setup/containerregistry/view/:id",
-                withCsrfToken(withOrgAdmin(ContainerRegistryController::detailView)), jade);
+                withCsrfToken(withProductAdmin(ContainerRegistryController::detailView)), jade);
 
-        get("/manager/api/admin/containerregistry", withOrgAdmin(ContainerRegistryController::list));
-        get("/manager/api/admin/containerregistry/:id", withOrgAdmin(ContainerRegistryController::getSingle));
+        get("/manager/api/admin/containerregistry", withProductAdmin(ContainerRegistryController::list));
+        get("/manager/api/admin/containerregistry/:id", withProductAdmin(ContainerRegistryController::getSingle));
         post("/manager/api/admin/containerregistry/create", withProductAdmin(ContainerRegistryController::create));
         post("/manager/api/admin/containerregistry/update/:id",
                 withProductAdmin(ContainerRegistryController::update));
         post("/manager/api/admin/containerregistry/delete", withProductAdmin(ContainerRegistryController::delete));
 
         get("/manager/api/admin/containerregistry/:id/images",
-                withOrgAdmin(ContainerRegistryController::listImages));
+                withProductAdmin(ContainerRegistryController::listImages));
         post("/manager/api/admin/containerregistry/:id/images/add",
                 withProductAdmin(ContainerRegistryController::addImage));
         post("/manager/api/admin/containerregistry/:id/images/remove",
                 withProductAdmin(ContainerRegistryController::removeImage));
         post("/manager/api/admin/containerregistry/:id/images/sync",
                 withProductAdmin(ContainerRegistryController::syncImages));
+        post("/manager/api/admin/containerregistry/:id/images/auto-sync/:imageId",
+                withProductAdmin(ContainerRegistryController::setImageAutoSync));
     }
 
     /**
@@ -159,7 +162,7 @@ public class ContainerRegistryController {
     }
 
     /**
-     * Processes a GET request to list all container registries of the user's org
+     * Processes a GET request to list all container registries
      *
      * @param req the request object
      * @param res the response object
@@ -167,7 +170,7 @@ public class ContainerRegistryController {
      * @return the result JSON object
      */
     public static Object list(Request req, Response res, User user) {
-        List<JsonObject> registries = ContainerRegistryFactory.listByOrg(user.getOrg()).stream()
+        List<JsonObject> registries = ContainerRegistryFactory.listAll().stream()
                 .map(ContainerRegistryController::toJson)
                 .collect(Collectors.toList());
         return json(res, registries, new TypeToken<>() { });
@@ -206,14 +209,13 @@ public class ContainerRegistryController {
         if (StringUtils.isEmpty(createRequest.getLabel()) || StringUtils.isEmpty(createRequest.getUri())) {
             return result(res, ResultJson.error("label_and_uri_required"), new TypeToken<>() { });
         }
-        if (ContainerRegistryFactory.lookupByLabelAndOrg(createRequest.getLabel(), user.getOrg()).isPresent()) {
+        if (ContainerRegistryFactory.lookupByLabel(createRequest.getLabel()).isPresent()) {
             return result(res, ResultJson.error("label_exists"), new TypeToken<>() { });
         }
 
         ContainerRegistry registry = new ContainerRegistry();
         registry.setLabel(createRequest.getLabel());
         registry.setUri(createRequest.getUri());
-        registry.setOrg(user.getOrg());
         setRegistryCredentials(registry, createRequest);
 
         ContainerRegistryFactory.save(registry);
@@ -262,12 +264,15 @@ public class ContainerRegistryController {
         }
 
         List<ContainerRegistry> registries = ids.stream()
-                .map(id -> ContainerRegistryFactory.lookupByIdAndOrg(id, user.getOrg()))
+                .map(ContainerRegistryFactory::lookupById)
                 .filter(Optional::isPresent)
                 .map(Optional::get)
                 .collect(Collectors.toList());
         if (registries.size() < ids.size()) {
             return result(res, ResultJson.error("not_found"), new TypeToken<>() { });
+        }
+        if (registries.stream().anyMatch(ContainerRegistry::isDefault)) {
+            return result(res, ResultJson.error("registry_is_default"), new TypeToken<>() { });
         }
 
         registries.forEach(ContainerRegistryFactory::delete);
@@ -306,23 +311,34 @@ public class ContainerRegistryController {
                 StringUtils.isEmpty(imageRequest.getArch())) {
             return result(res, ResultJson.error("repository_tag_arch_required"), new TypeToken<>() { });
         }
-        if (ContainerRegistryImageFactory.lookupByCoordinates(registry, imageRequest.getRepository(),
-                imageRequest.getTag(), imageRequest.getArch()).isPresent()) {
-            return result(res, ResultJson.error("image_exists"), new TypeToken<>() { });
+        Optional<ContainerRegistryImage> existing = ContainerRegistryImageFactory
+                .lookupByRepositoryAndArch(imageRequest.getRepository(), imageRequest.getArch());
+        if (existing.isPresent()) {
+            return result(res, ResultJson.error("image_exists", existing.get().getRegistry().getLabel()),
+                    new TypeToken<>() { });
         }
+
+        boolean trackLatest = imageRequest.getTrackLatest() == null || imageRequest.getTrackLatest();
+        String tagPattern = StringUtils.isEmpty(imageRequest.getTagPattern()) ?
+                ContainerRegistryImage.tagPatternFor(imageRequest.getTag(), trackLatest) :
+                imageRequest.getTagPattern();
 
         ContainerRegistryImage image = new ContainerRegistryImage();
         image.setRegistry(registry);
         image.setRepository(imageRequest.getRepository());
         image.setTag(imageRequest.getTag());
         image.setArch(imageRequest.getArch());
+        image.setTrackLatest(trackLatest);
+        image.setTagPattern(tagPattern);
+        Integer keepPreviousCount = imageRequest.getKeepPreviousCount();
+        image.setKeepPreviousCount(keepPreviousCount == null || keepPreviousCount < 0 ? null : keepPreviousCount);
         ContainerRegistryImageFactory.save(image);
 
         return result(res, ResultJson.success(toJson(image)), new TypeToken<>() { });
     }
 
     /**
-     * Processes a POST request to stop mirroring a repository/tag/architecture
+     * Processes a POST request to stop mirroring a repository/architecture
      *
      * @param req the request object
      * @param res the response object
@@ -330,11 +346,11 @@ public class ContainerRegistryController {
      * @return the result JSON object
      */
     public static Object removeImage(Request req, Response res, User user) {
-        ContainerRegistry registry = lookupRegistry(parseId(req), user);
+        lookupRegistry(parseId(req), user);
         ContainerRegistryImageRequest imageRequest = parseImageRequest(req);
 
-        Optional<ContainerRegistryImage> image = ContainerRegistryImageFactory.lookupByCoordinates(
-                registry, imageRequest.getRepository(), imageRequest.getTag(), imageRequest.getArch());
+        Optional<ContainerRegistryImage> image = ContainerRegistryImageFactory
+                .lookupByRepositoryAndArch(imageRequest.getRepository(), imageRequest.getArch());
         if (image.isEmpty()) {
             return result(res, ResultJson.error("not_found"), new TypeToken<>() { });
         }
@@ -345,7 +361,7 @@ public class ContainerRegistryController {
 
     /**
      * Processes a POST request to trigger an immediate synchronization of specific mirrored
-     * repositories. Marks each of them as covered by the nightly default sync sweep.
+     * repositories. This also enrolls them in the nightly default sync sweep.
      *
      * @param req the request object
      * @param res the response object
@@ -373,6 +389,8 @@ public class ContainerRegistryController {
             return result(res, ResultJson.error("not_found"), new TypeToken<>() { });
         }
 
+        // A manual sync of a specific selection means "keep this current", so it
+        // enrolls those images. Registry-level syncs deliberately do not.
         images.forEach(image -> {
             image.setAutoSync(true);
             ContainerRegistryImageFactory.save(image);
@@ -388,6 +406,46 @@ public class ContainerRegistryController {
         return result(res, ResultJson.success(), new TypeToken<>() { });
     }
 
+    /**
+     * Processes a POST request to enroll a mirrored repository in, or remove it from,
+     * the nightly default sync sweep.
+     *
+     * @param req the request object
+     * @param res the response object
+     * @param user the authorized user
+     * @return the result JSON object
+     */
+    public static Object setImageAutoSync(Request req, Response res, User user) {
+        ContainerRegistry registry = lookupRegistry(parseId(req), user);
+
+        long imageId;
+        try {
+            imageId = Long.parseLong(req.params("imageId"));
+        }
+        catch (NumberFormatException e) {
+            throw Spark.halt(HttpStatus.SC_BAD_REQUEST);
+        }
+
+        Optional<ContainerRegistryImage> image = ContainerRegistryImageFactory.lookupById(imageId)
+                .filter(found -> found.getRegistry().getId().equals(registry.getId()));
+        if (image.isEmpty()) {
+            return result(res, ResultJson.error("not_found"), new TypeToken<>() { });
+        }
+
+        boolean autoSync;
+        try {
+            autoSync = GSON.fromJson(req.body(), Boolean.class);
+        }
+        catch (JsonParseException e) {
+            throw Spark.halt(HttpStatus.SC_BAD_REQUEST);
+        }
+
+        ContainerRegistryImage found = image.get();
+        found.setAutoSync(autoSync);
+        ContainerRegistryImageFactory.save(found);
+        return result(res, ResultJson.success(toJson(found)), new TypeToken<>() { });
+    }
+
     private static Long parseId(Request req) {
         try {
             return Long.parseLong(req.params("id"));
@@ -398,7 +456,7 @@ public class ContainerRegistryController {
     }
 
     private static ContainerRegistry lookupRegistry(Long id, User user) {
-        return ContainerRegistryFactory.lookupByIdAndOrg(id, user.getOrg())
+        return ContainerRegistryFactory.lookupById(id)
                 .orElseThrow(NotFoundException::new);
     }
 
@@ -437,6 +495,7 @@ public class ContainerRegistryController {
         json.addProperty("id", registry.getId());
         json.addProperty("label", registry.getLabel());
         json.addProperty("uri", registry.getUri());
+        json.addProperty("isDefault", registry.isDefault());
         json.addProperty("hasCredentials", registry.getCreds() != null);
         json.addProperty("imageCount", ContainerRegistryImageFactory.listByRegistry(registry).size());
         return json;
@@ -449,11 +508,34 @@ public class ContainerRegistryController {
         json.addProperty("repository", image.getRepository());
         json.addProperty("tag", image.getTag());
         json.addProperty("arch", image.getArch());
+        json.addProperty("trackLatest", image.isTrackLatest());
+        json.addProperty("tagPattern", image.getTagPattern() != null ? image.getTagPattern() : "");
+        json.addProperty("keepPreviousCount", image.getKeepPreviousCount());
+        json.add("tags", toJsonTags(image));
         json.addProperty("lastSyncStatus", image.getLastSyncStatus() != null ? image.getLastSyncStatus() : "");
         json.addProperty("lastSyncDate", image.getLastSyncDate() != null ? image.getLastSyncDate().getTime() : null);
         json.addProperty("digest", image.getDigest() != null ? image.getDigest() : "");
         json.addProperty("sizeBytes", image.getSizeBytes());
         json.addProperty("errorMessage", image.getErrorMessage() != null ? image.getErrorMessage() : "");
         return json;
+    }
+
+    /**
+     * Serializes the local tags a mirrored repository currently holds, besides its
+     * current one, as recorded by the scan script.
+     *
+     * @param image the mirrored repository
+     * @return the JSON array of tags
+     */
+    private static JsonArray toJsonTags(ContainerRegistryImage image) {
+        JsonArray tags = new JsonArray();
+        for (ContainerRegistryImageTag tag : ContainerRegistryImageFactory.listTags(image)) {
+            JsonObject json = new JsonObject();
+            json.addProperty("tag", tag.getTag());
+            json.addProperty("digest", tag.getDigest() != null ? tag.getDigest() : "");
+            json.addProperty("sizeBytes", tag.getSizeBytes());
+            tags.add(json);
+        }
+        return tags;
     }
 }

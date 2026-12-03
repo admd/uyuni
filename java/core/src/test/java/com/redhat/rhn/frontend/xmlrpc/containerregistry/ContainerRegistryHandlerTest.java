@@ -129,11 +129,13 @@ public class ContainerRegistryHandlerTest extends BaseHandlerTestCase {
         assertEquals(1, ret);
 
         try {
-            handler.addImage(admin, "registry.mgr", "suse/kea", "3.0", "amd64");
+            handler.addImage(admin, "registry.mgr", "suse/kea", "3.1", "amd64");
             fail("Should throw InvalidParameterException.");
         }
         catch (InvalidParameterException e) {
-            assertEquals("This repository/tag/arch is already mirrored.", e.getMessage());
+            assertEquals(
+                    "This repository and architecture is already mirrored from registry " +
+                    "'registry.mgr'.", e.getMessage());
         }
 
         List<ContainerRegistryImage> images = handler.listImages(admin, "registry.mgr");
@@ -142,12 +144,12 @@ public class ContainerRegistryHandlerTest extends BaseHandlerTestCase {
         assertEquals("3.0", images.get(0).getTag());
         assertEquals("amd64", images.get(0).getArch());
 
-        ret = handler.removeImage(admin, "registry.mgr", "suse/kea", "3.0", "amd64");
+        ret = handler.removeImage(admin, "registry.mgr", "suse/kea", "amd64");
         assertEquals(1, ret);
         assertTrue(handler.listImages(admin, "registry.mgr").isEmpty());
 
         try {
-            handler.removeImage(admin, "registry.mgr", "suse/kea", "3.0", "amd64");
+            handler.removeImage(admin, "registry.mgr", "suse/kea", "amd64");
             fail("Should throw NoSuchContainerRegistryImageException.");
         }
         catch (NoSuchContainerRegistryImageException e) {

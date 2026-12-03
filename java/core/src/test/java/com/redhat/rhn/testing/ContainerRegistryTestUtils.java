@@ -58,7 +58,6 @@ public class ContainerRegistryTestUtils {
         ContainerRegistry registry = new ContainerRegistry();
         registry.setLabel(label);
         registry.setUri("my.registry.uri");
-        registry.setOrg(user.getOrg());
         if (creds != null) {
             registry.setCreds(creds);
         }
@@ -80,6 +79,12 @@ public class ContainerRegistryTestUtils {
         image.setRepository(repository);
         image.setTag(tag);
         image.setArch(arch);
+        // A tracking image must carry the pattern selecting its series, so
+        // derive it the same way the API does. Non-numeric tags end up pinned,
+        // which is also what the API does.
+        boolean track = ContainerRegistryImage.tagPatternFor(tag, true) != null;
+        image.setTrackLatest(track);
+        image.setTagPattern(ContainerRegistryImage.tagPatternFor(tag, track));
         return TestUtils.saveAndFlush(image);
     }
 }

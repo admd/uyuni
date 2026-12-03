@@ -15,7 +15,6 @@ package com.redhat.rhn.domain.containerregistry;
 import com.redhat.rhn.common.hibernate.HibernateFactory;
 import com.redhat.rhn.domain.credentials.CredentialsFactory;
 import com.redhat.rhn.domain.credentials.RegistryCredentials;
-import com.redhat.rhn.domain.org.Org;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
@@ -76,34 +75,27 @@ public class ContainerRegistryFactory extends HibernateFactory {
     }
 
     /**
-     * Lookup a {@link ContainerRegistry} by label and org.
+     * Lookup a {@link ContainerRegistry} by its label.
      * @param label the label
-     * @param org the organization
      * @return the matching registry, if any
      */
-    public static Optional<ContainerRegistry> lookupByLabelAndOrg(String label, Org org) {
+    public static Optional<ContainerRegistry> lookupByLabel(String label) {
         CriteriaBuilder builder = getSession().getCriteriaBuilder();
         CriteriaQuery<ContainerRegistry> criteria = builder.createQuery(ContainerRegistry.class);
         Root<ContainerRegistry> root = criteria.from(ContainerRegistry.class);
-        criteria.where(builder.and(
-                builder.equal(root.get("label"), label),
-                builder.equal(root.get("org"), org)));
+        criteria.where(builder.equal(root.get("label"), label));
         return getSession().createQuery(criteria).uniqueResultOptional();
     }
 
     /**
-     * Lookup a {@link ContainerRegistry} by id and org.
-     * @param id the registry id
-     * @param org the organization
-     * @return the matching registry, if any
+     * Lookup the registry shipped with the product, if it has been seeded.
+     * @return the default registry, if any
      */
-    public static Optional<ContainerRegistry> lookupByIdAndOrg(long id, Org org) {
+    public static Optional<ContainerRegistry> lookupDefault() {
         CriteriaBuilder builder = getSession().getCriteriaBuilder();
         CriteriaQuery<ContainerRegistry> criteria = builder.createQuery(ContainerRegistry.class);
         Root<ContainerRegistry> root = criteria.from(ContainerRegistry.class);
-        criteria.where(builder.and(
-                builder.equal(root.get("id"), id),
-                builder.equal(root.get("org"), org)));
+        criteria.where(builder.isTrue(root.get("default")));
         return getSession().createQuery(criteria).uniqueResultOptional();
     }
 
@@ -115,19 +107,6 @@ public class ContainerRegistryFactory extends HibernateFactory {
         return getSession()
                 .createQuery("SELECT r FROM ContainerRegistry r", ContainerRegistry.class)
                 .getResultList();
-    }
-
-    /**
-     * List all {@link ContainerRegistry} entries of the given organization.
-     * @param org the organization
-     * @return the registries
-     */
-    public static List<ContainerRegistry> listByOrg(Org org) {
-        CriteriaBuilder builder = getSession().getCriteriaBuilder();
-        CriteriaQuery<ContainerRegistry> criteria = builder.createQuery(ContainerRegistry.class);
-        Root<ContainerRegistry> root = criteria.from(ContainerRegistry.class);
-        criteria.where(builder.equal(root.get("org"), org));
-        return getSession().createQuery(criteria).getResultList();
     }
 
     /**

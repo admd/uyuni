@@ -22,11 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.redhat.rhn.domain.credentials.RegistryCredentials;
-import com.redhat.rhn.domain.org.Org;
-import com.redhat.rhn.domain.org.OrgFactory;
-import com.redhat.rhn.domain.user.User;
 import com.redhat.rhn.testing.BaseTestCaseWithUser;
-import com.redhat.rhn.testing.UserTestUtils;
+import com.redhat.rhn.testing.TestUtils;
 
 import org.junit.jupiter.api.Test;
 
@@ -38,11 +35,9 @@ import java.util.Optional;
 public class ContainerRegistryFactoryTest extends BaseTestCaseWithUser {
 
     @Test
-    public void testListByOrg() {
-        assertTrue(ContainerRegistryFactory.listByOrg(user.getOrg()).isEmpty());
-
+    public void testListAllReturnsCreds() {
         ContainerRegistry registry = createRegistry("myregistry", user);
-        List<ContainerRegistry> list = ContainerRegistryFactory.listByOrg(user.getOrg());
+        List<ContainerRegistry> list = ContainerRegistryFactory.listAll();
 
         assertEquals(1, list.size());
         assertEquals(registry, list.get(0));
@@ -51,7 +46,7 @@ public class ContainerRegistryFactoryTest extends BaseTestCaseWithUser {
         RegistryCredentials creds = createCredentials();
         ContainerRegistry registryWithCreds = createRegistry("myregistrywithcreds", creds, user);
 
-        list = ContainerRegistryFactory.listByOrg(user.getOrg());
+        list = ContainerRegistryFactory.listAll();
         assertEquals(2, list.size());
         ContainerRegistry result = list.stream().filter(registryWithCreds::equals).findFirst().get();
         assertEquals(creds, result.getCreds());
@@ -62,12 +57,7 @@ public class ContainerRegistryFactoryTest extends BaseTestCaseWithUser {
         int before = ContainerRegistryFactory.listAll().size();
 
         ContainerRegistry registry = createRegistry("myregistry", user);
-
-        Org otherOrg = OrgFactory.createOrg();
-        otherOrg.setName("other org");
-        otherOrg = OrgFactory.save(otherOrg);
-        User otherUser = UserTestUtils.createUser("otheruser", otherOrg.getId());
-        ContainerRegistry otherRegistry = createRegistry("otherregistry", otherUser);
+        ContainerRegistry otherRegistry = createRegistry("otherregistry", user);
 
         List<ContainerRegistry> all = ContainerRegistryFactory.listAll();
         assertEquals(before + 2, all.size());
@@ -76,18 +66,14 @@ public class ContainerRegistryFactoryTest extends BaseTestCaseWithUser {
     }
 
     @Test
-    public void testLookupByLabelAndOrg() {
+    public void testLookupByLabel() {
         ContainerRegistry registry = createRegistry("myregistry", user);
 
-        ContainerRegistry found = ContainerRegistryFactory.lookupByLabelAndOrg("myregistry", user.getOrg()).get();
+        ContainerRegistry found = ContainerRegistryFactory.lookupByLabel("myregistry").get();
         assertEquals(registry, found);
         assertNull(found.getCreds());
 
-        Org org = OrgFactory.createOrg();
-        org.setName("foreign org");
-        org = OrgFactory.save(org);
-
-        assertFalse(ContainerRegistryFactory.lookupByLabelAndOrg("myregistry", org).isPresent());
+        assertFalse(ContainerRegistryFactory.lookupByLabel("no-such-registry").isPresent());
     }
 
     @Test
@@ -103,21 +89,17 @@ public class ContainerRegistryFactoryTest extends BaseTestCaseWithUser {
     }
 
     @Test
-    public void testLookupByIdAndOrg() {
+    public void testLookupDefault() {
+        assertFalse(ContainerRegistryFactory.lookupDefault().isPresent());
+
         ContainerRegistry registry = createRegistry("myregistry", user);
-        assertNotNull(registry.getId());
+        assertFalse(ContainerRegistryFactory.lookupDefault().isPresent());
 
-        Optional<ContainerRegistry> lookup =
-                ContainerRegistryFactory.lookupByIdAndOrg(registry.getId(), user.getOrg());
-        assertTrue(lookup.isPresent());
-        assertEquals(registry, lookup.get());
+        registry.setDefault(true);
+        ContainerRegistryFactory.save(registry);
+        TestUtils.flushAndEvict(registry);
 
-        Org org = OrgFactory.createOrg();
-        org.setName("foreign org");
-        org = OrgFactory.save(org);
-
-        lookup = ContainerRegistryFactory.lookupByIdAndOrg(registry.getId(), org);
-        assertFalse(lookup.isPresent());
+        assertEquals(registry, ContainerRegistryFactory.lookupDefault().get());
     }
 
     @Test
@@ -140,7 +122,7 @@ public class ContainerRegistryFactoryTest extends BaseTestCaseWithUser {
 
         ContainerRegistryFactory.delete(registry);
 
-        assertFalse(ContainerRegistryFactory.lookupByLabelAndOrg("myregistry", user.getOrg()).isPresent());
+        assertFalse(ContainerRegistryFactory.lookupByLabel("myregistry").isPresent());
         assertTrue(ContainerRegistryImageFactory.listByRegistry(registry).isEmpty());
     }
 }

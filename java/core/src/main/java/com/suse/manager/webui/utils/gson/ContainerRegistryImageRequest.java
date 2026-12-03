@@ -20,6 +20,9 @@ public class ContainerRegistryImageRequest {
     private String repository;
     private String tag;
     private String arch;
+    private Boolean trackLatest;
+    private String tagPattern;
+    private Integer keepPreviousCount;
 
     /**
      * @return the repository path, e.g. "suse/kea"
@@ -40,5 +43,26 @@ public class ContainerRegistryImageRequest {
      */
     public String getArch() {
         return arch;
+    }
+
+    /**
+     * @return whether to follow newer tags of the same series, or null to use the default
+     */
+    public Boolean getTrackLatest() {
+        return trackLatest;
+    }
+
+    /**
+     * @return the pattern selecting the tags to follow, or null to derive it from the tag
+     */
+    public String getTagPattern() {
+        return tagPattern;
+    }
+
+    /**
+     * @return how many previous tags to keep locally, or null to use the global default
+     */
+    public Integer getKeepPreviousCount() {
+        return keepPreviousCount;
     }
 }
