@@ -915,6 +915,10 @@ INSERT INTO access.namespace (namespace, access_mode, description)
         'Trigger an immediate sync of specific mirrored repositories in the Setup Wizard')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.admin.containerregistry.set_auto_sync', 'W',
+        'Enroll or remove a mirrored repository from the nightly sync in the Setup Wizard')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.admin.gpg.upload_gpg_key', 'W', 'Upload and add a GPG key to the customer keyring.')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)

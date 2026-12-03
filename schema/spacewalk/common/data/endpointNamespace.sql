@@ -9951,3 +9951,9 @@ INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     WHERE ns.namespace = 'api.admin.containerregistry.sync_images' AND ns.access_mode = 'W'
     AND ep.endpoint = '/manager/api/admin/containerregistry/:id/images/sync' AND ep.http_method = 'POST'
     ON CONFLICT DO NOTHING;
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'api.admin.containerregistry.set_auto_sync' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/images/auto-sync/:imageId'
+    AND ep.http_method = 'POST'
+    ON CONFLICT DO NOTHING;

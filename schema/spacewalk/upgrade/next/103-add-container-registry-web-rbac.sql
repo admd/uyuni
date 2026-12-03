@@ -44,6 +44,10 @@ INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.admin.containerregistry.sync_images', 'W',
         'Trigger an immediate sync of specific mirrored repositories in the Setup Wizard')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.admin.containerregistry.set_auto_sync', 'W',
+        'Enroll or remove a mirrored repository from the nightly sync in the Setup Wizard')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
 
 INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_required)
     VALUES ('', '/manager/admin/setup/containerregistry', 'GET', 'W', True)
@@ -84,6 +88,9 @@ INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_re
     ON CONFLICT (endpoint, http_method) DO NOTHING;
 INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_required)
     VALUES ('', '/manager/api/admin/containerregistry/:id/images/sync', 'POST', 'W', True)
+    ON CONFLICT (endpoint, http_method) DO NOTHING;
+INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_required)
+    VALUES ('', '/manager/api/admin/containerregistry/:id/images/auto-sync/:imageId', 'POST', 'W', True)
     ON CONFLICT (endpoint, http_method) DO NOTHING;
 
 -- Page views share the generic admin.config namespace, like the other Setup Wizard
@@ -156,8 +163,13 @@ INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     WHERE ns.namespace = 'api.admin.containerregistry.sync_images' AND ns.access_mode = 'W'
     AND ep.endpoint = '/manager/api/admin/containerregistry/:id/images/sync' AND ep.http_method = 'POST'
     ON CONFLICT DO NOTHING;
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'api.admin.containerregistry.set_auto_sync' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/api/admin/containerregistry/:id/images/auto-sync/:imageId'
+    AND ep.http_method = 'POST'
+    ON CONFLICT DO NOTHING;
 
--- No access.accessGroupNamespace grants: like admin.config and PAYG's api.admin.payg.*
--- namespaces, these are not delegated to any custom role by default. The built-in
--- satellite/org admin role checks in ContainerRegistryController itself (withOrgAdmin /
--- withProductAdmin) are the actual enforcement.
+-- No access.accessGroupNamespace grants: like the other Setup Wizard pages,
+-- these are reserved for satellite administrators, who bypass namespace
+-- checks. Container registries are global, so no other role may reach them.

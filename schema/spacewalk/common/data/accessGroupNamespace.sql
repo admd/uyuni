@@ -605,26 +605,8 @@ INSERT INTO access.accessGroupNamespace
     ON CONFLICT DO NOTHING;
 
 -- Namespace: containerregistry
--- Permit to channel_admin
-INSERT INTO access.accessGroupNamespace
-    SELECT ag.id, ns.id
-    FROM access.accessGroup ag, access.namespace ns
-    WHERE ag.label = 'channel_admin'
-    AND ns.namespace IN (
-        'api.containerregistry.add_image',
-        'api.containerregistry.create',
-        'api.containerregistry.delete',
-        'api.containerregistry.get_details',
-        'api.containerregistry.get_sync_schedule',
-        'api.containerregistry.list_images',
-        'api.containerregistry.list_registries',
-        'api.containerregistry.remove_image',
-        'api.containerregistry.schedule_sync',
-        'api.containerregistry.set_details',
-        'api.containerregistry.sync_now'
-    )
-    ON CONFLICT DO NOTHING;
-
+-- Permit to none: container registries are global and reserved for satellite
+-- administrators, who bypass namespace checks.
 -- Namespace: kickstart
 -- Namespace: kickstart.filepreservation
 -- Namespace: kickstart.keys
