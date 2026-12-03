@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 # pylint: disable=missing-module-docstring,missing-function-docstring
+# pylint: disable=protected-access
 # -*- coding: utf-8 -*-
 #
 # Copyright (c) 2026 SUSE LLC
@@ -39,11 +40,44 @@ def _encode(password):
     return base64.b64encode(password.encode()).decode()
 
 
-class ContainerRegistrySyncTest(unittest.TestCase):
+def _copy_ok():
+    return Mock(returncode=0, stdout="", stderr="")
+
+
+def _inspect_ok(digest="sha256:abcd", layers=None):
+    layers = [{"Size": 1000}] if layers is None else layers
+    return Mock(
+        returncode=0,
+        stdout=json.dumps({"Digest": digest, "LayersData": layers}),
+        stderr="",
+    )
+
+
+def _list_tags_ok(tags):
+    return Mock(returncode=0, stdout=json.dumps({"Tags": tags}), stderr="")
+
+
+def _tracked_image(**overrides):
+    image = {
+        "id": 1,
+        "repository": "suse/kea",
+        "tag": "5.2.2",
+        "arch": "amd64",
+        "track_latest": True,
+        "tag_pattern": r"^5\.2\.\d+(-\d+)?$",
+        "keep_previous_count": None,
+    }
+    image.update(overrides)
+    return image
+
+
+class ContainerRegistrySyncTestBase(unittest.TestCase):
+    """Load a fresh copy of the sync script for each test."""
+
     def setUp(self):
         # Load a fresh module instance per test so the monkeypatches done by
-        # one test (e.g. replacing sync_registry or systemExit) cannot leak
-        # into another.
+        # one test (e.g. replacing _run or systemExit) cannot leak into
+        # another.
         satellite_tools_dir = os.path.dirname(
             inspect.getfile(spacewalk.satellite_tools)
         )
@@ -53,6 +87,111 @@ class ContainerRegistrySyncTest(unittest.TestCase):
         )
         self.mod.rhnSQL = Mock()
 
+
+class TagPatternTest(ContainerRegistrySyncTestBase):
+    def test_derive_pattern_from_patch_tag(self):
+        # The series is everything up to the last dotted component, so 5.2.x
+        # never jumps to 5.3.x.
+        # pylint: disable-next=protected-access
+        self.assertEqual(r"^5\.2\.\d+(-\d+)?$", self.mod.derive_tag_pattern("5.2.2"))
+
+    def test_derive_pattern_ignores_build_suffix(self):
+        # pylint: disable-next=protected-access
+        pattern = self.mod.derive_tag_pattern("5.2.2-1")
+        self.assertEqual(r"^5\.2\.\d+(-\d+)?$", pattern)
+        # pylint: disable-next=protected-access
+        self.assertTrue(self.mod._matches(pattern, "5.2.3-2"))
+
+    def test_derive_pattern_from_minor_tag(self):
+        # A two component start tag tracks its minor version.
+        # pylint: disable-next=protected-access
+        pattern = self.mod.derive_tag_pattern("3.0")
+        self.assertEqual(r"^3\.\d+(-\d+)?$", pattern)
+
+    def test_derive_pattern_with_build_prefix(self):
+        # pylint: disable-next=protected-access
+        pattern = self.mod.derive_tag_pattern("3.0-30.15")
+        self.assertEqual(r"^3\.0\-30\.\d+(-\d+)?$", pattern)
+        # pylint: disable-next=protected-access
+        self.assertTrue(self.mod._matches(pattern, "3.0-30.17"))
+
+    def test_derive_pattern_none_for_unversioned_tag(self):
+        # "latest" has no series to follow: such rows are pinned.
+        # pylint: disable-next=protected-access
+        self.assertIsNone(self.mod.derive_tag_pattern("latest"))
+
+    def test_matches_rejects_other_series(self):
+        # pylint: disable-next=protected-access
+        pattern = self.mod.derive_tag_pattern("5.2.2")
+        # pylint: disable-next=protected-access
+        self.assertFalse(self.mod._matches(pattern, "5.3.0"))
+        # pylint: disable-next=protected-access
+        self.assertFalse(self.mod._matches(pattern, "5.2.2-latest"))
+
+    def test_matches_tolerates_invalid_pattern(self):
+        # pylint: disable-next=protected-access
+        self.assertFalse(self.mod._matches("^(", "5.2.2"))
+
+    def test_compare_tags_uses_rpm_ordering(self):
+        # pylint: disable-next=protected-access
+        self.assertLess(self.mod._compare_tags("5.1.3", "5.1.3-1"), 0)
+        # pylint: disable-next=protected-access
+        self.assertLess(self.mod._compare_tags("5.1.3-2", "5.1.4"), 0)
+        # pylint: disable-next=protected-access
+        self.assertLess(self.mod._compare_tags("5.2.2", "5.2.10"), 0)
+
+
+class TrackedRangeTest(ContainerRegistrySyncTestBase):
+    def _range(self, upstream, start, keep, from_tag=None):
+        image = _tracked_image(tag=start)
+        # pylint: disable-next=protected-access
+        image["tag_pattern"] = self.mod.derive_tag_pattern(start)
+        # pylint: disable-next=protected-access
+        return self.mod._tracked_range(image, upstream, keep, from_tag)
+
+    def test_keeps_current_plus_previous(self):
+        self.assertEqual(
+            ["5.2.3", "5.2.4"],
+            self._range(["5.2.2", "5.2.3", "5.2.4"], "5.2.2", 1),
+        )
+
+    def test_keep_two_gives_three_tags(self):
+        self.assertEqual(
+            ["5.2.2", "5.2.3", "5.2.4"],
+            self._range(["5.2.2", "5.2.3", "5.2.4"], "5.2.2", 2),
+        )
+
+    def test_count_wins_over_start_tag(self):
+        # The start tag only floors the window; it does not force inclusion.
+        self.assertEqual(
+            ["5.2.7", "5.2.8", "5.2.9"],
+            self._range(["5.2.2", "5.2.7", "5.2.8", "5.2.9"], "5.2.2", 2),
+        )
+
+    def test_build_suffix_ordering(self):
+        self.assertEqual(
+            ["5.1.3-2", "5.1.4"],
+            self._range(["5.1.3", "5.1.3-1", "5.1.3-2", "5.1.4"], "5.1.3-2", 1),
+        )
+
+    def test_other_series_is_never_selected(self):
+        # A 3.0 row follows its own minor versions but never a 5.2 series.
+        self.assertEqual(
+            ["3.0", "3.1"],
+            self._range(["3.0", "3.1", "5.2.1", "5.2.2"], "3.0", 1),
+        )
+
+    def test_from_tag_overrides_floor(self):
+        self.assertEqual(
+            ["5.2.3", "5.2.4"],
+            self._range(["5.2.2", "5.2.3", "5.2.4"], "5.2.4", 1, from_tag="5.2.3"),
+        )
+
+    def test_no_match_returns_empty(self):
+        self.assertEqual([], self._range(["6.0.1"], "5.2.2", 1))
+
+
+class CredentialsTest(ContainerRegistrySyncTestBase):
     def test_decode_password(self):
         # pylint: disable-next=protected-access
         self.assertEqual("secret", self.mod._decode_password(_encode("secret")))
@@ -64,145 +203,244 @@ class ContainerRegistrySyncTest(unittest.TestCase):
         }
         # pylint: disable-next=protected-access
         creds = self.mod._resolve_credentials("registry.opensuse.org", 42)
-        self.assertEqual(("admin", "secret"), creds)
+        self.assertEqual([("admin", "secret")], creds)
         self.mod.rhnSQL.prepare.return_value.execute.assert_called_once_with(id=42)
 
-    def test_resolve_credentials_scc_for_registry_suse_com(self):
-        self.mod.rhnSQL.prepare.return_value.fetchone_dict.return_value = {
-            "username": "scc-user",
-            "password": _encode("scc-pass"),
-        }
+    def test_resolve_credentials_lists_every_scc_credential(self):
+        # SCC credentials are global, so every one is a candidate: which one
+        # works depends on the subscriptions the customer owns.
+        self.mod.rhnSQL.prepare.return_value.fetchall_dict.return_value = [
+            {"username": "primary", "password": _encode("p1")},
+            {"username": "other", "password": _encode("p2")},
+        ]
         # pylint: disable-next=protected-access
         creds = self.mod._resolve_credentials("registry.suse.com", None)
-        self.assertEqual(("scc-user", "scc-pass"), creds)
+        self.assertEqual([("primary", "p1"), ("other", "p2")], creds)
 
-    def test_resolve_credentials_none_for_other_registry(self):
+    def test_resolve_credentials_anonymous_for_public_registry(self):
         # pylint: disable-next=protected-access
         creds = self.mod._resolve_credentials("registry.opensuse.org", None)
-        self.assertIsNone(creds)
+        self.assertEqual([None], creds)
         self.mod.rhnSQL.prepare.assert_not_called()
 
-    def test_sync_image_success(self):
-        image = {"repository": "suse/kea", "tag": "3.0", "arch": "amd64"}
-        copy_result = Mock(returncode=0)
-        inspect_result = Mock(
-            returncode=0,
-            stdout=json.dumps(
-                {
-                    "Digest": "sha256:abcd",
-                    "LayersData": [{"Size": 1000}, {"Size": 2000}],
-                }
-            ),
+    def test_auth_failure_detection(self):
+        # pylint: disable-next=protected-access
+        self.assertTrue(
+            self.mod._is_auth_failure("unauthorized: authentication required")
         )
         # pylint: disable-next=protected-access
-        self.mod._run = Mock(side_effect=[copy_result, inspect_result])
-
+        self.assertTrue(self.mod._is_auth_failure("denied: requested access is denied"))
         # pylint: disable-next=protected-access
-        success, digest, size_bytes, error = self.mod._sync_image(
-            "registry.suse.com", ("user", "pass"), "localhost:5000", image
+        self.assertFalse(self.mod._is_auth_failure("manifest unknown"))
+
+    def test_with_credentials_forces_no_creds_when_anonymous(self):
+        # pylint: disable-next=protected-access
+        cmd = self.mod._with_credentials(["skopeo"], None, "--creds")
+        self.assertIn("--no-creds", cmd)
+        # pylint: disable-next=protected-access
+        cmd = self.mod._with_credentials(["skopeo"], ("u", "p"), "--creds")
+        self.assertIn("--creds=u:p", cmd)
+        self.assertNotIn("--no-creds", cmd)
+
+
+class SyncImageTest(ContainerRegistrySyncTestBase):
+    def test_pinned_image_is_copied_when_the_digest_changed(self):
+        image = _tracked_image(tag="latest", track_latest=False, tag_pattern=None)
+        self.mod._run = Mock(
+            side_effect=[
+                # upstream digest differs from the local one, so a copy happens
+                _inspect_ok("sha256:new"),
+                _inspect_ok("sha256:old"),
+                _copy_ok(),
+                _inspect_ok("sha256:pin"),
+            ]
         )
 
+        result = self.mod._sync_image(
+            "registry.suse.com", None, "localhost:5000", image, 1
+        )
+
+        success, tag, digest, _, window, error = result[:6]
         self.assertTrue(success)
-        self.assertEqual("sha256:abcd", digest)
-        self.assertEqual(3000, size_bytes)
+        self.assertEqual("latest", tag)
+        self.assertEqual("sha256:pin", digest)
+        self.assertEqual([("latest", "sha256:pin", 1000)], window)
         self.assertIsNone(error)
 
-        # pylint: disable-next=protected-access
-        copy_cmd = self.mod._run.call_args_list[0].args[0]
-        self.assertIn("--override-os", copy_cmd)
-        self.assertIn("linux", copy_cmd)
-        self.assertIn("--override-arch", copy_cmd)
-        self.assertIn("amd64", copy_cmd)
-        self.assertIn("--src-creds=user:pass", copy_cmd)
-        self.assertIn("--remove-signatures", copy_cmd)
-        self.assertIn("docker://registry.suse.com/suse/kea:3.0", copy_cmd)
-        self.assertIn("docker://localhost:5000/suse/kea:3.0-amd64", copy_cmd)
-
-        # pylint: disable-next=protected-access
-        inspect_cmd = self.mod._run.call_args_list[1].args[0]
-        self.assertIn("--tls-verify=false", inspect_cmd)
-        self.assertIn("docker://localhost:5000/suse/kea:3.0-amd64", inspect_cmd)
-
-    def test_sync_image_dest_tag_is_arch_suffixed_to_avoid_overwrite(self):
-        # Two image rows for the same (repository, tag) but different arch must
-        # write to different destination tags, otherwise the second sync would
-        # silently replace the first arch's image (skopeo --override-arch always
-        # produces a single-arch image at the destination, never a merged list).
-        amd64_image = {"repository": "suse/kea", "tag": "latest", "arch": "amd64"}
-        arm64_image = {"repository": "suse/kea", "tag": "latest", "arch": "arm64"}
-        # pylint: disable-next=protected-access
+    def test_pinned_image_skips_the_copy_when_the_digest_matches(self):
+        # A copy still walks every blob even when nothing changed, so an
+        # unchanged digest is detected with two inspects and no copy.
+        image = _tracked_image(tag="latest", track_latest=False, tag_pattern=None)
         self.mod._run = Mock(
-            return_value=Mock(
-                returncode=0,
-                stdout=json.dumps({"Digest": "sha256:abcd", "LayersData": []}),
-            )
+            side_effect=[_inspect_ok("sha256:same"), _inspect_ok("sha256:same")]
         )
 
+        result = self.mod._sync_image(
+            "registry.suse.com", None, "localhost:5000", image, 1
+        )
+
+        self.assertTrue(result[0])
+        self.assertEqual("sha256:same", result[2])
+        self.assertEqual(2, self.mod._run.call_count)
+
+    def test_tracked_image_advances_to_newest_in_series(self):
+        image = _tracked_image()
+        self.mod._run = Mock(
+            side_effect=[
+                _list_tags_ok(["5.2.2", "5.2.3", "5.2.4"]),
+                # 5.2.3: inspect upstream, inspect local (absent), copy, inspect
+                _inspect_ok("sha256:t3"),
+                Mock(returncode=1, stdout="", stderr="not found"),
+                _copy_ok(),
+                _inspect_ok("sha256:t3"),
+                # 5.2.4: same sequence
+                _inspect_ok("sha256:t4"),
+                Mock(returncode=1, stdout="", stderr="not found"),
+                _copy_ok(),
+                _inspect_ok("sha256:t4"),
+                # pruning: list local tags, inspect kept tags
+                _list_tags_ok(["5.2.3-amd64", "5.2.4-amd64"]),
+                _inspect_ok("sha256:t3"),
+                _inspect_ok("sha256:t4"),
+            ]
+        )
+
+        result = self.mod._sync_image(
+            "registry.suse.com", None, "localhost:5000", image, 1
+        )
+
+        success, tag, digest, _, window, error = result[:6]
+        self.assertTrue(success)
+        self.assertEqual("5.2.4", tag)
+        self.assertEqual("sha256:t4", digest)
+        self.assertEqual(
+            [("5.2.3", "sha256:t3", 1000), ("5.2.4", "sha256:t4", 1000)], window
+        )
+        self.assertIsNone(error)
+
+    def test_tracked_image_fails_when_no_tag_matches(self):
+        image = _tracked_image()
         # pylint: disable-next=protected-access
-        self.mod._sync_image("registry.suse.com", None, "localhost:5000", amd64_image)
-        # pylint: disable-next=protected-access
-        self.mod._sync_image("registry.suse.com", None, "localhost:5000", arm64_image)
+        self.mod._run = Mock(side_effect=[_list_tags_ok(["6.0.1"])])
 
         # pylint: disable-next=protected-access
-        amd64_copy_cmd = self.mod._run.call_args_list[0].args[0]
-        # pylint: disable-next=protected-access
-        arm64_copy_cmd = self.mod._run.call_args_list[2].args[0]
-        self.assertIn("docker://localhost:5000/suse/kea:latest-amd64", amd64_copy_cmd)
-        self.assertIn("docker://localhost:5000/suse/kea:latest-arm64", arm64_copy_cmd)
+        result = self.mod._sync_image(
+            "registry.suse.com", None, "localhost:5000", image, 1
+        )
 
-    def test_inspect_failure_is_reported(self):
+        success, tag, _, _, window, error = result[:6]
+        self.assertFalse(success)
+        self.assertEqual("5.2.2", tag)
+        self.assertEqual([], window)
+        self.assertIn("matches", error)
+
+    def test_tracked_image_fails_when_upstream_is_unreadable(self):
+        image = _tracked_image()
         # pylint: disable-next=protected-access
         self.mod._run = Mock(return_value=Mock(returncode=1, stderr="boom"))
 
         # pylint: disable-next=protected-access
-        digest, size_bytes = self.mod._inspect("localhost:5000/suse/kea:3.0")
+        result = self.mod._sync_image(
+            "registry.suse.com", None, "localhost:5000", image, 1
+        )
 
-        self.assertIsNone(digest)
-        self.assertIsNone(size_bytes)
+        success, _, _, _, _, error = result[:6]
+        self.assertFalse(success)
+        self.assertIn("Could not list tags", error)
 
-    def test_sync_image_no_credentials(self):
-        image = {"repository": "suse/kea", "tag": "3.0", "arch": "amd64"}
+    def test_copy_failure_does_not_delete_anything(self):
+        image = _tracked_image(tag="5.2.3")
+        self.mod._run = Mock(
+            side_effect=[
+                _list_tags_ok(["5.2.3", "5.2.4"]),
+                # 5.2.4: no local copy yet, so the upstream inspect is enough
+                _inspect_ok("sha256:t3"),
+                Mock(returncode=1, stdout="", stderr="not found"),
+                Mock(returncode=1, stdout="", stderr="denied"),
+            ]
+        )
+
+        result = self.mod._sync_image(
+            "registry.suse.com", None, "localhost:5000", image, 1
+        )
+
+        self.assertFalse(result[0])
+        self.assertEqual("denied", result[5])
+        # list-tags, two inspects and the failed copy: no delete ever ran
+        self.assertEqual(4, self.mod._run.call_count)
+
+    def test_destination_tag_is_arch_suffixed(self):
+        image = _tracked_image(track_latest=False, tag="latest", tag_pattern=None)
+        self.mod._run = Mock(
+            side_effect=[
+                _inspect_ok("sha256:new"),
+                _inspect_ok("sha256:old"),
+                _copy_ok(),
+                _inspect_ok(),
+            ]
+        )
+
+        self.mod._sync_image("registry.suse.com", None, "localhost:5000", image, 1)
+
+        copy_call = next(
+            call
+            for call in self.mod._run.call_args_list
+            if len(call.args[0]) > 1 and call.args[0][1] == "copy"
+        )
+        copy_cmd = copy_call.args[0]
+        self.assertIn("docker://localhost:5000/suse/kea:latest-amd64", copy_cmd)
+        self.assertIn("--override-arch", copy_cmd)
+        self.assertIn("--remove-signatures", copy_cmd)
+        self.assertIn("--src-tls-verify=false", copy_cmd)
+
+
+class PruneTest(ContainerRegistrySyncTestBase):
+    def test_prune_deletes_only_other_arch_suffixed_tags(self):
         # pylint: disable-next=protected-access
         self.mod._run = Mock(
-            return_value=Mock(
-                returncode=0,
-                stdout=json.dumps({"Digest": "sha256:abcd", "LayersData": []}),
-            )
+            side_effect=[
+                _list_tags_ok(["5.2.2-amd64", "5.2.3-amd64", "3.0-arm64", "latest"]),
+                _inspect_ok("sha256:keep"),
+                _inspect_ok("sha256:old"),
+                Mock(returncode=0, stdout="", stderr=""),
+            ]
         )
 
         # pylint: disable-next=protected-access
-        self.mod._sync_image("registry.opensuse.org", None, "localhost:5000", image)
+        pruned = self.mod._prune("localhost:5000", "suse/kea", "amd64", kept=["5.2.3"])
 
+        self.assertEqual(["5.2.2"], pruned)
         # pylint: disable-next=protected-access
-        copy_cmd = self.mod._run.call_args_list[0].args[0]
-        self.assertFalse(any(arg.startswith("--src-creds") for arg in copy_cmd))
+        delete_cmd = self.mod._run.call_args_list[-1].args[0]
+        self.assertIn("docker://localhost:5000/suse/kea:5.2.2-amd64", delete_cmd)
 
-    def test_sync_image_failure(self):
-        image = {"repository": "suse/kea", "tag": "3.0", "arch": "amd64"}
+    def test_prune_skips_tags_sharing_a_digest_with_a_kept_tag(self):
+        # Registries delete by manifest digest, so deleting an alias would break
+        # the tag we are keeping.
         # pylint: disable-next=protected-access
-        self.mod._run = Mock(return_value=Mock(returncode=1, stderr="not found"))
-
-        # pylint: disable-next=protected-access
-        success, digest, size_bytes, error = self.mod._sync_image(
-            "registry.suse.com", None, "localhost:5000", image
+        self.mod._run = Mock(
+            side_effect=[
+                _list_tags_ok(["5.2.3-amd64", "5.2.4-amd64"]),
+                _inspect_ok("sha256:shared"),
+                _inspect_ok("sha256:shared"),
+            ]
         )
 
-        self.assertFalse(success)
-        self.assertIsNone(digest)
-        self.assertIsNone(size_bytes)
-        self.assertEqual("not found", error)
-        # skopeo inspect must not run after a failed copy
         # pylint: disable-next=protected-access
-        self.assertEqual(1, self.mod._run.call_count)
+        pruned = self.mod._prune("localhost:5000", "suse/kea", "amd64", kept=["5.2.4"])
 
-    def test_bind_many(self):
-        # pylint: disable-next=protected-access
-        params, placeholders = self.mod._bind_many([10, 20, 30])
+        self.assertEqual([], pruned)
 
-        self.assertEqual({"p_0": 10, "p_1": 20, "p_2": 30}, params)
-        self.assertEqual([":p_0", ":p_1", ":p_2"], placeholders)
 
-    def test_sync_registry_no_such_registry(self):
+class SyncRegistryTest(ContainerRegistrySyncTestBase):
+    def _cursors(self, images, uri="registry.opensuse.org", creds_id=None):
+        registry_cursor = MagicMock()
+        registry_cursor.fetchone_dict.return_value = {"uri": uri, "creds_id": creds_id}
+        images_cursor = MagicMock()
+        images_cursor.fetchall_dict.return_value = images
+        return [registry_cursor, images_cursor]
+
+    def test_no_such_registry(self):
         self.mod.rhnSQL.prepare.return_value.fetchone_dict.return_value = None
         self.mod.systemExit = Mock(side_effect=SystemExit)
 
@@ -211,91 +449,150 @@ class ContainerRegistrySyncTest(unittest.TestCase):
             1, "No such container registry: 999"
         )
 
-    def test_sync_registry_counts_failures(self):
-        registry_cursor = MagicMock()
-        registry_cursor.fetchone_dict.return_value = {
-            "uri": "registry.opensuse.org",
-            "creds_id": None,
-        }
-        images_cursor = MagicMock()
-        images_cursor.fetchall_dict.return_value = [
-            {"id": 1, "repository": "suse/kea", "tag": "3.0", "arch": "amd64"},
-            {"id": 2, "repository": "suse/kea", "tag": "3.0", "arch": "arm64"},
+    def test_counts_failures_and_persists_success(self):
+        preparers = self._cursors([_tracked_image(), _tracked_image(id=2)])
+        update_ok = MagicMock()
+        delete_tags = MagicMock()
+        insert_tag = MagicMock()
+        update_failed = MagicMock()
+        self.mod.rhnSQL.prepare.side_effect = preparers + [
+            update_ok,
+            delete_tags,
+            insert_tag,
+            update_failed,
         ]
-        update_cursor = MagicMock()
-        self.mod.rhnSQL.prepare.side_effect = [
-            registry_cursor,
-            images_cursor,
-            update_cursor,
-            update_cursor,
-        ]
-        # pylint: disable-next=protected-access
         self.mod._sync_image = Mock(
             side_effect=[
-                (True, "sha256:aaa", 3000, None),
-                (False, None, None, "boom"),
+                (
+                    True,
+                    "5.2.4",
+                    "sha256:aaa",
+                    3000,
+                    [("5.2.4", "sha256:aaa", 3000)],
+                    None,
+                ),
+                (False, "5.2.2", None, None, [], "boom"),
             ]
         )
 
         failures = self.mod.sync_registry(1, "localhost:5000")
 
         self.assertEqual(1, failures)
-        self.assertEqual(2, update_cursor.execute.call_count)
-        update_cursor.execute.assert_any_call(
-            id=1,
-            status="success",
-            digest="sha256:aaa",
-            size_bytes=3000,
-            error_message=None,
+        update_ok.execute.assert_called_once_with(
+            id=1, tag="5.2.4", digest="sha256:aaa", size_bytes=3000
         )
-        update_cursor.execute.assert_any_call(
-            id=2, status="failed", digest=None, size_bytes=None, error_message="boom"
+        delete_tags.execute.assert_called_once_with(image_id=1)
+        insert_tag.execute.assert_called_once_with(
+            image_id=1, tag="5.2.4", digest="sha256:aaa", size_bytes=3000
         )
-        self.assertEqual(2, self.mod.rhnSQL.commit.call_count)
+        update_failed.execute.assert_called_once_with(id=2, error_message="boom")
 
-    def test_update_image_status_keeps_digest_and_size_on_failure(self):
-        # A failed sync must not erase the digest/size recorded by a previous
-        # successful sync: the SQL uses COALESCE so a NULL bind leaves the
-        # existing column value in place.
-        # pylint: disable-next=protected-access
-        statement = self.mod._UPDATE_IMAGE_STATUS.statement
-        self.assertIn("digest = COALESCE(:digest, digest)", statement)
-        self.assertIn("size_bytes = COALESCE(:size_bytes, size_bytes)", statement)
+    def test_retries_with_the_next_credential_on_auth_failure(self):
+        preparers = self._cursors(
+            [_tracked_image()], uri="registry.suse.com", creds_id=None
+        )
+        update_ok = MagicMock()
+        delete_tags = MagicMock()
+        insert_tag = MagicMock()
+        self.mod.rhnSQL.prepare.side_effect = preparers + [
+            update_ok,
+            delete_tags,
+            insert_tag,
+        ]
+        self.mod._resolve_credentials = Mock(
+            return_value=[("first", "p1"), ("second", "p2")]
+        )
+        self.mod._sync_image = Mock(
+            side_effect=[
+                (
+                    False,
+                    "5.2.2",
+                    None,
+                    None,
+                    [],
+                    "unauthorized: authentication required",
+                ),
+                (True, "5.2.4", "sha256:ok", 10, [("5.2.4", "sha256:ok", 10)], None),
+            ]
+        )
 
-    def test_sync_registry_filters_by_image_ids(self):
-        registry_cursor = MagicMock()
-        registry_cursor.fetchone_dict.return_value = {
-            "uri": "registry.opensuse.org",
-            "creds_id": None,
-        }
-        images_cursor = MagicMock()
-        images_cursor.fetchall_dict.return_value = [
-            {"id": 2, "repository": "suse/kea", "tag": "3.0", "arch": "arm64"},
+        failures = self.mod.sync_registry(1, "localhost:5000")
+
+        self.assertEqual(0, failures)
+        self.assertEqual(2, self.mod._sync_image.call_count)
+        self.assertEqual(
+            ("second", "p2"), self.mod._sync_image.call_args_list[1].args[1]
+        )
+
+    def test_reports_failure_when_no_credential_works(self):
+        preparers = self._cursors(
+            [_tracked_image()], uri="registry.suse.com", creds_id=None
+        )
+        update_failed = MagicMock()
+        self.mod.rhnSQL.prepare.side_effect = preparers + [update_failed]
+        self.mod._resolve_credentials = Mock(return_value=[("only", "p1")])
+        self.mod._sync_image = Mock(
+            return_value=(False, "5.2.2", None, None, [], "denied: access denied")
+        )
+
+        failures = self.mod.sync_registry(1, "localhost:5000")
+
+        self.assertEqual(1, failures)
+        self.assertEqual(
+            "No configured credentials grant access to this image",
+            update_failed.execute.call_args.kwargs["error_message"],
+        )
+
+    def test_filters_by_image_ids(self):
+        preparers = self._cursors([_tracked_image(id=2)])
+        update_ok = MagicMock()
+        delete_tags = MagicMock()
+        insert_tag = MagicMock()
+        self.mod.rhnSQL.prepare.side_effect = preparers + [
+            update_ok,
+            delete_tags,
+            insert_tag,
         ]
-        update_cursor = MagicMock()
-        self.mod.rhnSQL.prepare.side_effect = [
-            registry_cursor,
-            images_cursor,
-            update_cursor,
-        ]
-        # pylint: disable-next=protected-access
-        self.mod._sync_image = Mock(return_value=(True, "sha256:aaa", 3000, None))
+        self.mod._sync_image = Mock(
+            return_value=(
+                True,
+                "5.2.4",
+                "sha256:a",
+                1,
+                [("5.2.4", "sha256:a", 1)],
+                None,
+            )
+        )
 
         failures = self.mod.sync_registry(1, "localhost:5000", [2])
 
         self.assertEqual(0, failures)
-        # the images query was built from the by-ids template with one placeholder
         images_query = self.mod.rhnSQL.prepare.call_args_list[1].args[0]
         self.assertIn("id IN (:p_0)", images_query)
-        images_cursor.execute.assert_called_once_with(registry_id=1, p_0=2)
 
-    def test_main_requires_registry_id(self):
+
+class CommandLineTest(ContainerRegistrySyncTestBase):
+    def test_requires_registry_id(self):
         self.mod.systemExit = Mock(side_effect=SystemExit)
         with patch("sys.argv", ["uyuni-container-registry-sync"]):
             self.assertRaises(SystemExit, self.mod.main)
         self.mod.systemExit.assert_called_once_with(1, "--registry-id is required.")
 
-    def test_main_initializes_and_closes_db(self):
+    def test_rejects_negative_keep_previous_count(self):
+        self.mod.systemExit = Mock(side_effect=SystemExit)
+        with patch(
+            "sys.argv",
+            [
+                "uyuni-container-registry-sync",
+                "--registry-id",
+                "7",
+                "--keep-previous-count",
+                "-1",
+            ],
+        ):
+            self.assertRaises(SystemExit, self.mod.main)
+
+    def test_initializes_and_closes_db(self):
         self.mod.sync_registry = Mock(return_value=0)
         with patch("sys.argv", ["uyuni-container-registry-sync", "--registry-id", "7"]):
             ret = self.mod.main()
@@ -304,10 +601,10 @@ class ContainerRegistrySyncTest(unittest.TestCase):
         self.mod.rhnSQL.initDB.assert_called_once()
         self.mod.rhnSQL.closeDB.assert_called_once()
         self.mod.sync_registry.assert_called_once_with(
-            7, self.mod.DEFAULT_LOCAL_REGISTRY, None
+            7, self.mod.DEFAULT_LOCAL_REGISTRY, None, 1, None
         )
 
-    def test_main_passes_repeatable_image_ids(self):
+    def test_passes_repeatable_image_ids(self):
         self.mod.sync_registry = Mock(return_value=0)
         with patch(
             "sys.argv",
@@ -324,10 +621,30 @@ class ContainerRegistrySyncTest(unittest.TestCase):
             self.mod.main()
 
         self.mod.sync_registry.assert_called_once_with(
-            7, self.mod.DEFAULT_LOCAL_REGISTRY, [2, 5]
+            7, self.mod.DEFAULT_LOCAL_REGISTRY, [2, 5], 1, None
         )
 
-    def test_main_returns_1_on_failures(self):
+    def test_passes_keep_previous_and_from_tag(self):
+        self.mod.sync_registry = Mock(return_value=0)
+        with patch(
+            "sys.argv",
+            [
+                "uyuni-container-registry-sync",
+                "--registry-id",
+                "7",
+                "--keep-previous-count",
+                "2",
+                "--from-tag",
+                "5.2.2",
+            ],
+        ):
+            self.mod.main()
+
+        self.mod.sync_registry.assert_called_once_with(
+            7, self.mod.DEFAULT_LOCAL_REGISTRY, None, 2, "5.2.2"
+        )
+
+    def test_returns_1_on_failures(self):
         self.mod.sync_registry = Mock(return_value=2)
         with patch("sys.argv", ["uyuni-container-registry-sync", "--registry-id", "7"]):
             ret = self.mod.main()
