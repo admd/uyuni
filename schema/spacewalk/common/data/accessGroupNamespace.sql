@@ -604,6 +604,9 @@ INSERT INTO access.accessGroupNamespace
     )
     ON CONFLICT DO NOTHING;
 
+-- Namespace: containerregistry
+-- Permit to none: container registries are global and reserved for satellite
+-- administrators, who bypass namespace checks.
 -- Namespace: kickstart
 -- Namespace: kickstart.filepreservation
 -- Namespace: kickstart.keys

@@ -183,6 +183,7 @@ public class ConfigDefaults {
 
     public static final String SPACEWALK_REPOSYNC_PATH = "spacewalk_reposync_path";
     public static final String SPACEWALK_REPOSYNC_LOG_PATH = "spacewalk_reposync_logpath";
+    public static final String CONTAINER_REGISTRY_SYNC_PATH = "container_registry_sync_path";
     private static final String USE_DB_REPODATA = "user_db_repodata";
     public static final String CONFIG_MACRO_ARGUMENT_REGEX = "config_macro_argument_regex";
 

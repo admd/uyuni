@@ -244,6 +244,9 @@ suseImageInfoPackage               :: suseImageInfo rhnPackageName rhnPackageEVR
 suseImageInfoChannel               :: suseImageInfo rhnChannel
 suseImageInfoInstalledProduct      :: suseInstalledProduct suseImageInfo
 suseImageProfile                   :: rhnRegTokenChannels web_customer suseImageStore
+suseContainerRegistry              :: suseCredentials
+suseContainerRegistryImage         :: suseContainerRegistry
+suseContainerRegistryImageTag      :: suseContainerRegistryImage
 suseImageStore                     :: suseCredentials web_customer suseImageStoreType
 suseISSHub                         :: suseCredentials
 suseISSPeripheral                  :: suseCredentials

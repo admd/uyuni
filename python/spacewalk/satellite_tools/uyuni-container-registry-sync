@@ -1,0 +1,714 @@
+#!/usr/bin/python3 -u
+# pylint: disable=missing-module-docstring,invalid-name
+#
+# Copyright (c) 2026 SUSE LLC
+#
+# This software is licensed to you under the GNU General Public License,
+# version 2 (GPLv2). There is NO WARRANTY for this software, express or
+# implied, including the implied warranties of MERCHANTABILITY or FITNESS
+# FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
+# along with this software; if not, see
+# http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+#
+# SPDX-License-Identifier: GPL-2.0-only
+#
+
+import base64
+import functools
+import json
+import re
+import subprocess
+import sys
+from optparse import OptionParser
+from urllib.parse import urlparse
+
+from spacewalk.server import rhnSQL
+from uyuni.common import rhn_rpm
+
+DEFAULT_LOCAL_REGISTRY = "uyuni-registry:5000"
+DEFAULT_KEEP_PREVIOUS_COUNT = 1
+
+_QUERY_REGISTRY = rhnSQL.Statement("""
+    SELECT uri, creds_id FROM suseContainerRegistry WHERE id = :id
+    """)
+
+_QUERY_CREDENTIALS = rhnSQL.Statement("""
+    SELECT username, password FROM suseCredentials WHERE id = :id
+    """)
+
+_QUERY_PRIMARY_SCC_CREDENTIALS = rhnSQL.Statement("""
+    SELECT username, password FROM suseCredentials
+     WHERE type = 'scc'
+     ORDER BY (url IS NOT NULL) DESC, id
+    """)
+
+_QUERY_IMAGES = rhnSQL.Statement("""
+    SELECT id, repository, tag, arch, track_latest, tag_pattern,
+           keep_previous_count
+      FROM suseContainerRegistryImage
+     WHERE registry_id = :registry_id
+    """)
+
+_QUERY_IMAGES_BY_IDS_TEMPLATE = """
+    SELECT id, repository, tag, arch, track_latest, tag_pattern,
+           keep_previous_count
+      FROM suseContainerRegistryImage
+     WHERE registry_id = :registry_id
+       AND id IN (%s)
+    """
+
+# digest/size_bytes use COALESCE: a failed sync passes None for both, and a
+# failed attempt must not erase the digest/size recorded by a previous
+# successful sync of the same image (the image mirrored then is still there,
+# untouched, since a failed copy never reaches the final destination push).
+# "tag" is only ever rewritten on success: a failed attempt never changes the
+# tag the row points at.
+_UPDATE_IMAGE_FAILED = rhnSQL.Statement("""
+    UPDATE suseContainerRegistryImage
+       SET last_sync_date = current_timestamp,
+           last_sync_status = 'failed',
+           error_message = :error_message,
+           modified = current_timestamp
+     WHERE id = :id
+    """)
+
+_UPDATE_IMAGE_SUCCESS = rhnSQL.Statement("""
+    UPDATE suseContainerRegistryImage
+       SET last_sync_date = current_timestamp,
+           last_sync_status = 'success',
+           tag = :tag,
+           digest = COALESCE(:digest, digest),
+           size_bytes = COALESCE(:size_bytes, size_bytes),
+           error_message = NULL,
+           modified = current_timestamp
+     WHERE id = :id
+    """)
+
+_DELETE_IMAGE_TAGS = rhnSQL.Statement("""
+    DELETE FROM suseContainerRegistryImageTag WHERE image_id = :image_id
+    """)
+
+_INSERT_IMAGE_TAG = rhnSQL.Statement("""
+    INSERT INTO suseContainerRegistryImageTag (image_id, tag, digest, size_bytes)
+    VALUES (:image_id, :tag, :digest, :size_bytes)
+    """)
+
+
+def systemExit(code, msg=None):
+    "Exit with a code and optional message. Saved a few lines of code."
+    if msg:
+        sys.stderr.write(str(msg) + "\n")
+    sys.exit(code)
+
+
+def _decode_password(password):
+    return base64.b64decode(password.encode()).decode()
+
+
+def _bind_many(values):
+    """Build a dict of named bind parameters and matching ":name" placeholders
+    for a dynamic-length "IN (...)" clause (rhnSQL has no array/ANY() bind
+    support, see contentRemove.py's _bind_many for the established pattern)."""
+    params = {}
+    placeholders = []
+    for i, value in enumerate(values):
+        key = f"p_{i}"
+        params[key] = value
+        placeholders.append(":" + key)
+    return params, placeholders
+
+
+def _lookup_credentials(creds_id):
+    h = rhnSQL.prepare(_QUERY_CREDENTIALS)
+    h.execute(id=creds_id)
+    row = h.fetchone_dict()
+    if not row:
+        return None
+    return (row["username"], _decode_password(row["password"]))
+
+
+def _lookup_scc_credentials():
+    """Return every SCC credential on the server, most preferred first.
+
+    Container registries are global and SCC credentials are not scoped to an
+    organization, so all of them are candidates. The primary credential (the one
+    with a URL set) is tried first; the others follow because which credential
+    grants access to a repository and architecture depends on the subscriptions
+    the customer owns. No SCC credential means nothing is tried and the image
+    fails with a clear message rather than being pulled anonymously, since
+    registry.suse.com content is entitled.
+    """
+    h = rhnSQL.prepare(_QUERY_PRIMARY_SCC_CREDENTIALS)
+    h.execute()
+    rows = h.fetchall_dict() or []
+    return [(row["username"], _decode_password(row["password"])) for row in rows]
+
+
+def _resolve_credentials(uri, creds_id):
+    """Resolve the candidate credentials to use to pull from an upstream registry.
+
+    Explicitly stored credentials are the only candidate. registry.suse.com has
+    none of its own and instead reuses the organization's SCC credentials.
+    """
+    if creds_id:
+        return [_lookup_credentials(creds_id)]
+    if urlparse("//" + uri).hostname == "registry.suse.com":
+        return _lookup_scc_credentials()
+    return [None]
+
+
+def _is_auth_failure(error_message):
+    """Whether a failure looks like the registry rejecting our credentials."""
+    lowered = (error_message or "").lower()
+    return any(
+        marker in lowered
+        for marker in (
+            "unauthorized",
+            "authentication required",
+            "denied",
+            " 401",
+            " 403",
+        )
+    )
+
+
+def _run(cmd):
+    return subprocess.run(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        encoding="utf-8",
+        check=False,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Tag patterns
+# ---------------------------------------------------------------------------
+
+# A tag whose last dotted component is a number, e.g. "5.2.2" or "3.0-30.15".
+_NUMERIC_TAG = re.compile(r"^(?P<prefix>.+)\.(?P<last>\d+)(?P<suffix>-\w+)?$")
+
+
+def _matches(pattern, tag):
+    """Whether a tag matches a series pattern, tolerating a bad pattern."""
+    try:
+        return re.fullmatch(pattern, tag) is not None
+    except re.error:
+        return False
+
+
+def derive_tag_pattern(tag):
+    """Derive the series pattern that a start tag belongs to.
+
+    The series is everything up to the last dotted component, so a row started
+    at "5.2.2" only ever advances within 5.2 and never jumps to 5.3. A trailing
+    build suffix such as the "-1" of "5.1.3-1" belongs to the same series, and a
+    two component tag such as "3.0" tracks its minor version (3.0, 3.1, ...).
+
+    Returns None for tags with no dotted numeric component (e.g. "latest"),
+    which cannot be tracked and are mirrored as they are.
+    """
+    match = _NUMERIC_TAG.match(tag)
+    if not match:
+        return None
+    prefix = re.escape(match.group("prefix"))
+    return rf"^{prefix}\.\d+(-\d+)?$"
+
+
+def _compare_tags(tag1, tag2):
+    """Compare two tags using the same rules as RPM versions.
+
+    The comparison treats "." and "-" as separators and compares numeric
+    components numerically, so 5.1.3 < 5.1.3-1 < 5.1.3-2 < 5.1.4 and
+    5.2.2 < 5.2.10.
+    """
+    return rhn_rpm.labelCompare((None, tag1, ""), (None, tag2, ""))
+
+
+def _sort_tags(tags):
+    return sorted(tags, key=functools.cmp_to_key(_compare_tags))
+
+
+def _with_credentials(cmd, credentials, flag):
+    # Without credentials skopeo would still honour a stray auth file in the
+    # environment, silently authenticating as the wrong user.
+    if credentials:
+        cmd.append(f"{flag}={credentials[0]}:{credentials[1]}")
+    else:
+        cmd.append("--no-creds")
+    return cmd
+
+
+def _inspect(image_ref, credentials=None):
+    """Return (digest, size_bytes) of an image, or (None, None) on failure.
+
+    size_bytes is the sum of the compressed layer sizes skopeo reports
+    (LayersData), i.e. the same figure "podman images"/registry storage use
+    report; it does not include the (tiny) config blob.
+    """
+    cmd = _with_credentials(
+        ["skopeo", "inspect", "--tls-verify=false"], credentials, "--creds"
+    )
+    cmd.append("docker://" + image_ref)
+
+    result = _run(cmd)
+    if result.returncode != 0:
+        sys.stderr.write(f"Could not inspect {image_ref}: {result.stderr.strip()}\n")
+        return None, None
+
+    info = json.loads(result.stdout)
+    size_bytes = sum(layer["Size"] for layer in info.get("LayersData", []))
+    return info["Digest"], size_bytes
+
+
+def _list_upstream_tags(uri, repository, credentials=None):
+    """Return (tags, error) for an upstream repository; tags is None on failure."""
+    cmd = _with_credentials(
+        ["skopeo", "list-tags", "--tls-verify=false"], credentials, "--creds"
+    )
+    cmd.append(f"docker://{uri}/{repository}")
+
+    result = _run(cmd)
+    if result.returncode != 0:
+        return None, result.stderr.strip()
+    return json.loads(result.stdout).get("Tags") or [], None
+
+
+def _list_local_tags(local_registry, repository):
+    """Return the tags currently present in the local registry for a repository.
+
+    A repository that does not exist locally yet yields an empty list.
+    """
+    result = _run(
+        [
+            "skopeo",
+            "list-tags",
+            "--tls-verify=false",
+            "--no-creds",
+            f"docker://{local_registry}/{repository}",
+        ]
+    )
+    if result.returncode != 0:
+        return []
+    return json.loads(result.stdout).get("Tags") or []
+
+
+def _delete_local_tag(local_registry, repository, tag):
+    """Delete a tag from the local registry."""
+    result = _run(
+        [
+            "skopeo",
+            "delete",
+            "--tls-verify=false",
+            "--no-creds",
+            f"docker://{local_registry}/{repository}:{tag}",
+        ]
+    )
+    if result.returncode != 0:
+        sys.stderr.write(
+            f"Could not delete {repository}:{tag} locally: {result.stderr.strip()}\n"
+        )
+        return False
+    return True
+
+
+def _copy_tag(uri, credentials, local_registry, repository, tag, arch, dest_tag):
+    """Copy one architecture of one upstream tag into the local registry.
+
+    The destination tag is arch-suffixed so distinct image rows for the same
+    (repository, tag) never share a destination: "skopeo copy --override-arch"
+    replaces whatever was at the destination tag with a single-arch image, so
+    two rows writing to the same bare "repository:tag" would silently overwrite
+    each other's content instead of coexisting.
+    """
+    cmd = [
+        "skopeo",
+        "copy",
+        "--override-os",
+        "linux",
+        "--override-arch",
+        arch,
+        "--src-tls-verify=false",
+        "--dest-tls-verify=false",
+        "--remove-signatures",
+    ]
+    _with_credentials(cmd, credentials, "--src-creds")
+    cmd += [
+        f"docker://{uri}/{repository}:{tag}",
+        f"docker://{local_registry}/{repository}:{dest_tag}",
+    ]
+
+    result = _run(cmd)
+    if result.returncode != 0:
+        return result.stderr.strip()
+    return None
+
+
+def _effective_keep_previous(image, default_keep_previous):
+    keep = image.get("keep_previous_count")
+    return default_keep_previous if keep is None else keep
+
+
+def _tracked_range(image, upstream_tags, keep_previous, from_tag):
+    """Return the upstream tags this image should mirror, oldest first.
+
+    The window is the newest "keep_previous + 1" tags of the series, floored by
+    the tag the row starts from. The count wins when the start tag is older
+    than the window can reach: an admin asking for 5.2.2 while 5.2.9 is the
+    newest only gets 5.2.7 to 5.2.9, and is warned by the caller.
+    """
+    matching = [tag for tag in upstream_tags if _matches(image["tag_pattern"], tag)]
+    if not matching:
+        return []
+
+    floor = from_tag or image["tag"]
+    ordered = [tag for tag in _sort_tags(matching) if _compare_tags(tag, floor) >= 0]
+    return ordered[-(keep_previous + 1) :]
+
+
+def _sync_tracked(uri, credentials, local_registry, image, keep_previous, from_tag):
+    repository = image["repository"]
+    arch = image["arch"]
+
+    upstream_tags, error = _list_upstream_tags(uri, repository, credentials)
+    if upstream_tags is None:
+        return False, image["tag"], None, None, [], f"Could not list tags: {error}"
+
+    wanted = _tracked_range(image, upstream_tags, keep_previous, from_tag)
+    if not wanted:
+        pattern = image["tag_pattern"]
+        return (
+            False,
+            image["tag"],
+            None,
+            None,
+            [],
+            f"No upstream tag of {repository} matches {pattern}",
+        )
+
+    mirrored = []
+    for tag in wanted:
+        dest_tag = f"{tag}-{arch}"
+
+        # A copy is never free even when nothing changed: skopeo checks every
+        # blob against the destination before concluding it has nothing to
+        # push. Comparing the two digests costs two requests instead, so
+        # unchanged tags are skipped entirely.
+        upstream_digest, _ = _inspect(f"{uri}/{repository}:{tag}", credentials)
+        if upstream_digest:
+            local_digest, local_size = _inspect(
+                f"{local_registry}/{repository}:{dest_tag}"
+            )
+            if local_digest == upstream_digest:
+                mirrored.append((tag, local_digest, local_size))
+                continue
+
+        error_message = _copy_tag(
+            uri, credentials, local_registry, repository, tag, arch, dest_tag
+        )
+        if error_message:
+            return False, image["tag"], None, None, [], error_message
+
+        # The digest and size of what we actually ended up serving locally,
+        # which is what the row and the tag table must record.
+        digest, size_bytes = _inspect(f"{local_registry}/{repository}:{dest_tag}")
+        if digest is None:
+            return False, image["tag"], None, None, [], f"Could not inspect {dest_tag}"
+        mirrored.append((tag, digest, size_bytes))
+
+    current_tag, current_digest, current_size = mirrored[-1]
+    pruned = _prune(local_registry, repository, arch, [tag for tag, _, _ in mirrored])
+
+    return True, current_tag, current_digest, current_size, mirrored, None, pruned
+
+
+def _sync_pinned(uri, credentials, local_registry, image):
+    repository = image["repository"]
+    tag = image["tag"]
+    arch = image["arch"]
+    dest_tag = f"{tag}-{arch}"
+
+    # A pinned tag name may still move upstream (e.g. "latest"), so its digest
+    # is compared rather than assumed stable. Comparing costs two requests;
+    # a copy that has nothing to push still checks every blob.
+    upstream_digest, _ = _inspect(f"{uri}/{repository}:{tag}", credentials)
+    if upstream_digest:
+        local_digest, local_size = _inspect(f"{local_registry}/{repository}:{dest_tag}")
+        if local_digest == upstream_digest:
+            return (
+                True,
+                tag,
+                local_digest,
+                local_size,
+                [(tag, local_digest, local_size)],
+                None,
+            )
+
+    error_message = _copy_tag(
+        uri, credentials, local_registry, repository, tag, arch, dest_tag
+    )
+    if error_message:
+        return False, tag, None, None, [], error_message
+
+    digest, size_bytes = _inspect(f"{local_registry}/{repository}:{dest_tag}")
+    if digest is None:
+        return False, tag, None, None, [], f"Could not inspect {dest_tag}"
+
+    return True, tag, digest, size_bytes, [(tag, digest, size_bytes)], None
+
+
+def _prune(local_registry, repository, arch, kept):
+    """Delete the local arch-suffixed tags of a repository that are not kept.
+
+    Only tags carrying this row's -<arch> suffix are considered. A tag is left
+    alone when its digest is still referenced by a kept tag, because registries
+    delete by manifest digest and would take the surviving tag with it.
+    """
+    suffix = f"-{arch}"
+    local_tags = [
+        tag
+        for tag in _list_local_tags(local_registry, repository)
+        if tag.endswith(suffix)
+    ]
+    kept_dest_tags = {f"{tag}{suffix}" for tag in kept}
+    to_delete = [tag for tag in local_tags if tag not in kept_dest_tags]
+    if not to_delete:
+        return []
+
+    kept_digests = {
+        digest
+        for digest in (
+            _inspect(f"{local_registry}/{repository}:{dest_tag}")[0]
+            for dest_tag in kept_dest_tags
+        )
+        if digest
+    }
+
+    pruned = []
+    for dest_tag in to_delete:
+        digest, _ = _inspect(f"{local_registry}/{repository}:{dest_tag}")
+        if digest and digest in kept_digests:
+            sys.stderr.write(
+                f"Not deleting {repository}:{dest_tag}: shared with a kept tag\n"
+            )
+            continue
+        if _delete_local_tag(local_registry, repository, dest_tag):
+            pruned.append(dest_tag[: -len(suffix)])
+
+    return pruned
+
+
+def _sync_image(uri, credentials, local_registry, image, keep_previous, from_tag=None):
+    """Mirror one image row, advancing its tag when it tracks the latest.
+
+    Returns (success, tag, digest, size_bytes, tag_window, error_message), where
+    tag_window is a list of (tag, digest, size_bytes) describing every local tag
+    the row now holds.
+    """
+    if not image["track_latest"]:
+        return _sync_pinned(uri, credentials, local_registry, image)
+
+    return _sync_tracked(
+        uri, credentials, local_registry, image, keep_previous, from_tag
+    )
+
+
+def _update_image_failed(image_id, error_message):
+    h = rhnSQL.prepare(_UPDATE_IMAGE_FAILED)
+    h.execute(id=image_id, error_message=error_message)
+
+
+def _update_image_success(image_id, tag, digest, size_bytes, tag_window):
+    h = rhnSQL.prepare(_UPDATE_IMAGE_SUCCESS)
+    h.execute(id=image_id, tag=tag, digest=digest, size_bytes=size_bytes)
+
+    h = rhnSQL.prepare(_DELETE_IMAGE_TAGS)
+    h.execute(image_id=image_id)
+
+    h = rhnSQL.prepare(_INSERT_IMAGE_TAG)
+    for tag_name, tag_digest, tag_size in tag_window:
+        h.execute(
+            image_id=image_id, tag=tag_name, digest=tag_digest, size_bytes=tag_size
+        )
+
+
+def _sync_image_attempt(
+    registry, local_registry, credentials, image, keep_previous, from_tag
+):
+    """Sync one image with one candidate credential.
+
+    Returns "retry" when the registry rejected the credential, so the caller can
+    try the next candidate, otherwise True/False for the sync outcome.
+    """
+    result = _sync_image(
+        registry["uri"], credentials, local_registry, image, keep_previous, from_tag
+    )
+    success, tag, digest, size_bytes, tag_window, error_message = result[:6]
+    pruned = result[6] if len(result) > 6 else []
+
+    if not success and credentials and _is_auth_failure(error_message):
+        return "retry"
+
+    if success:
+        _update_image_success(image["id"], tag, digest, size_bytes, tag_window)
+    else:
+        _update_image_failed(image["id"], error_message)
+    rhnSQL.commit()
+
+    repository = image["repository"]
+    arch = image["arch"]
+    previous_tag = image["tag"]
+
+    if not success:
+        sys.stderr.write(
+            f"Failed to sync {repository}:{previous_tag} "
+            f"({arch}): {error_message}\n"
+        )
+        return False
+
+    if tag != previous_tag:
+        sys.stderr.write(
+            f"Advanced {repository} ({arch}) from {previous_tag} to {tag}\n"
+        )
+    for pruned_tag in pruned:
+        sys.stderr.write(f"Pruned {repository}:{pruned_tag} ({arch})\n")
+    return True
+
+
+def _query_images(registry_id, image_ids):
+    if image_ids:
+        params, placeholders = _bind_many(image_ids)
+        h = rhnSQL.prepare(_QUERY_IMAGES_BY_IDS_TEMPLATE % ", ".join(placeholders))
+        params["registry_id"] = registry_id
+        h.execute(**params)
+    else:
+        h = rhnSQL.prepare(_QUERY_IMAGES)
+        h.execute(registry_id=registry_id)
+    return h.fetchall_dict() or []
+
+
+def sync_registry(
+    registry_id,
+    local_registry,
+    image_ids=None,
+    keep_previous=DEFAULT_KEEP_PREVIOUS_COUNT,
+    from_tag=None,
+):
+    """Sync mirrored repositories of a container registry: every one of them,
+    or, if image_ids is given, only those specific ids. Returns the number of
+    images that failed to sync."""
+    h = rhnSQL.prepare(_QUERY_REGISTRY)
+    h.execute(id=registry_id)
+    registry = h.fetchone_dict()
+    if not registry:
+        systemExit(1, f"No such container registry: {registry_id}")
+
+    candidates = _resolve_credentials(registry["uri"], registry["creds_id"])
+    images = _query_images(registry_id, image_ids)
+
+    failures = 0
+    for image in images:
+        image_keep_previous = _effective_keep_previous(image, keep_previous)
+
+        for credentials in candidates:
+            outcome = _sync_image_attempt(
+                registry,
+                local_registry,
+                credentials,
+                image,
+                image_keep_previous,
+                from_tag,
+            )
+            if outcome != "retry":
+                if not outcome:
+                    failures += 1
+                break
+        else:
+            # Every candidate credential was rejected by the registry.
+            message = "No configured credentials grant access to this image"
+            _update_image_failed(image["id"], message)
+            rhnSQL.commit()
+            repository = image["repository"]
+            tag = image["tag"]
+            arch = image["arch"]
+            sys.stderr.write(f"Failed to sync {repository}:{tag} ({arch}): {message}\n")
+            failures += 1
+
+    return failures
+
+
+def main():
+    parser = OptionParser()
+    parser.add_option(
+        "--registry-id",
+        action="store",
+        type="int",
+        dest="registry_id",
+        help="Id of the container registry to sync.",
+    )
+    parser.add_option(
+        "--image-id",
+        action="append",
+        type="int",
+        dest="image_ids",
+        help="Id of a specific mirrored repository to sync (repeatable). "
+        "If omitted, every image of the registry is synced.",
+    )
+    parser.add_option(
+        "--local-registry",
+        action="store",
+        dest="local_registry",
+        default=DEFAULT_LOCAL_REGISTRY,
+        help="host:port of the local Uyuni-hosted registry to mirror into.",
+    )
+    parser.add_option(
+        "--keep-previous-count",
+        action="store",
+        type="int",
+        dest="keep_previous",
+        default=DEFAULT_KEEP_PREVIOUS_COUNT,
+        help="How many previous tags of a tracked series to keep locally in "
+        "addition to the newest one (default: %default).",
+    )
+    parser.add_option(
+        "--from-tag",
+        action="store",
+        dest="from_tag",
+        default=None,
+        help="Mirror the series starting from this tag instead of from the "
+        "tag currently recorded on the image rows. Only used for tracked "
+        "images; it never excludes older tags from pruning.",
+    )
+    parser.add_option(
+        "--non-interactive",
+        action="store_true",
+        dest="non_interactive",
+        default=False,
+        help="Accepted for compatibility with the Taskomatic invocation; has no effect.",
+    )
+    # pylint: disable-next=unused-variable
+    options, _args = parser.parse_args()
+
+    if not options.registry_id:
+        systemExit(1, "--registry-id is required.")
+    if options.keep_previous < 0:
+        systemExit(1, "--keep-previous-count cannot be negative.")
+
+    rhnSQL.initDB()
+    try:
+        failures = sync_registry(
+            options.registry_id,
+            options.local_registry,
+            options.image_ids,
+            options.keep_previous,
+            options.from_tag,
+        )
+    finally:
+        rhnSQL.closeDB()
+
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,334 @@
+/*
+ * Copyright (c) 2026 SUSE LLC
+ *
+ * This software is licensed to you under the GNU General Public License,
+ * version 2 (GPLv2). There is NO WARRANTY for this software, express or
+ * implied, including the implied warranties of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
+ * along with this software; if not, see
+ * http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+package com.redhat.rhn.domain.containerregistry;
+
+import com.redhat.rhn.domain.BaseDomainHelper;
+
+import org.apache.commons.lang3.builder.EqualsBuilder;
+import org.apache.commons.lang3.builder.HashCodeBuilder;
+
+import java.util.Date;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+
+/**
+ * A single repository and architecture mirrored locally from a
+ * {@link ContainerRegistry}, along with the status of its last sync attempt.
+ *
+ * <p>The tag it points at advances over time when the image tracks newer
+ * releases of its series, so the tag is state rather than identity.</p>
+ */
+@Entity
+@Table(name = "suseContainerRegistryImage")
+public class ContainerRegistryImage extends BaseDomainHelper {
+
+    /** Last sync attempt succeeded. */
+    public static final String STATUS_SUCCESS = "success";
+
+    /**
+     * A tag whose last dotted component is a number, e.g. "5.2.2" or
+     * "3.0-30.15". Group "series" is everything before that last component.
+     */
+    private static final Pattern NUMERIC_TAG =
+            Pattern.compile("^(?<series>.+)\\.\\d+(-\\d+)?$");
+
+    /**
+     * Derive the pattern selecting the series a tag belongs to.
+     *
+     * <p>The series is everything up to the last dotted component, so a start
+     * tag of 5.2.2 selects 5.2.x and never jumps to 5.3.x. A trailing build
+     * suffix such as the "-1" of "5.1.3-1" is part of the same series.</p>
+     *
+     * @param tag the starting tag
+     * @param track whether the image tracks newer tags at all
+     * @return the derived pattern, or null when the tag has no dotted numeric
+     * component and therefore cannot be tracked
+     */
+    public static String tagPatternFor(String tag, boolean track) {
+        if (!track || tag == null) {
+            return null;
+        }
+        Matcher matcher = NUMERIC_TAG.matcher(tag);
+        if (!matcher.matches()) {
+            return null;
+        }
+        return "^" + Pattern.quote(matcher.group("series")) + "\\.\\d+(-\\d+)?$";
+    }
+    /** Last sync attempt failed. */
+    public static final String STATUS_FAILED = "failed";
+
+    private Long id;
+    private ContainerRegistry registry;
+    private String repository;
+    private String tag;
+    private String arch;
+    private boolean trackLatest = true;
+    private String tagPattern;
+    private Integer keepPreviousCount;
+    private Date lastSyncDate;
+    private String lastSyncStatus;
+    private String digest;
+    private Long sizeBytes;
+    private String errorMessage;
+    private boolean autoSync;
+
+    /**
+     * @return the id
+     */
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * @param idIn the id to set
+     */
+    public void setId(Long idIn) {
+        this.id = idIn;
+    }
+
+    /**
+     * @return the registry this repository is mirrored from
+     */
+    @ManyToOne
+    @JoinColumn(name = "registry_id")
+    public ContainerRegistry getRegistry() {
+        return registry;
+    }
+
+    /**
+     * @param registryIn the registry to set
+     */
+    public void setRegistry(ContainerRegistry registryIn) {
+        this.registry = registryIn;
+    }
+
+    /**
+     * @return the repository path, e.g. "suse/kea"
+     */
+    @Column(name = "repository")
+    public String getRepository() {
+        return repository;
+    }
+
+    /**
+     * @param repositoryIn the repository to set
+     */
+    public void setRepository(String repositoryIn) {
+        this.repository = repositoryIn;
+    }
+
+    /**
+     * @return the tag
+     */
+    @Column(name = "tag")
+    public String getTag() {
+        return tag;
+    }
+
+    /**
+     * @param tagIn the tag to set
+     */
+    public void setTag(String tagIn) {
+        this.tag = tagIn;
+    }
+
+    /**
+     * @return the OCI platform architecture, e.g. "amd64"
+     */
+    @Column(name = "arch")
+    public String getArch() {
+        return arch;
+    }
+
+    /**
+     * @param archIn the arch to set
+     */
+    public void setArch(String archIn) {
+        this.arch = archIn;
+    }
+
+    /**
+     * @return whether the tag follows newer releases of its series
+     */
+    @Column(name = "track_latest")
+    public boolean isTrackLatest() {
+        return trackLatest;
+    }
+
+    /**
+     * @param trackLatestIn whether the tag follows newer releases of its series
+     */
+    public void setTrackLatest(boolean trackLatestIn) {
+        this.trackLatest = trackLatestIn;
+    }
+
+    /**
+     * @return the pattern selecting the tags this image follows, or null when
+     * the image is pinned to its tag
+     */
+    @Column(name = "tag_pattern")
+    public String getTagPattern() {
+        return tagPattern;
+    }
+
+    /**
+     * @param tagPatternIn the tag pattern to set
+     */
+    public void setTagPattern(String tagPatternIn) {
+        this.tagPattern = tagPatternIn;
+    }
+
+    /**
+     * @return how many previous tags to keep locally in addition to the
+     * current one, or null to use the global default
+     */
+    @Column(name = "keep_previous_count")
+    public Integer getKeepPreviousCount() {
+        return keepPreviousCount;
+    }
+
+    /**
+     * @param keepPreviousCountIn the number of previous tags to keep
+     */
+    public void setKeepPreviousCount(Integer keepPreviousCountIn) {
+        this.keepPreviousCount = keepPreviousCountIn;
+    }
+
+    /**
+     * @return the date of the last sync attempt, or null if never synced
+     */
+    @Column(name = "last_sync_date")
+    public Date getLastSyncDate() {
+        return lastSyncDate;
+    }
+
+    /**
+     * @param lastSyncDateIn the lastSyncDate to set
+     */
+    public void setLastSyncDate(Date lastSyncDateIn) {
+        this.lastSyncDate = lastSyncDateIn;
+    }
+
+    /**
+     * @return the outcome of the last sync attempt
+     * ({@link #STATUS_SUCCESS}/{@link #STATUS_FAILED}), or null if never synced
+     */
+    @Column(name = "last_sync_status")
+    public String getLastSyncStatus() {
+        return lastSyncStatus;
+    }
+
+    /**
+     * @param lastSyncStatusIn the lastSyncStatus to set
+     */
+    public void setLastSyncStatus(String lastSyncStatusIn) {
+        this.lastSyncStatus = lastSyncStatusIn;
+    }
+
+    /**
+     * @return the manifest digest of the last successfully synced image
+     */
+    @Column(name = "digest")
+    public String getDigest() {
+        return digest;
+    }
+
+    /**
+     * @param digestIn the digest to set
+     */
+    public void setDigest(String digestIn) {
+        this.digest = digestIn;
+    }
+
+    /**
+     * @return the size in bytes of the last successfully synced image
+     */
+    @Column(name = "size_bytes")
+    public Long getSizeBytes() {
+        return sizeBytes;
+    }
+
+    /**
+     * @param sizeBytesIn the sizeBytes to set
+     */
+    public void setSizeBytes(Long sizeBytesIn) {
+        this.sizeBytes = sizeBytesIn;
+    }
+
+    /**
+     * @return the error message of the last failed sync attempt
+     */
+    @Column(name = "error_message")
+    public String getErrorMessage() {
+        return errorMessage;
+    }
+
+    /**
+     * @param errorMessageIn the errorMessage to set
+     */
+    public void setErrorMessage(String errorMessageIn) {
+        this.errorMessage = errorMessageIn;
+    }
+
+    /**
+     * @return whether this image is included in the nightly default sync sweep
+     */
+    @Column(name = "auto_sync")
+    public boolean getAutoSync() {
+        return autoSync;
+    }
+
+    /**
+     * @param autoSyncIn the autoSync to set
+     */
+    public void setAutoSync(boolean autoSyncIn) {
+        this.autoSync = autoSyncIn;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean equals(final Object other) {
+        if (!(other instanceof ContainerRegistryImage castOther)) {
+            return false;
+        }
+        return new EqualsBuilder().append(registry, castOther.registry)
+                                  .append(repository, castOther.repository)
+                                  .append(arch, castOther.arch)
+                                  .isEquals();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public int hashCode() {
+        return new HashCodeBuilder().append(registry)
+                                    .append(repository)
+                                    .append(arch)
+                                    .toHashCode();
+    }
+}
+

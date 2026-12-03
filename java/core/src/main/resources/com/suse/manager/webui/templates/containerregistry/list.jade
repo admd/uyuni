@@ -1,0 +1,10 @@
+include ../common.jade
+
+#container-registries
+
+script(type='text/javascript').
+    window.csrfToken = "#{csrf_token}";
+
+script(type='text/javascript').
+    spaImportReactPage('admin/setup/containerregistry')
+        .then(function(module) { module.renderer('container-registries') });

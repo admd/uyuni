@@ -171,6 +171,7 @@ Requires:       python3-rhnlib >= 2.5.57
 Requires:       python3-solv
 Requires:       python3-urlgrabber >= 4
 Requires:       python3-zypp-plugin
+Requires:       skopeo
 Requires:       spacewalk-admin >= 0.1.1-0
 Requires:       spacewalk-certs-tools
 Requires:       susemanager-tools
@@ -444,6 +445,7 @@ fi
 %attr(755,root,root) %{_bindir}/spacewalk-debug
 %attr(755,root,root) %{_bindir}/update-packages
 %attr(755,root,root) %{_bindir}/spacewalk-repo-sync
+%attr(755,root,root) %{_bindir}/uyuni-container-registry-sync
 %attr(755,root,root) %{_bindir}/rhn-db-stats
 %attr(755,root,root) %{_bindir}/rhn-schema-stats
 %attr(755,root,root) %{_bindir}/satpasswd

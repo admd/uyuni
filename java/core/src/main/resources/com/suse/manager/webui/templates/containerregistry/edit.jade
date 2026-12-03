@@ -1,0 +1,11 @@
+include ../common.jade
+
+#container-registry-edit
+
+script(type='text/javascript').
+    window.csrfToken = "#{csrf_token}";
+    window.registryId = "#{registry_id}"
+
+script(type='text/javascript').
+    spaImportReactPage('admin/setup/containerregistry-edit')
+        .then(function(module) { module.renderer('container-registry-edit') });
