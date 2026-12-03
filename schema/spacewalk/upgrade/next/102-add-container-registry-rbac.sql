@@ -45,24 +45,11 @@ INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.containerregistry.get_sync_schedule', 'R', 'Get the synchronization schedule of a container registry')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 
-INSERT INTO access.accessGroupNamespace
-    SELECT ag.id, ns.id
-    FROM access.accessGroup ag, access.namespace ns
-    WHERE ag.label = 'channel_admin'
-    AND ns.namespace IN (
-        'api.containerregistry.add_image',
-        'api.containerregistry.create',
-        'api.containerregistry.delete',
-        'api.containerregistry.get_details',
-        'api.containerregistry.get_sync_schedule',
-        'api.containerregistry.list_images',
-        'api.containerregistry.list_registries',
-        'api.containerregistry.remove_image',
-        'api.containerregistry.schedule_sync',
-        'api.containerregistry.set_details',
-        'api.containerregistry.sync_now'
-    )
-    ON CONFLICT DO NOTHING;
+-- Container registries are global: they are shared by every organization and
+-- mirror into a single local registry namespace, so only satellite
+-- administrators may manage them. No access group is granted these
+-- namespaces: satellite administrators bypass namespace checks, and no other
+-- role should reach them.
 
 INSERT INTO access.endpoint (class_method, endpoint, http_method, scope, auth_required)
     VALUES ('com.redhat.rhn.frontend.xmlrpc.containerregistry.ContainerRegistryHandler.create', '/manager/api/containerregistry/create', 'POST', 'A', True)
