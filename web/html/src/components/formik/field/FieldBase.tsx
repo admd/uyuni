@@ -32,7 +32,7 @@ export const FieldBase = <ValueType, RendererProps>(props: FieldProps<ValueType,
   const { errors, touched } = useFormikContext();
   const sharedFieldConfig = useSharedFieldConfig();
 
-  const { children, inputClass, label, labelClass, divClass, ...rest } = props;
+  const { children, inputClass, label, labelClass, divClass, hint, ...rest } = props;
 
   let validate = props.validate;
   if (props.required) {
@@ -67,6 +67,7 @@ export const FieldBase = <ValueType, RendererProps>(props: FieldProps<ValueType,
           />
           {props.children}
         </div>
+        {hint ? <div className={styles.hint}>{hint}</div> : null}
         <ErrorMessage name={props.name} component="div" className={styles.helpBlock} />
       </div>
     </FormGroup>
