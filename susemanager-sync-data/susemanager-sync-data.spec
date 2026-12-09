@@ -15,7 +15,7 @@
 # case the license is the MIT License). An "Open Source License" is a
 # license that conforms to the Open Source Definition (Version 1.9)
 # published by the Open Source Initiative.
-
+#This is test
 # Please submit bugfixes or comments via https://bugs.opensuse.org/
 #
 
