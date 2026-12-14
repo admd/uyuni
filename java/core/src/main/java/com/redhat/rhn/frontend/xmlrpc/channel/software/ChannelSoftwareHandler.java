@@ -29,6 +29,7 @@ import com.redhat.rhn.domain.access.AccessGroupFactory;
 import com.redhat.rhn.domain.channel.Channel;
 import com.redhat.rhn.domain.channel.ChannelArch;
 import com.redhat.rhn.domain.channel.ChannelFactory;
+import com.redhat.rhn.domain.channel.ChannelFilter;
 import com.redhat.rhn.domain.channel.ContentSource;
 import com.redhat.rhn.domain.channel.ContentSourceFilter;
 import com.redhat.rhn.domain.channel.InvalidChannelRoleException;
@@ -3172,6 +3173,95 @@ public class ChannelSoftwareHandler extends BaseHandler {
         catch (com.redhat.rhn.taskomatic.TaskomaticApiException e) {
             throw new TaskomaticApiException(e.getMessage());
         }
+    }
+
+    /**
+     * Lists the package filters defined at channel level
+     * @param loggedInUser The current user
+     * @param channelLabel label of the channel
+     * @return list of filters
+     *
+     * @apidoc.doc Lists the package filters of a channel. They apply to all the repositories of the channel,
+     * before the filters of each repository.
+     * @apidoc.param #session_key()
+     * @apidoc.param #param_desc("string", "channelLabel", "label of the channel")
+     * @apidoc.returntype
+     *      #return_array_begin()
+     *          $ChannelFilterSerializer
+     *      #array_end()
+     */
+    @ReadOnly
+    public List<ChannelFilter> listChannelFilters(User loggedInUser, String channelLabel) {
+        return ChannelFactory.lookupChannelFilters(lookupChannelByLabel(loggedInUser, channelLabel));
+    }
+
+    /**
+     * Replaces the package filters defined at channel level
+     * @param loggedInUser The current user
+     * @param channelLabel label of the channel
+     * @param filterProps the filters, ranked by their order in the list
+     * @return 1 on success
+     *
+     * @apidoc.doc Replaces the package filters of a channel, vendor or custom. They apply to all the
+     * repositories of the channel, on the next synchronization. Filters are ranked by their order in the array.
+     * @apidoc.param #session_key()
+     * @apidoc.param #param_desc("string", "channelLabel", "label of the channel")
+     * @apidoc.param
+     *  #array_begin("filterProps")
+     *      #struct_begin("filter properties")
+     *          #prop_desc("string", "filter", "string to filter on")
+     *          #prop_desc("string", "flag", "+ for include, - for exclude")
+     *      #struct_end()
+     *  #array_end()
+     * @apidoc.returntype #return_int_success()
+     */
+    public int setChannelFilters(User loggedInUser, String channelLabel, List<Map<String, String>> filterProps) {
+        Channel channel = lookupChannelForFilterChange(loggedInUser, channelLabel);
+
+        List<ChannelFilter> filters = new ArrayList<>();
+        int sortOrder = 1;
+        for (Map<String, String> filterIn : filterProps) {
+            String flag = filterIn.get("flag");
+            if (!("+".equals(flag) || "-".equals(flag))) {
+                throw new InvalidParameterException("flag must be + or -");
+            }
+
+            ChannelFilter filter = new ChannelFilter();
+            filter.setFlag(flag);
+            filter.setFilter(filterIn.get("filter"));
+            filter.setSortOrder(sortOrder++);
+            filters.add(filter);
+        }
+
+        ChannelFactory.setChannelFilters(channel, filters);
+        return 1;
+    }
+
+    /**
+     * Removes the package filters defined at channel level
+     * @param loggedInUser The current user
+     * @param channelLabel label of the channel
+     * @return 1 on success
+     *
+     * @apidoc.doc Removes the package filters of a channel
+     * @apidoc.param #session_key()
+     * @apidoc.param #param_desc("string", "channelLabel", "label of the channel")
+     * @apidoc.returntype #return_int_success()
+     */
+    public int clearChannelFilters(User loggedInUser, String channelLabel) {
+        ChannelFactory.setChannelFilters(lookupChannelForFilterChange(loggedInUser, channelLabel), List.of());
+        return 1;
+    }
+
+    private Channel lookupChannelForFilterChange(User loggedInUser, String channelLabel) {
+        Channel channel = lookupChannelByLabel(loggedInUser, channelLabel);
+
+        // we also need to check for sat_admin so that users can change the filters of vendor channels
+        if (!UserManager.verifyChannelAdmin(loggedInUser, channel) &&
+                !loggedInUser.hasRole(RoleFactory.SAT_ADMIN)) {
+            throw new PermissionCheckFailureException();
+        }
+        return channel;
     }
 
     /**

@@ -805,6 +805,34 @@ public class ChannelFactoryTest extends BaseTestCase {
     }
 
     @Test
+    public void testSetChannelFiltersReplacesPreviousFilters() throws Exception {
+        User user = UserTestUtils.createUser(this);
+        Channel channel = ChannelFactoryTest.createTestChannel(user);
+
+        ChannelFactory.setChannelFilters(channel, PackageFilter.parse("+zsh*,kernel* -zsh-html", ChannelFilter::new));
+        assertEquals("+zsh*,kernel* -zsh-html",
+                PackageFilter.format(ChannelFactory.lookupChannelFilters(channel)));
+
+        ChannelFactory.setChannelFilters(channel, PackageFilter.parse("-debug*", ChannelFilter::new));
+        assertEquals("-debug*", PackageFilter.format(ChannelFactory.lookupChannelFilters(channel)));
+
+        ChannelFactory.setChannelFilters(channel, List.of());
+        assertTrue(ChannelFactory.lookupChannelFilters(channel).isEmpty());
+    }
+
+    @Test
+    public void testChannelFiltersBelongToTheirChannelOnly() throws Exception {
+        User user = UserTestUtils.createUser(this);
+        Channel channel = ChannelFactoryTest.createTestChannel(user);
+        Channel other = ChannelFactoryTest.createTestChannel(user);
+
+        ChannelFactory.setChannelFilters(channel, PackageFilter.parse("+zsh*", ChannelFilter::new));
+
+        assertEquals(1, ChannelFactory.lookupChannelFilters(channel).size());
+        assertTrue(ChannelFactory.lookupChannelFilters(other).isEmpty());
+    }
+
+    @Test
     public void generatedCoverageTestListAllDistChannelMaps() {
         // this test has been generated programmatically to test ChannelFactory.listAllDistChannelMaps
         // containing a hibernate query that is not covered by any test so far

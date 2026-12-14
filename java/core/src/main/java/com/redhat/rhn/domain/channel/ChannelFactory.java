@@ -430,6 +430,37 @@ public class ChannelFactory extends HibernateFactory {
     }
 
     /**
+     * Lookup the filters defined at channel level, they apply to all the repositories of the channel
+     *
+     * @param channel the channel
+     * @return the ChannelFilters ordered by sort order
+     */
+    public static List<ChannelFilter> lookupChannelFilters(Channel channel) {
+        return HibernateFactory.getSession().createQuery(
+                "FROM ChannelFilter AS f WHERE f.channelId = :channel_id ORDER BY f.sortOrder",
+                        ChannelFilter.class)
+                .setParameter("channel_id", channel.getId())
+                .list();
+    }
+
+    /**
+     * Replace the filters defined at channel level
+     *
+     * @param channel the channel
+     * @param filters the new filters, in evaluation order
+     */
+    public static void setChannelFilters(Channel channel, List<ChannelFilter> filters) {
+        lookupChannelFilters(channel).forEach(HibernateFactory.getSession()::remove);
+        // flush so that the new filters do not violate rhn_cf_cid_so_uq
+        HibernateFactory.getSession().flush();
+
+        for (ChannelFilter filter : filters) {
+            filter.setChannelId(channel.getId());
+            HibernateFactory.getSession().persist(filter);
+        }
+    }
+
+    /**
      * Retrieve a list of channel ids associated with the labels provided
      *
      * @param labelsIn the labels to search for
