@@ -355,6 +355,56 @@ class RepoSyncTest(unittest.TestCase):
         plug.repo.pkgdir = "/tmp"
         return plug
 
+    def _mock_filter_rows(self, channel_rows=None, source_rows=None):
+        """Make rhnSQL return the given filter rows for the channel and for the repository"""
+        rows = {"channel_id": channel_rows, "source_id": source_rows}
+
+        def prepare(sql):
+            column = "channel_id" if "rhnChannelFilter" in sql else "source_id"
+            query = Mock()
+            query.fetchall_dict = Mock(return_value=rows[column])
+            return query
+
+        self.reposync.rhnSQL.prepare = Mock(side_effect=prepare)
+
+    def test_load_filters_without_any_filter(self):
+        rs = _init_reposync(self.reposync)
+        self._mock_filter_rows()
+
+        self.assertEqual([], rs._load_filters(None))
+        self.assertEqual([], rs._load_filters(7))
+
+    def test_load_filters_channel_level_applies_without_repository(self):
+        rs = _init_reposync(self.reposync)
+        self._mock_filter_rows(
+            channel_rows=[{"flag": "+", "filter": "zsh*, kernel*"}],
+        )
+
+        self.assertEqual([("+", ["zsh*", "kernel*"])], rs._load_filters(None))
+
+    def test_load_filters_channel_rules_come_before_repository_rules(self):
+        rs = _init_reposync(self.reposync)
+        self._mock_filter_rows(
+            channel_rows=[{"flag": "+", "filter": "zsh*"}],
+            source_rows=[{"flag": "-", "filter": "zsh-html"}],
+        )
+
+        self.assertEqual(
+            [("+", ["zsh*"]), ("-", ["zsh-html"])],
+            rs._load_filters(7),
+        )
+
+    def test_load_filters_command_line_replaces_database_filters(self):
+        cli_filters = [("-", ["debug*"])]
+        rs = _init_reposync(self.reposync, filters=cli_filters)
+        self._mock_filter_rows(
+            channel_rows=[{"flag": "+", "filter": "zsh*"}],
+            source_rows=[{"flag": "-", "filter": "zsh-html"}],
+        )
+
+        self.assertEqual(cli_filters, rs._load_filters(7))
+        self.reposync.rhnSQL.prepare.assert_not_called()
+
     def _mock_packages_list(self, names: list) -> list:
         packages = []
         for name in names:

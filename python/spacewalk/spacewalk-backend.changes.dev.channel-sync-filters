@@ -1,0 +1,2 @@
+- Apply the package filters defined at channel level in reposync,
+  before the filters of each repository

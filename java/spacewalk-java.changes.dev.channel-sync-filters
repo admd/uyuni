@@ -1,3 +1,3 @@
-- Add the channel.software API methods listChannelFilters,
-  setChannelFilters and clearChannelFilters to manage package
+- Add the `channel.software` API methods `listChannelFilters`,
+  `setChannelFilters` and `clearChannelFilters` to manage package
   filters at channel level, for vendor and custom channels

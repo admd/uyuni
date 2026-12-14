@@ -1366,25 +1366,48 @@ class RepoSync(object):
             log(0, "    No new patch to sync.")
         return processed_updates
 
+    @staticmethod
+    def _fetch_filters(table, column, owner_id):
+        """Read the filters of a channel or of a repository, in evaluation order
+
+        :param table: "rhnChannelFilter" or "rhnContentSourceFilter"
+        :param column: "channel_id" or "source_id"
+        :param owner_id: the id of the channel or of the repository
+        """
+        h = rhnSQL.prepare(f"""
+                select flag, filter
+                  from {table}
+                 where {column} = :owner_id
+                 order by sort_order """)
+        h.execute(owner_id=owner_id)
+        return [
+            (
+                row["flag"],
+                [v.strip() for v in row["filter"].split(",") if v.strip()],
+            )
+            for row in h.fetchall_dict() or []
+        ]
+
+    def _load_filters(self, source_id):
+        """Get the filters to apply to the packages of a repository
+
+        The filters of the channel come first, followed by the ones of the repository.
+        Filters given on the command line replace both.
+        """
+        if self.filters:
+            return self.filters
+        filters = self._fetch_filters(
+            "rhnChannelFilter", "channel_id", int(self.channel["id"])
+        )
+        if source_id:
+            filters += self._fetch_filters(
+                "rhnContentSourceFilter", "source_id", source_id
+            )
+        return filters
+
     def import_packages(self, plug, source_id, url, is_non_local_repo):
         failed_packages = 0
-        if (not self.filters) and source_id:
-            h = rhnSQL.prepare("""
-                    select flag, filter
-                      from rhnContentSourceFilter
-                     where source_id = :source_id
-                     order by sort_order """)
-            h.execute(source_id=source_id)
-            filter_data = h.fetchall_dict() or []
-            filters = [
-                (
-                    row["flag"],
-                    [v.strip() for v in row["filter"].split(",") if v.strip()],
-                )
-                for row in filter_data
-            ]
-        else:
-            filters = self.filters
+        filters = self._load_filters(source_id)
 
         skipped = 0
         packages = []
@@ -1902,23 +1925,7 @@ class RepoSync(object):
         return affected_channels, failed_packages, all_packages, to_process
 
     def show_packages(self, plug, source_id):
-        if (not self.filters) and source_id:
-            h = rhnSQL.prepare("""
-                    select flag, filter
-                      from rhnContentSourceFilter
-                     where source_id = :source_id
-                     order by sort_order """)
-            h.execute(source_id=source_id)
-            filter_data = h.fetchall_dict() or []
-            filters = [
-                (
-                    row["flag"],
-                    [v.strip() for v in row["filter"].split(",") if v.strip()],
-                )
-                for row in filter_data
-            ]
-        else:
-            filters = self.filters
+        filters = self._load_filters(source_id)
 
         packages = plug.raw_list_packages(filters)
 
