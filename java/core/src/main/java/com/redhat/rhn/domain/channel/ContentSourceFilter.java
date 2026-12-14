@@ -16,8 +16,6 @@
  */
 package com.redhat.rhn.domain.channel;
 
-import com.redhat.rhn.domain.BaseDomainHelper;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -31,7 +29,7 @@ import jakarta.persistence.Table;
  */
 @Entity
 @Table(name = "rhnContentSourceFilter")
-public class ContentSourceFilter extends BaseDomainHelper {
+public class ContentSourceFilter extends PackageFilter {
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "csf_seq")
@@ -40,15 +38,6 @@ public class ContentSourceFilter extends BaseDomainHelper {
 
     @Column(name = "source_id")
     private Long sourceId;
-
-    @Column
-    private String flag;
-
-    @Column
-    private String filter;
-
-    @Column(name = "sort_order")
-    private int sortOrder;
 
     /**
      * @return Returns the id.
@@ -76,47 +65,5 @@ public class ContentSourceFilter extends BaseDomainHelper {
      */
     public void setSourceId(Long sourceIdIn) {
         this.sourceId = sourceIdIn;
-    }
-
-    /**
-     * @return Returns the flag.
-     */
-    public String getFlag() {
-        return flag;
-    }
-
-    /**
-     * @param flagIn The flag to set.
-     */
-    public void setFlag(String flagIn) {
-        this.flag = flagIn;
-    }
-
-    /**
-     * @return Returns the filter.
-     */
-    public String getFilter() {
-        return filter;
-    }
-
-    /**
-     * @param filterIn The filter to set.
-     */
-    public void setFilter(String filterIn) {
-        this.filter = filterIn;
-    }
-
-    /**
-     * @return Returns the sortOrder.
-     */
-    public int getSortOrder() {
-        return sortOrder;
-    }
-
-    /**
-     * @param sortOrderIn The sortOrder to set.
-     */
-    public void setSortOrder(int sortOrderIn) {
-        this.sortOrder = sortOrderIn;
     }
 }

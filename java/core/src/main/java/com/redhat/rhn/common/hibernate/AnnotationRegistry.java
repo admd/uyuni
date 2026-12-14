@@ -122,6 +122,7 @@ import com.redhat.rhn.domain.channel.AppStreamApiKey;
 import com.redhat.rhn.domain.channel.Channel;
 import com.redhat.rhn.domain.channel.ChannelArch;
 import com.redhat.rhn.domain.channel.ChannelFamily;
+import com.redhat.rhn.domain.channel.ChannelFilter;
 import com.redhat.rhn.domain.channel.ChannelProduct;
 import com.redhat.rhn.domain.channel.ChannelSyncFlag;
 import com.redhat.rhn.domain.channel.ClonedChannel;
@@ -449,6 +450,7 @@ public class AnnotationRegistry {
             ChannelArch.class,
             Channel.class,
             ChannelFamily.class,
+            ChannelFilter.class,
             ChannelProduct.class,
             ChannelSyncFlag.class,
             ChannelTemplate.class,

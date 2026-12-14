@@ -29,6 +29,7 @@ import com.redhat.rhn.domain.channel.ChannelFactory;
 import com.redhat.rhn.domain.channel.ContentSource;
 import com.redhat.rhn.domain.channel.ContentSourceFilter;
 import com.redhat.rhn.domain.channel.ContentSourceType;
+import com.redhat.rhn.domain.channel.PackageFilter;
 import com.redhat.rhn.domain.channel.SslContentSource;
 import com.redhat.rhn.domain.kickstart.KickstartFactory;
 import com.redhat.rhn.domain.kickstart.crypto.SslCryptoKey;
@@ -46,7 +47,6 @@ import com.redhat.rhn.manager.channel.repo.BaseRepoCommand;
 import com.redhat.rhn.manager.channel.repo.CreateRepoCommand;
 import com.redhat.rhn.manager.channel.repo.EditRepoCommand;
 
-import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts.action.ActionErrors;
@@ -236,34 +236,9 @@ public class RepoDetailsAction extends RhnAction {
             form.set(SSL_CLIENT_CERT, getStringId(sslRepo.getClientCert()));
             form.set(SSL_CLIENT_KEY, getStringId(sslRepo.getClientKey()));
         }
-        // Filters
-        // The goal here is to transform the db filter representation to
-        // something user-friendly.
-        String currentFlag = "";
-        StringBuilder filterGroup = new StringBuilder();
-        List<ContentSourceFilter> filters = ChannelFactory
-                .lookupContentSourceFiltersById(repo.getId());
-        List<String> filterGroups = new ArrayList<>();
-
-        for (ContentSourceFilter filter : filters) {
-            String flag = filter.getFlag();
-            if (currentFlag.equals(flag)) {
-                filterGroup.append("," + filter.getFilter());
-            }
-            else {
-                if (!filterGroup.toString().isEmpty()) {
-                    filterGroups.add(filterGroup.toString());
-                }
-                filterGroup = new StringBuilder(flag + filter.getFilter());
-                currentFlag = flag;
-            }
-        }
         form.set(METADATA_SIGNED, repo.getMetadataSigned());
 
-        // finally add the last one
-        filterGroups.add(filterGroup.toString());
-
-        form.set(FILTERS, StringUtils.join(filterGroups.toArray(), ' '));
+        form.set(FILTERS, PackageFilter.format(ChannelFactory.lookupContentSourceFiltersById(repo.getId())));
         bindRepo(request, repo);
     }
 
@@ -274,46 +249,6 @@ public class RepoDetailsAction extends RhnAction {
      */
     public static void bindRepo(HttpServletRequest request, ContentSource repo) {
         request.setAttribute(REPO, repo);
-    }
-
-    private List<ContentSourceFilter> processFilters(String formFilters)
-            throws InvalidParameterException {
-        List<ContentSourceFilter> ret = new ArrayList<>();
-        if (!formFilters.isEmpty()) {
-            // split on whitespace
-            String[] filters = formFilters.split("\\s+");
-            String flag = "";
-            int order = 0;
-            for (String filter : filters) {
-                if (filter.isEmpty()) {
-                    continue; // ignore whitespace at beginning of field
-                }
-
-                if (filter.startsWith("+") || filter.startsWith("-")) {
-                    flag = filter.substring(0, 1);
-                    filter = filter.substring(1);
-                }
-                else if (flag.equals("")) {
-                    // the first filter must have a flag
-                    throw new InvalidParameterException("repos.jsp.filters.error");
-                }
-                // else assume the flag has not changed
-
-                String[] rpms = filter.split(",");
-                for (String rpm : rpms) {
-                    if (rpm.isEmpty()) {
-                        continue; // ignore extra commas or whitespace around commas
-                    }
-                    ContentSourceFilter f = new ContentSourceFilter();
-                    f.setFlag(flag);
-                    f.setFilter(rpm);
-                    f.setSortOrder(order);
-                    ret.add(f);
-                    order++;
-                }
-            }
-        }
-        return ret;
     }
 
     private ContentSource submit(HttpServletRequest request, ActionErrors errors,
@@ -352,7 +287,7 @@ public class RepoDetailsAction extends RhnAction {
                     parseIdFromForm(form, SSL_CLIENT_CERT),
                     parseIdFromForm(form, SSL_CLIENT_KEY));
             // Process filters
-            List<ContentSourceFilter> lresult = processFilters(sfilters);
+            List<ContentSourceFilter> lresult = PackageFilter.parse(sfilters, ContentSourceFilter::new);
 
             // Store Repo
             repoCmd.store();
@@ -392,7 +327,7 @@ public class RepoDetailsAction extends RhnAction {
             errors.add(ActionMessages.GLOBAL_MESSAGE, new ActionMessage(
                     "edit.channel.repo.invalidrepotype", repoCmd.getType()));
         }
-        catch (InvalidParameterException e) {
+        catch (InvalidParameterException | IllegalArgumentException e) {
             errors.add(ActionMessages.GLOBAL_MESSAGE,
             new ActionMessage(e.getMessage()));
         }
