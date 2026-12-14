@@ -64,6 +64,7 @@ rhnPublicChannelFamily             :: rhnChannelFamily
 rhnChannelPackage                  :: rhnChannel rhnPackage
 rhnChannelPackageArchCompat        :: rhnPackageArch rhnChannelArch
 rhnChannelPermission               :: rhnChannelPermissionRole rhnChannel web_contact
+rhnChannelFilter                   :: rhnChannel
 rhnChannelSyncFlag                 :: rhnChannel
 rhnChannelTrust                    :: rhnChannel
 rhnChannelContentSource            :: rhnChannel rhnContentSourceType rhnContentSource
