@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -33,6 +34,7 @@ import com.redhat.rhn.domain.channel.Channel;
 import com.redhat.rhn.domain.channel.ChannelArch;
 import com.redhat.rhn.domain.channel.ChannelFactory;
 import com.redhat.rhn.domain.channel.ChannelFactoryTest;
+import com.redhat.rhn.domain.channel.ChannelFilter;
 import com.redhat.rhn.domain.channel.ChannelTestUtility;
 import com.redhat.rhn.domain.errata.AdvisoryStatus;
 import com.redhat.rhn.domain.errata.Errata;
@@ -51,6 +53,7 @@ import com.redhat.rhn.frontend.dto.PackageDto;
 import com.redhat.rhn.frontend.xmlrpc.BaseHandlerTestCase;
 import com.redhat.rhn.frontend.xmlrpc.InvalidChannelLabelException;
 import com.redhat.rhn.frontend.xmlrpc.InvalidChannelNameException;
+import com.redhat.rhn.frontend.xmlrpc.InvalidParameterException;
 import com.redhat.rhn.frontend.xmlrpc.InvalidParentChannelException;
 import com.redhat.rhn.frontend.xmlrpc.NoSuchChannelException;
 import com.redhat.rhn.frontend.xmlrpc.NoSuchUserException;
@@ -1054,6 +1057,53 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
         result = handler.setAutoSync(admin, channel.getLabel(), false);
         assertFalse(result);
         assertFalse(handler.isAutoSync(admin, channel.getLabel()));
+    }
+
+    private static Map<String, String> filterProps(String flag, String filter) {
+        Map<String, String> props = new HashMap<>();
+        props.put("flag", flag);
+        props.put("filter", filter);
+        return props;
+    }
+
+    @Test
+    public void testSetAndListChannelFilters() throws Exception {
+        Channel channel = ChannelFactoryTest.createTestChannel(admin);
+
+        handler.setChannelFilters(admin, channel.getLabel(),
+                List.of(filterProps("+", "zsh*"), filterProps("-", "zsh-html")));
+
+        List<ChannelFilter> filters = handler.listChannelFilters(admin, channel.getLabel());
+        assertEquals(2, filters.size());
+        assertEquals("+", filters.get(0).getFlag());
+        assertEquals("zsh*", filters.get(0).getFilter());
+        assertEquals("-", filters.get(1).getFlag());
+        assertEquals("zsh-html", filters.get(1).getFilter());
+
+        handler.clearChannelFilters(admin, channel.getLabel());
+        assertTrue(handler.listChannelFilters(admin, channel.getLabel()).isEmpty());
+    }
+
+    @Test
+    public void testSetChannelFiltersRejectsInvalidInput() throws Exception {
+        Channel channel = ChannelFactoryTest.createTestChannel(admin);
+
+        assertThrows(InvalidParameterException.class,
+                () -> handler.setChannelFilters(admin, channel.getLabel(), List.of(filterProps("*", "zsh*"))));
+        assertThrows(InvalidParameterException.class,
+                () -> handler.setChannelFilters(admin, channel.getLabel(), List.of(filterProps("+", ""))));
+        assertThrows(InvalidParameterException.class,
+                () -> handler.setChannelFilters(admin, channel.getLabel(), List.of(filterProps("+", null))));
+    }
+
+    @Test
+    public void testSetChannelFiltersRequiresChannelAdmin() throws Exception {
+        Channel channel = ChannelFactoryTest.createTestChannel(admin);
+
+        assertThrows(PermissionCheckFailureException.class,
+                () -> handler.setChannelFilters(regular, channel.getLabel(), List.of(filterProps("+", "zsh*"))));
+        assertThrows(PermissionCheckFailureException.class,
+                () -> handler.clearChannelFilters(regular, channel.getLabel()));
     }
 
     @Test

@@ -3226,9 +3226,14 @@ public class ChannelSoftwareHandler extends BaseHandler {
                 throw new InvalidParameterException("flag must be + or -");
             }
 
+            String filterValue = filterIn.get("filter");
+            if (StringUtils.isBlank(filterValue)) {
+                throw new InvalidParameterException("filter must not be empty");
+            }
+
             ChannelFilter filter = new ChannelFilter();
             filter.setFlag(flag);
-            filter.setFilter(filterIn.get("filter"));
+            filter.setFilter(filterValue);
             filter.setSortOrder(sortOrder++);
             filters.add(filter);
         }
