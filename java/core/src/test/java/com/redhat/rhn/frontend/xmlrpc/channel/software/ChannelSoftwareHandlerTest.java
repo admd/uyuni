@@ -1107,6 +1107,30 @@ public class ChannelSoftwareHandlerTest extends BaseHandlerTestCase {
     }
 
     @Test
+    public void testChannelFiltersOfVendorChannelsRequireSatAdmin() throws Exception {
+        Channel vendorChannel = ChannelFactoryTest.createTestChannel(null, admin.getOrg().getPrivateChannelFamily());
+        List<Map<String, String>> filters = List.of(filterProps("+", "zsh*"));
+
+        assertThrows(PermissionCheckFailureException.class,
+                () -> handler.setChannelFilters(admin, vendorChannel.getLabel(), filters));
+        assertThrows(PermissionCheckFailureException.class,
+                () -> handler.clearChannelFilters(admin, vendorChannel.getLabel()));
+
+        handler.setChannelFilters(satAdmin, vendorChannel.getLabel(), filters);
+        assertEquals(1, handler.listChannelFilters(admin, vendorChannel.getLabel()).size());
+    }
+
+    @Test
+    public void testChannelFiltersOfCustomChannelsDoNotNeedSatAdmin() throws Exception {
+        Channel channel = ChannelFactoryTest.createTestChannel(admin);
+
+        // admin is channel admin but has no sat_admin role
+        handler.setChannelFilters(admin, channel.getLabel(), List.of(filterProps("+", "zsh*")));
+
+        assertEquals(1, handler.listChannelFilters(admin, channel.getLabel()).size());
+    }
+
+    @Test
     @DisplayName("testing listPackagesWithoutChannel, paginated version")
     public void testPaginatedListPackagesWithoutChannel() {
         final int numOrphans = 30;

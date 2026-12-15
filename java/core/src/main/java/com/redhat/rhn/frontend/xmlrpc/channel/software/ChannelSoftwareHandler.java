@@ -3261,9 +3261,7 @@ public class ChannelSoftwareHandler extends BaseHandler {
     private Channel lookupChannelForFilterChange(User loggedInUser, String channelLabel) {
         Channel channel = lookupChannelByLabel(loggedInUser, channelLabel);
 
-        // we also need to check for sat_admin so that users can change the filters of vendor channels
-        if (!UserManager.verifyChannelAdmin(loggedInUser, channel) &&
-                !loggedInUser.hasRole(RoleFactory.SAT_ADMIN)) {
+        if (!ChannelManager.canChangeChannelFilters(loggedInUser, channel)) {
             throw new PermissionCheckFailureException();
         }
         return channel;

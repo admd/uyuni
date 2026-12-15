@@ -894,6 +894,22 @@ public class ChannelManager extends BaseManager {
     }
 
     /**
+     * Checks if the user can change the package filters of a channel.
+     * Vendor channels can only be changed by satellite administrators, custom channels by their channel
+     * administrators.
+     *
+     * @param user the user
+     * @param channel the channel
+     * @return true if the user can change the filters of the channel
+     */
+    public static boolean canChangeChannelFilters(User user, Channel channel) {
+        if (channel.isVendorChannel()) {
+            return user.hasRole(RoleFactory.SAT_ADMIN);
+        }
+        return UserManager.verifyChannelAdmin(user, channel);
+    }
+
+    /**
      * Returns an empty optional if the specified user can use the channel with the specified role, a String with the
      * reason otherwise.
      *
