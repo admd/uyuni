@@ -59,6 +59,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -76,7 +77,7 @@ public class ProductSyncManager {
      * @return the products list with addons
      */
     public List<SetupWizardProductDto> getBaseAndAddonProducts() {
-        ContentSyncManager csm = new ContentSyncManager();
+        ContentSyncManager csm = createContentSyncManager();
         // Convert the listed products to objects we can display
         Collection<MgrSyncProductDto> products = csm.listProducts();
         List<SetupWizardProductDto> productsWithAddons = convertProducts(products);
@@ -103,6 +104,18 @@ public class ProductSyncManager {
      * @return a map of added products and an error message if any
      */
     public Map<String, Optional<? extends Exception>> addProducts(List<String> productIdents, User user) {
+        return addProducts(productIdents, user, Set.of());
+    }
+
+    /**
+     * Adds multiple products, optionally leaving some of their channels out of the automatic synchronization.
+     * @param productIdents the product ident list
+     * @param user the current user
+     * @param noAutoSyncChannels labels of the channels to create with auto-sync disabled and not to sync right away
+     * @return a map of added products and an error message if any
+     */
+    public Map<String, Optional<? extends Exception>> addProducts(List<String> productIdents, User user,
+                                                                  Set<String> noAutoSyncChannels) {
         List<SetupWizardProductDto> productsWithAddons = getBaseAndAddonProducts();
         // Extract the ids from the identifiers
         final List<Long> productsId = productIdents.stream().map(
@@ -126,7 +139,7 @@ public class ProductSyncManager {
                 if (product == null) {
                     throw new ProductSyncException(L10NSERVICE.getMessage("setup.product.error.notfound", ident));
                 }
-                addProduct(product, user, productTreeMap, conflictsMap);
+                addProduct(product, user, productTreeMap, conflictsMap, noAutoSyncChannels);
             })
             ));
     }
@@ -178,7 +191,8 @@ public class ProductSyncManager {
      * @throws ProductSyncException if an error occurred
      */
     private void addProduct(SetupWizardProductDto product, User user, Map<Long, Long> productTreeMap,
-                            Map<Long, List<String>> conflictsMap) throws ProductSyncException {
+                            Map<Long, List<String>> conflictsMap, Set<String> noAutoSyncChannels)
+        throws ProductSyncException {
 
         List<String> conflicts = conflictsMap.get(product.getId());
         if (conflicts != null) {
@@ -199,24 +213,56 @@ public class ProductSyncManager {
         try {
             List<String> channelsToSync = new LinkedList<>();
             // Add the channels first
-            ContentSyncManager csm = new ContentSyncManager();
+            ContentSyncManager csm = createContentSyncManager();
             for (Channel channel : product.getMandatoryChannels()) {
                 LOGGER.debug("Add channel: {}", channel.getLabel());
-                csm.addChannel(channel.getLabel(), null);
-                channelsToSync.add(channel.getLabel());
+                addChannel(csm, channel.getLabel(), noAutoSyncChannels, channelsToSync);
             }
 
             for (Channel iuc : product.getInstallerUpdateChannels()) {
                 LOGGER.debug("Add installer update channel: {}", iuc.getLabel());
-                csm.addChannel(iuc.getLabel(), null);
-                channelsToSync.add(iuc.getLabel());
+                addChannel(csm, iuc.getLabel(), noAutoSyncChannels, channelsToSync);
             }
 
-            ScheduleRepoSyncEvent event = new ScheduleRepoSyncEvent(channelsToSync, user.getId());
-            MessageQueue.publish(event);
+            if (!channelsToSync.isEmpty()) {
+                scheduleSync(channelsToSync, user);
+            }
         }
         catch (ContentSyncException ex) {
             throw new ProductSyncException(L10NSERVICE.getMessage("setup.product.error.unknown"), ex);
+        }
+    }
+
+    /**
+     * @return the manager used to add the channels of the products
+     */
+    protected ContentSyncManager createContentSyncManager() {
+        return new ContentSyncManager();
+    }
+
+    /**
+     * Queues the synchronization of the given channels.
+     * @param channelLabels the labels of the channels
+     * @param user the current user
+     */
+    protected void scheduleSync(List<String> channelLabels, User user) {
+        MessageQueue.publish(new ScheduleRepoSyncEvent(channelLabels, user.getId()));
+    }
+
+    /**
+     * Creates a channel and, unless auto-sync is disabled for it, queues it for the synchronization.
+     * The auto-sync setting of a channel that already exists is left untouched.
+     */
+    private static void addChannel(ContentSyncManager csm, String label, Set<String> noAutoSyncChannels,
+                                   List<String> channelsToSync) throws ContentSyncException {
+        boolean existing = ChannelFactory.doesChannelLabelExist(label);
+        csm.addChannel(label, null);
+
+        if (!noAutoSyncChannels.contains(label)) {
+            channelsToSync.add(label);
+        }
+        else if (!existing) {
+            ChannelFactory.lookupByLabel(label).setAutoSync(false);
         }
     }
 

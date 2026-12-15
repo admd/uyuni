@@ -221,9 +221,14 @@ def wait_until_product_added(product)
   end
 end
 
-# Clicks the Add Product button of the Products page.
+# Clicks the Add Product button of the Products page and confirms the dialog that asks which channels to synchronize.
+# Nothing is changed in the dialog, so all the channels are synchronized right away.
 def click_add_product_button
   raise ScriptError, 'xpath: button#addProducts not found' unless find('button#addProducts').click
+
+  within('#add-products-dialog') do
+    raise ScriptError, 'Confirm button not found in the add products dialog' unless find_button('Confirm').click
+  end
 end
 
 # Logs in as admin on the server, opens the Products page of the Setup Wizard and filters it by description.

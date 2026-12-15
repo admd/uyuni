@@ -28,6 +28,8 @@ import { DEPRECATED_unsafeEquals } from "utils/legacy";
 import Network from "utils/network";
 
 import { SetupHeader } from "../setup-header";
+import { buildDialogProducts } from "./add-products.utils";
+import { AddProductsDialog } from "./add-products-dialog";
 import { getProductSelectionState } from "./product-check/product-selection.utils";
 import { ProductCheck } from "./product-check/ProductCheck";
 import { isProductRequestCancellation, searchCriteriaInExtension } from "./products.utils";
@@ -95,6 +97,7 @@ class ProductsPageWrapperState {
   selectedItems: any[] = [];
   sccSyncRunning = false;
   addingProducts = false;
+  showAddProductsDialog = false;
   scheduledItems: any[] = [];
   scheduleResyncItems: any[] = [];
 }
@@ -236,12 +239,12 @@ class ProductsPageWrapper extends Component<ProductsPageWrapperProps, ProductsPa
     this.setState({ sccSyncRunning: sccSyncStatus });
   };
 
-  submit = () => {
+  submit = (noAutoSyncChannels: string[]) => {
     this.setState({ addingProducts: true, errors: [] });
-    Network.post(
-      "/rhn/manager/admin/setup/products",
-      this.state.selectedItems.map((i) => i.identifier)
-    )
+    Network.post("/rhn/manager/admin/setup/products", {
+      identifiers: this.state.selectedItems.map((i) => i.identifier),
+      noAutoSyncChannels,
+    })
       .then((data) => {
         if (this.isUnmounted) {
           return;
@@ -252,7 +255,13 @@ class ProductsPageWrapper extends Component<ProductsPageWrapperProps, ProductsPa
         );
         let resultMessages: MessageType[] | null = null;
         if (failedProducts.length === 0) {
-          resultMessages = MessagesUtils.success("Selected channels/products were scheduled successfully for syncing.");
+          resultMessages = MessagesUtils.success(
+            noAutoSyncChannels.length === 0
+              ? t("Selected channels/products were scheduled successfully for syncing.")
+              : t("Selected products were added. {count} channels were created without being synchronized.", {
+                  count: noAutoSyncChannels.length,
+                })
+          );
         } else {
           resultMessages = MessagesUtils.warning(
             failedProducts.map((a) => (
@@ -278,7 +287,7 @@ class ProductsPageWrapper extends Component<ProductsPageWrapperProps, ProductsPa
     this.setState((prevState) => {
       const scheduleResyncItemsNew = prevState.scheduleResyncItems.concat([id]);
 
-      Network.post("/rhn/manager/admin/setup/products", [id])
+      Network.post("/rhn/manager/admin/setup/products", { identifiers: [id], noAutoSyncChannels: [] })
         .then((data) => {
           if (this.isUnmounted) {
             return;
@@ -382,7 +391,7 @@ class ProductsPageWrapper extends Component<ProductsPageWrapperProps, ProductsPa
               t("Add products") +
               (this.state.selectedItems.length > 0 ? " (" + this.state.selectedItems.length + ")" : "")
             }
-            handler={this.submit}
+            handler={() => this.setState({ showAddProductsDialog: true })}
           />
         );
 
@@ -390,6 +399,16 @@ class ProductsPageWrapper extends Component<ProductsPageWrapperProps, ProductsPa
         <div className="row" id="suse-products">
           <div className="col-sm-9">
             <Messages items={this.state.errors} />
+            {this.state.showAddProductsDialog ? (
+              <AddProductsDialog
+                products={buildDialogProducts(
+                  this.state.serverData,
+                  this.state.selectedItems.map((i) => i.identifier)
+                )}
+                onClose={() => this.setState({ showAddProductsDialog: false })}
+                onConfirm={this.submit}
+              />
+            ) : null}
             <div>
               <SectionToolbar>
                 <div className="action-button-wrapper">

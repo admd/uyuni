@@ -30,6 +30,7 @@ public class ChannelJson {
     private final String label;
     private final String summary;
     private final boolean optional;
+    private final boolean installerUpdates;
     private final SetupWizardProductDto.SyncStatus.SyncStage status;
 
     /**
@@ -40,16 +41,18 @@ public class ChannelJson {
      * @param labelIn the label of the channel
      * @param summaryIn the summary of the channel
      * @param optionalIn if the channel is mandatory or optional
+     * @param installerUpdatesIn if the channel is an installer update channel, which is added with the product
      * @param statusIn the status of the channel
      */
     public ChannelJson(Long idIn, String nameIn, String labelIn,
-                       String summaryIn, boolean optionalIn,
+                       String summaryIn, boolean optionalIn, boolean installerUpdatesIn,
                        SetupWizardProductDto.SyncStatus.SyncStage statusIn) {
         this.id = idIn;
         this.name = nameIn;
         this.label = labelIn;
         this.summary = summaryIn;
         this.optional = optionalIn;
+        this.installerUpdates = installerUpdatesIn;
         this.status = statusIn;
     }
 

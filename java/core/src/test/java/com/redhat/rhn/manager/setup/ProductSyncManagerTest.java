@@ -17,6 +17,7 @@
 package com.redhat.rhn.manager.setup;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -36,8 +37,10 @@ import com.redhat.rhn.domain.product.SUSEProductExtension;
 import com.redhat.rhn.domain.product.SUSEProductTestUtils;
 import com.redhat.rhn.domain.rhnpackage.PackageFactory;
 import com.redhat.rhn.domain.rhnpackage.PackageTest;
+import com.redhat.rhn.domain.user.User;
 import com.redhat.rhn.frontend.dto.SetupWizardProductDto;
 import com.redhat.rhn.frontend.dto.SetupWizardProductDto.SyncStatus;
+import com.redhat.rhn.manager.content.ContentSyncManager;
 import com.redhat.rhn.taskomatic.TaskoFactory;
 import com.redhat.rhn.taskomatic.domain.TaskoBunch;
 import com.redhat.rhn.taskomatic.domain.TaskoRun;
@@ -65,6 +68,9 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Tests for ProductSyncManager.
@@ -362,6 +368,110 @@ public class ProductSyncManagerTest extends BaseTestCaseWithUser {
         assertEquals(sles.getId(), (long) productTreeMap.get(baseSystem.getId()));
         assertEquals(baseSystem.getId(), (long) productTreeMap.get(appModule.getId()));
         assertEquals(baseSystem.getId(), (long) productTreeMap.get(cntModule.getId()));
+    }
+
+    /**
+     * A {@link ProductSyncManager} that uses the test content sync manager and records the channels it would
+     * synchronize instead of queueing them.
+     */
+    private static class RecordingProductSyncManager extends ProductSyncManager {
+        private final List<String> scheduledChannels = new LinkedList<>();
+
+        @Override
+        protected ContentSyncManager createContentSyncManager() {
+            return new SUSEProductTestUtils.TestContentSyncManager();
+        }
+
+        @Override
+        protected void scheduleSync(List<String> channelLabels, User userIn) {
+            scheduledChannels.addAll(channelLabels);
+        }
+    }
+
+    private SetupWizardProductDto findProvidedProduct(ProductSyncManager psm, String mandatoryChannelLabel) {
+        return psm.getBaseAndAddonProducts().stream()
+                .filter(p -> p.getMandatoryChannels().stream()
+                        .anyMatch(c -> mandatoryChannelLabel.equals(c.getLabel())))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    /**
+     * Adding a product synchronizes all its channels, unless the user turned auto-sync off for some of them.
+     *
+     * @throws Exception if something goes wrong
+     */
+    @Test
+    public void testAddProductsWithoutAutoSyncForSomeChannels() throws Exception {
+        SUSEProductTestUtils.createVendorSUSEProductEnvironment(
+                user, "/com/redhat/rhn/manager/content/smallBase", true);
+        TestUtils.flushAndClearSession();
+
+        RecordingProductSyncManager psm = new RecordingProductSyncManager();
+        SetupWizardProductDto sles = findProvidedProduct(psm, "sles12-pool-x86_64");
+        List<String> labels = sles.getMandatoryChannels().stream().map(Channel::getLabel).toList();
+        assertTrue(labels.contains("sles12-updates-x86_64"));
+
+        Map<String, Optional<? extends Exception>> result =
+                psm.addProducts(List.of(sles.getIdent()), user, Set.of("sles12-updates-x86_64"));
+        TestUtils.flushAndClearSession();
+
+        assertEquals(Optional.empty(), result.get(sles.getIdent()));
+        assertTrue(ChannelFactory.lookupByLabel("sles12-pool-x86_64").isAutoSync());
+        assertFalse(ChannelFactory.lookupByLabel("sles12-updates-x86_64").isAutoSync());
+        assertTrue(psm.scheduledChannels.contains("sles12-pool-x86_64"));
+        assertFalse(psm.scheduledChannels.contains("sles12-updates-x86_64"));
+    }
+
+    /**
+     * Without any channel to leave out, adding a product behaves as before: everything is synchronized.
+     *
+     * @throws Exception if something goes wrong
+     */
+    @Test
+    public void testAddProductsSynchronizesAllChannelsByDefault() throws Exception {
+        SUSEProductTestUtils.createVendorSUSEProductEnvironment(
+                user, "/com/redhat/rhn/manager/content/smallBase", true);
+        TestUtils.flushAndClearSession();
+
+        RecordingProductSyncManager psm = new RecordingProductSyncManager();
+        SetupWizardProductDto sles = findProvidedProduct(psm, "sles12-pool-x86_64");
+
+        psm.addProducts(List.of(sles.getIdent()), user);
+        TestUtils.flushAndClearSession();
+
+        assertTrue(ChannelFactory.lookupByLabel("sles12-pool-x86_64").isAutoSync());
+        assertTrue(ChannelFactory.lookupByLabel("sles12-updates-x86_64").isAutoSync());
+        assertTrue(psm.scheduledChannels.containsAll(List.of("sles12-pool-x86_64", "sles12-updates-x86_64")));
+    }
+
+    /**
+     * When every channel is left out, nothing is queued, and a channel that already exists is not changed.
+     *
+     * @throws Exception if something goes wrong
+     */
+    @Test
+    public void testAddProductsWithAllChannelsOffQueuesNothing() throws Exception {
+        SUSEProductTestUtils.createVendorSUSEProductEnvironment(
+                user, "/com/redhat/rhn/manager/content/smallBase", true);
+        TestUtils.flushAndClearSession();
+
+        RecordingProductSyncManager psm = new RecordingProductSyncManager();
+        SetupWizardProductDto sles = findProvidedProduct(psm, "sles12-pool-x86_64");
+        Set<String> all = sles.getMandatoryChannels().stream().map(Channel::getLabel).collect(Collectors.toSet());
+
+        psm.addProducts(List.of(sles.getIdent()), user, all);
+        TestUtils.flushAndClearSession();
+
+        assertTrue(psm.scheduledChannels.isEmpty());
+        assertFalse(ChannelFactory.lookupByLabel("sles12-pool-x86_64").isAutoSync());
+
+        // adding the product again must not touch the channel that now exists
+        ChannelFactory.lookupByLabel("sles12-pool-x86_64").setAutoSync(true);
+        psm.addProducts(List.of(sles.getIdent()), user, all);
+        TestUtils.flushAndClearSession();
+
+        assertTrue(ChannelFactory.lookupByLabel("sles12-pool-x86_64").isAutoSync());
     }
 
     /**

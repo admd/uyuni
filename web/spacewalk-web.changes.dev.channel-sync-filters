@@ -1,2 +1,4 @@
 - Show channels that were never synchronized as not synced yet
   instead of failed in the products page
+- Ask which channels of the selected products to synchronize
+  when adding products

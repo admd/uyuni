@@ -3,3 +3,5 @@
   filters at channel level, for vendor and custom channels
 - Report channels that were never synchronized as not synced
   yet instead of failed in the products page
+- Allow adding products without synchronizing some of their
+  channels

@@ -71,6 +71,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -269,16 +270,23 @@ public class ProductsController {
         }
     }
 
+    /** Body of the request to add products: the products and the channels to leave out of the auto-sync. */
+    private static final class AddProductsRequest {
+        private List<String> identifiers;
+        private List<String> noAutoSyncChannels;
+    }
+
     /**
      * Add products to be mirrored in the SUSE Manager Server
      *
-     * @param request the request
+     * @param request the request, with the product identifiers and the labels of the channels not to auto-sync
      * @param response the response
      * @param user the user
      * @return the map of requested products with a success/failed flag in a JSON format
      */
     public static String addProduct(Request request, Response response, User user) {
-        List<String> identifiers = Json.GSON.fromJson(request.body(), new TypeToken<List<String>>() { }.getType());
+        AddProductsRequest addRequest = Json.GSON.fromJson(request.body(), AddProductsRequest.class);
+        List<String> identifiers = addRequest.identifiers;
         ContentSyncManager csm = new ContentSyncManager();
         if (csm.isRefreshNeeded(null)) {
             log.fatal("addChannelTemplate failed: Product Data refresh needed");
@@ -291,7 +299,8 @@ public class ProductsController {
         log.debug("Add/Sync products: {}", identifiers);
 
         ProductSyncManager psm = new ProductSyncManager();
-        Map<String, Optional<? extends Exception>> productStatusMap = psm.addProducts(identifiers, user);
+        Map<String, Optional<? extends Exception>> productStatusMap = psm.addProducts(identifiers, user,
+            addRequest.noAutoSyncChannels == null ? Set.of() : new HashSet<>(addRequest.noAutoSyncChannels));
 
         // Convert to a map specifying operation result for each product while logging the errors that have happened
         Map<String, String> resultMap = new HashMap<>();
@@ -418,6 +427,8 @@ public class ProductsController {
                                                             c.getLabel(),
                                                             c.getSummary(),
                                                             !c.isMandatory(),
+                                        c.isInstallerUpdates(),
+                                                            c.isInstallerUpdates(),
                                                             psm.getChannelSyncStatus(c.getLabel(), channelByLabel)
                                                                     .getStage()
                                                     )
