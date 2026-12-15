@@ -427,7 +427,6 @@ public class ProductsController {
                                                             c.getLabel(),
                                                             c.getSummary(),
                                                             !c.isMandatory(),
-                                        c.isInstallerUpdates(),
                                                             c.isInstallerUpdates(),
                                                             psm.getChannelSyncStatus(c.getLabel(), channelByLabel)
                                                                     .getStage()
@@ -475,6 +474,7 @@ public class ProductsController {
                                         c.getLabel(),
                                         c.getSummary(),
                                         !c.isMandatory(),
+                                        c.isInstallerUpdates(),
                                         psm.getChannelSyncStatus(c.getLabel(), channelByLabel).getStage()
                                 )
                         ).collect(Collectors.toSet()));
