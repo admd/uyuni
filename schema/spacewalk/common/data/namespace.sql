@@ -3143,6 +3143,15 @@ INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.channel.software.setAutoSync', 'W', 'Change channel automatic synchronization flag.')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.channel.software.listChannelFilters', 'R', 'List the package filters defined at channel level.')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.channel.software.setChannelFilters', 'W', 'Replace the package filters defined at channel level.')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
+    VALUES ('api.channel.software.clearChannelFilters', 'W', 'Remove the package filters defined at channel level.')
+    ON CONFLICT (namespace, access_mode) DO NOTHING;
+INSERT INTO access.namespace (namespace, access_mode, description)
     VALUES ('api.channel.software.isAutoSync', 'R', 'Get channel automatic synchronization flag status.')
     ON CONFLICT (namespace, access_mode) DO NOTHING;
 INSERT INTO access.namespace (namespace, access_mode, description)

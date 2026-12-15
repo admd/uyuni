@@ -1284,6 +1284,9 @@ INSERT INTO access.accessGroupNamespace
     WHERE ag.label = 'channel_admin'
     AND ns.namespace IN (
         'api.channel.software.setAutoSync',
+        'api.channel.software.listChannelFilters',
+        'api.channel.software.setChannelFilters',
+        'api.channel.software.clearChannelFilters',
         'api.channel.software.isAutoSync',
         'api.channel.listSoftwareChannelsByAutoSync'
     )
