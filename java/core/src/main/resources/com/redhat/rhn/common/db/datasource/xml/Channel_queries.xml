@@ -258,7 +258,10 @@ ORDER BY UPPER(C.name)
          (select org.name
             from web_customer org
             where org.id = C.org_id) as org_name,
-         CA.name as arch_name
+         CA.name as arch_name,
+         C.auto_sync,
+         C.last_synced,
+         (SELECT COUNT(*) FROM rhnChannelContentSource CCS WHERE CCS.channel_id = C.id) AS source_count
         from rhnChannel C inner join
          suseChannelUserRoleView SCURV on SCURV.channel_id = C.id
         inner join rhnChannelArch CA ON CA.ID  = C.channel_arch_id
@@ -282,7 +285,10 @@ ORDER BY UPPER(C.name)
          (select org.name
             from web_customer org
             where org.id = C.org_id) as org_name,
-         CA.name as arch_name
+         CA.name as arch_name,
+         C.auto_sync,
+         C.last_synced,
+         (SELECT COUNT(*) FROM rhnChannelContentSource CCS WHERE CCS.channel_id = C.id) AS source_count
     from rhnSharedChannelView C inner join
     suseChannelUserRoleView SCURV on SCURV.channel_id = C.id
     inner join rhnChannelArch CA ON CA.ID  = C.channel_arch_id
@@ -306,7 +312,10 @@ ORDER BY UPPER(C.name)
          (select org.name
             from web_customer org
             where org.id = C.org_id) as org_name,
-         CA.name as arch_name
+         CA.name as arch_name,
+         C.auto_sync,
+         C.last_synced,
+         (SELECT COUNT(*) FROM rhnChannelContentSource CCS WHERE CCS.channel_id = C.id) AS source_count
          from rhnChannel C inner join
          suseChannelUserRoleView SCURV on SCURV.channel_id = C.id
          inner join rhnChannelArch CA ON CA.ID  = C.channel_arch_id
@@ -335,7 +344,10 @@ ORDER BY UPPER(C.name)
          (select org.name
             from web_customer org
             where org.id = C.org_id) as org_name,
-         CA.name as arch_name
+         CA.name as arch_name,
+         C.auto_sync,
+         C.last_synced,
+         (SELECT COUNT(*) FROM rhnChannelContentSource CCS WHERE CCS.channel_id = C.id) AS source_count
         from rhnChannel C inner join
          suseChannelUserRoleView SCURV on SCURV.channel_id = C.id
         inner join rhnChannelArch CA ON CA.ID  = C.channel_arch_id
@@ -357,7 +369,10 @@ ORDER BY UPPER(C.name)
                           FROM rhnChannelPackage P
                           WHERE P.channel_id = C.id
                                 ) AS package_count,
-                   CA.name as arch_name
+                   CA.name as arch_name,
+                   C.auto_sync,
+                   C.last_synced,
+                   (SELECT COUNT(*) FROM rhnChannelContentSource CCS WHERE CCS.channel_id = C.id) AS source_count
         from rhnChannel C inner join
          suseChannelUserRoleView SCURV ON (SCURV.channel_id = C.id
                           AND SCURV.user_id = :user_id AND SCURV.deny_reason IS NULL) inner join
@@ -379,7 +394,10 @@ ORDER BY UPPER(C.name)
                           FROM rhnChannelPackage P
                           WHERE P.channel_id = C.id
                                 ) AS package_count,
-                   CA.name as arch_name
+                   CA.name as arch_name,
+                   C.auto_sync,
+                   C.last_synced,
+                   (SELECT COUNT(*) FROM rhnChannelContentSource CCS WHERE CCS.channel_id = C.id) AS source_count
         from rhnChannel C inner join
          suseChannelUserRoleView SCURV ON SCURV.channel_id = C.id
                           AND SCURV.user_id = :user_id

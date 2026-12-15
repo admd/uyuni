@@ -22,6 +22,9 @@ SPDX-License-Identifier: GPL-2.0-only
             </c:when>
             <c:otherwise>${current.name}</c:otherwise>
          </c:choose>
+         <c:if test="${!current.autoSync}">
+            <span class="label label-default"><bean:message key="channels.autosync.off" /></span>
+         </c:if>
       </rhn:column>
    </c:when>
    <c:otherwise>

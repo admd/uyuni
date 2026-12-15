@@ -55,6 +55,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -450,6 +451,76 @@ public class ProductSyncManager {
 
         // Otherwise return FAILED
         return new SyncStatus(SyncStatus.SyncStage.FAILED);
+    }
+
+    /**
+     * Get the synchronization stage of many channels with a fixed number of queries, for the channel lists.
+     * Channels that were synchronized are finished. For the others, the repo-sync runs and schedules tell if they
+     * are being synchronized, failed or are not synchronized yet. Unlike {@link #getChannelSyncStatus}, the state
+     * of the channel metadata is not checked.
+     *
+     * @param neverSyncedByChannelId the ids of the channels, each telling if the channel was never synchronized
+     * @return the stage of every channel
+     */
+    public Map<Long, SyncStatus.SyncStage> getChannelSyncStages(Map<Long, Boolean> neverSyncedByChannelId) {
+        Map<Long, SyncStatus.SyncStage> stages = new HashMap<>();
+        Set<Long> undecided = new HashSet<>();
+        neverSyncedByChannelId.forEach((id, neverSynced) -> {
+            if (neverSynced) {
+                undecided.add(id);
+            }
+            else {
+                stages.put(id, SyncStatus.SyncStage.FINISHED);
+            }
+        });
+        if (undecided.isEmpty()) {
+            return stages;
+        }
+
+        Map<Long, TaskoSchedule> schedules = new HashMap<>();
+        TaskoFactory.listRepoSyncSchedulesNewerThan(null).forEach(s -> schedules.put(s.getId(), s));
+
+        // Runs are sorted by start time, recent ones first: only the latest run of a channel counts
+        Map<Long, Date> lastRunEnd = new HashMap<>();
+        Set<Long> failed = new HashSet<>();
+        for (TaskoRun run : TaskoFactory.listRunsByBunch("repo-sync-bunch")) {
+            TaskoSchedule schedule = schedules.get(run.getScheduleId());
+            if (schedule == null) {
+                continue;
+            }
+            for (Long channelId : RepoSyncTask.getChannelIds(schedule.getDataMap())) {
+                if (!undecided.contains(channelId) || stages.containsKey(channelId) ||
+                        lastRunEnd.containsKey(channelId)) {
+                    continue;
+                }
+                lastRunEnd.put(channelId, run.getEndTime());
+                if (TaskoRun.STATUS_READY_TO_RUN.equals(run.getStatus()) ||
+                        TaskoRun.STATUS_RUNNING.equals(run.getStatus())) {
+                    stages.put(channelId, SyncStatus.SyncStage.IN_PROGRESS);
+                }
+                else if (TaskoRun.STATUS_FAILED.equals(run.getStatus()) ||
+                        TaskoRun.STATUS_INTERRUPTED.equals(run.getStatus())) {
+                    failed.add(channelId);
+                }
+            }
+        }
+
+        // A schedule newer than the last run of a channel means that it is queued
+        for (TaskoSchedule schedule : schedules.values()) {
+            for (Long channelId : RepoSyncTask.getChannelIds(schedule.getDataMap())) {
+                Date lastEnd = lastRunEnd.get(channelId);
+                if (undecided.contains(channelId) && !stages.containsKey(channelId) &&
+                        (lastEnd == null || schedule.getActiveFrom().after(lastEnd))) {
+                    stages.put(channelId, SyncStatus.SyncStage.IN_PROGRESS);
+                }
+            }
+        }
+
+        for (Long channelId : undecided) {
+            stages.putIfAbsent(channelId,
+                    failed.contains(channelId) ? SyncStatus.SyncStage.FAILED : SyncStatus.SyncStage.NOT_SYNCED);
+        }
+        return stages;
     }
 
     /**

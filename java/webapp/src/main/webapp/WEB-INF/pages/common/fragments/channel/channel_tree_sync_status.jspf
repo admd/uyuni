@@ -1,0 +1,25 @@
+<%--
+SPDX-FileCopyrightText: 2026 SUSE LLC
+
+SPDX-License-Identifier: GPL-2.0-only
+--%>
+
+<rhn:column
+   header="channels.overview.syncstatus"
+   usesRefactoredList="true">
+   <%-- the same pills as the SyncStatusBadge React component --%>
+   <c:choose>
+      <c:when test="${current.syncStage == 'NOT_SYNCED'}">
+         <span class="label label-default"><bean:message key="channels.syncstatus.notsynced" /></span>
+      </c:when>
+      <c:when test="${current.syncStage == 'IN_PROGRESS'}">
+         <span class="label label-info"><bean:message key="channels.syncstatus.syncing" /></span>
+      </c:when>
+      <c:when test="${current.syncStage == 'FINISHED'}">
+         <span class="label label-success"><bean:message key="channels.syncstatus.synced" /></span>
+      </c:when>
+      <c:when test="${current.syncStage == 'FAILED'}">
+         <span class="label label-danger"><bean:message key="channels.syncstatus.failed" /></span>
+      </c:when>
+   </c:choose>
+</rhn:column>

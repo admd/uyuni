@@ -24207,6 +24207,24 @@ given channel.</source>
         <trans-unit id="channel.jsp.repoautosync.false" xml:space="preserve">
         <source> Disabled </source>
       </trans-unit>
+      <trans-unit id="channels.overview.syncstatus" xml:space="preserve">
+        <source>Auto-sync Status</source>
+      </trans-unit>
+      <trans-unit id="channels.autosync.off" xml:space="preserve">
+        <source>Auto-sync off</source>
+      </trans-unit>
+      <trans-unit id="channels.syncstatus.notsynced" xml:space="preserve">
+        <source>Not synced yet</source>
+      </trans-unit>
+      <trans-unit id="channels.syncstatus.syncing" xml:space="preserve">
+        <source>Syncing</source>
+      </trans-unit>
+      <trans-unit id="channels.syncstatus.synced" xml:space="preserve">
+        <source>Synced</source>
+      </trans-unit>
+      <trans-unit id="channels.syncstatus.failed" xml:space="preserve">
+        <source>Sync failed</source>
+      </trans-unit>
       <trans-unit id="channel.sync.tab" xml:space="preserve">
         <source>Synchronization</source>
       </trans-unit>

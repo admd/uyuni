@@ -7,3 +7,5 @@
   channels
 - Add a Synchronization tab to the channel details to set
   auto-sync and package filters and to synchronize now
+- Show an Auto-sync off badge and the synchronization status in
+  the channel lists

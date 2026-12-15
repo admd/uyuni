@@ -20,6 +20,7 @@ import com.redhat.rhn.common.db.datasource.DataResult;
 import com.redhat.rhn.common.localization.LocalizationService;
 import com.redhat.rhn.domain.channel.Channel;
 import com.redhat.rhn.domain.channel.ChannelFactory;
+import com.redhat.rhn.frontend.dto.SetupWizardProductDto.SyncStatus.SyncStage;
 import com.redhat.rhn.frontend.filter.DepthAware;
 
 import org.apache.commons.lang3.builder.EqualsBuilder;
@@ -27,6 +28,7 @@ import org.apache.commons.lang3.builder.HashCodeBuilder;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 
 /**
@@ -51,6 +53,10 @@ public class ChannelTreeNode extends BaseDto implements BaseListDto,
     private String orgName;
     private String archName;
     private boolean modular = false;
+    private boolean autoSync = true;
+    private Date lastSynced;
+    private Long sourceCount;
+    private SyncStage syncStage;
 
     /**
      * Handle the orphan'd child channels by adding a "fake" node
@@ -490,5 +496,75 @@ public class ChannelTreeNode extends BaseDto implements BaseListDto,
 
     public void setModular(boolean isModular) {
         this.modular = isModular;
+    }
+
+    /**
+     * @return true if the channel is synchronized automatically.
+     */
+    public boolean isAutoSync() {
+        return autoSync;
+    }
+
+    /**
+     * @param autoSyncIn true if the channel is synchronized automatically
+     */
+    public void setAutoSync(boolean autoSyncIn) {
+        this.autoSync = autoSyncIn;
+    }
+
+    /**
+     * @return the date of the last synchronization, null if there was none.
+     */
+    public Date getLastSynced() {
+        return lastSynced;
+    }
+
+    /**
+     * @param lastSyncedIn the date of the last synchronization
+     */
+    public void setLastSynced(Date lastSyncedIn) {
+        this.lastSynced = lastSyncedIn;
+    }
+
+    /**
+     * @return the number of repositories of the channel, null if unknown.
+     */
+    public Long getSourceCount() {
+        return sourceCount;
+    }
+
+    /**
+     * @param sourceCountIn the number of repositories of the channel
+     */
+    public void setSourceCount(Long sourceCountIn) {
+        this.sourceCount = sourceCountIn;
+    }
+
+    /**
+     * @return true if the channel was never synchronized: no synchronization finished and it has no packages.
+     */
+    public boolean isNeverSynced() {
+        return lastSynced == null && (packageCount == null || packageCount == 0);
+    }
+
+    /**
+     * @return true if the channel is synchronized from repositories, so it has a synchronization status.
+     */
+    public boolean isSynchronizable() {
+        return sourceCount != null && sourceCount > 0;
+    }
+
+    /**
+     * @return the synchronization status, null if the channel is not synchronized from repositories.
+     */
+    public SyncStage getSyncStage() {
+        return syncStage;
+    }
+
+    /**
+     * @param syncStageIn the synchronization status
+     */
+    public void setSyncStage(SyncStage syncStageIn) {
+        this.syncStage = syncStageIn;
     }
 }

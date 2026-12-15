@@ -227,6 +227,26 @@ public class ChannelManagerTest extends BaseTestCaseWithUser {
     }
 
     @Test
+    public void testChannelTreesReportSyncSettings() throws Exception {
+        Channel channel = ChannelFactoryTest.createTestChannel(user, List.of("http://localhost/repo"));
+        channel.setAutoSync(false);
+        channel.setLastSynced(new Date(0));
+        user.getOrg().addOwnedChannel(channel);
+        OrgFactory.save(user.getOrg());
+        ChannelFactory.save(channel);
+
+        for (DataResult<ChannelTreeNode> tree : List.of(ChannelManager.allChannelTree(user, null),
+                ChannelManager.myChannelTree(user, null))) {
+            ChannelTreeNode node = tree.stream().filter(n -> n.getId().equals(channel.getId())).findFirst()
+                    .orElseThrow();
+            assertFalse(node.isAutoSync());
+            assertEquals(new Date(0), node.getLastSynced());
+            assertEquals(1L, node.getSourceCount());
+            assertTrue(node.isSynchronizable());
+        }
+    }
+
+    @Test
     public void testOrphanedChannelTree() throws Exception {
         Channel channel = ChannelFactoryTest.createTestChannel(user);
         channel.setEndOfLife(new Date(System.currentTimeMillis() + 10000000L));

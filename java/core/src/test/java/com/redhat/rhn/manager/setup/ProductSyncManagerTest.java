@@ -168,6 +168,32 @@ public class ProductSyncManagerTest extends BaseTestCaseWithUser {
         assertEquals(SyncStatus.SyncStage.FAILED, status.getStage());
     }
 
+    @Test
+    public void testGetChannelSyncStagesOfManyChannels() throws Exception {
+        Map<String, com.redhat.rhn.domain.channel.Channel> channelByLabel = new HashMap<>();
+        createFakeProduct("PPP", channelByLabel);
+        List<com.redhat.rhn.domain.channel.Channel> channels = new ArrayList<>(channelByLabel.values());
+        Long synced = channels.get(0).getId();
+        Long failed = channels.get(1).getId();
+        Long running = channels.get(2).getId();
+        Long queued = ChannelFactoryTest.createTestChannel(user).getId();
+        Long untouched = ChannelFactoryTest.createTestChannel(user).getId();
+        insertTaskoRun(List.of(failed.toString()), TaskoRun.STATUS_FAILED);
+        insertTaskoRun(List.of(running.toString()), TaskoRun.STATUS_RUNNING);
+        insertTaskoSchedule(List.of(queued.toString()));
+
+        Map<Long, Boolean> neverSynced = new HashMap<>();
+        neverSynced.put(synced, false);
+        List.of(failed, running, queued, untouched).forEach(id -> neverSynced.put(id, true));
+        Map<Long, SyncStatus.SyncStage> stages = new ProductSyncManager().getChannelSyncStages(neverSynced);
+
+        assertEquals(SyncStatus.SyncStage.FINISHED, stages.get(synced));
+        assertEquals(SyncStatus.SyncStage.FAILED, stages.get(failed));
+        assertEquals(SyncStatus.SyncStage.IN_PROGRESS, stages.get(running));
+        assertEquals(SyncStatus.SyncStage.IN_PROGRESS, stages.get(queued));
+        assertEquals(SyncStatus.SyncStage.NOT_SYNCED, stages.get(untouched));
+    }
+
     /**
      * Verify product sync status for a given product: FAILED
      * A product is FAILED if there is FAILED tasko runs (even after FINISHED).
