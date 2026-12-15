@@ -232,6 +232,7 @@ public class ProductSyncManager {
         int notMirroredCounter = 0;
         int finishedCounter = 0;
         int failedCounter = 0;
+        int notSyncedCounter = 0;
         SyncStatus syncStatus;
         Date maxLastSyncDate = null;
 
@@ -249,6 +250,10 @@ public class ProductSyncManager {
             else if (channelStatus.isFailed()) {
                 LOGGER.debug("Channel failed: {}", c.getLabel());
                 failedCounter++;
+            }
+            else if (channelStatus.isNotSynced()) {
+                LOGGER.debug("Channel not synced yet: {}", c.getLabel());
+                notSyncedCounter++;
             }
             else {
                 LOGGER.debug("Channel in progress: {}", c.getLabel());
@@ -274,6 +279,11 @@ public class ProductSyncManager {
         else if (failedCounter > 0) {
             syncStatus = new SyncStatus(SyncStatus.SyncStage.FAILED);
         }
+        // Status is NOT_SYNCED if some channels were never synchronized and none of the others is in progress
+        else if (notSyncedCounter > 0 &&
+                finishedCounter + notSyncedCounter == product.getMandatoryChannels().size()) {
+            syncStatus = new SyncStatus(SyncStatus.SyncStage.NOT_SYNCED);
+        }
         // Otherwise return IN_PROGRESS
         else {
             syncStatus = new SyncStatus(SyncStatus.SyncStage.IN_PROGRESS);
@@ -282,6 +292,14 @@ public class ProductSyncManager {
         }
 
         return syncStatus;
+    }
+
+    /**
+     * A channel was never synchronized if no synchronization ever finished and it has no packages. The packages
+     * tell it apart from channels filled by other means, for example imported by an inter-server sync.
+     */
+    private static boolean isNeverSynced(com.redhat.rhn.domain.channel.Channel channel) {
+        return channel.getLastSynced() == null && ChannelFactory.getPackageCount(channel) == 0;
     }
 
     /**
@@ -298,7 +316,7 @@ public class ProductSyncManager {
         if (c == null) {
             return new SyncStatus(SyncStatus.SyncStage.NOT_MIRRORED);
         }
-        else if (ChannelManager.getRepoLastBuild(c) != null) {
+        else if (ChannelManager.getRepoLastBuild(c) != null && !isNeverSynced(c)) {
             SyncStatus status = new SyncStatus(SyncStatus.SyncStage.FINISHED);
             status.setLastSyncDate(c.getLastSynced());
             return status;
@@ -363,7 +381,10 @@ public class ProductSyncManager {
                 }
             }
 
-            // No schedule found, return FAILED
+            // No schedule found: the channel failed, or nobody synchronized it yet
+            if (lastFailedStatus.isEmpty() && isNeverSynced(c)) {
+                return new SyncStatus(SyncStatus.SyncStage.NOT_SYNCED);
+            }
             return lastFailedStatus.orElse(new SyncStatus(SyncStatus.SyncStage.FAILED));
         }
 

@@ -50,6 +50,8 @@ public class SetupWizardProductDto implements Selectable,
         public enum SyncStage {
             /** Product has never been installed at all. */
             NOT_MIRRORED,
+            /** Product has been installed, but its channels were never synchronized and none is queued. */
+            NOT_SYNCED,
             /** Product has been installed, synchronization is in progress. */
             IN_PROGRESS,
             /** Product has been installed and synchronized completely. */
@@ -171,6 +173,14 @@ public class SetupWizardProductDto implements Selectable,
          */
         public boolean isNotMirrored() {
             return isEqualTo(SyncStage.NOT_MIRRORED);
+        }
+
+        /**
+         * Convenience method to query the stage
+         * @return true if the stage is not synced
+         */
+        public boolean isNotSynced() {
+            return isEqualTo(SyncStage.NOT_SYNCED);
         }
 
         /**

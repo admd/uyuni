@@ -35,6 +35,7 @@ import com.redhat.rhn.domain.product.SUSEProduct;
 import com.redhat.rhn.domain.product.SUSEProductExtension;
 import com.redhat.rhn.domain.product.SUSEProductTestUtils;
 import com.redhat.rhn.domain.rhnpackage.PackageFactory;
+import com.redhat.rhn.domain.rhnpackage.PackageTest;
 import com.redhat.rhn.frontend.dto.SetupWizardProductDto;
 import com.redhat.rhn.frontend.dto.SetupWizardProductDto.SyncStatus;
 import com.redhat.rhn.taskomatic.TaskoFactory;
@@ -101,6 +102,62 @@ public class ProductSyncManagerTest extends BaseTestCaseWithUser {
         Map<String, com.redhat.rhn.domain.channel.Channel> channelByLabel = new HashMap<>();
 
         SetupWizardProductDto product = createFakeProduct("PPP", channelByLabel);
+        SyncStatus status = getProductSyncStatus(product, channelByLabel);
+        assertEquals(SyncStatus.SyncStage.FAILED, status.getStage());
+    }
+
+    /**
+     * Verify product sync status for a given product: NOT_SYNCED
+     * All channels are mirrored, but they never synchronized: no sync date, no packages, no schedule.
+     *
+     * @throws Exception if something goes wrong
+     */
+    @Test
+    public void testGetProductSyncStatusNotSynced() throws Exception {
+        Map<String, com.redhat.rhn.domain.channel.Channel> channelByLabel = new HashMap<>();
+
+        SetupWizardProductDto product = createFakeProduct("PPP", channelByLabel);
+        channelByLabel.values().forEach(c -> c.setLastSynced(null));
+
+        SyncStatus status = getProductSyncStatus(product, channelByLabel);
+        assertEquals(SyncStatus.SyncStage.NOT_SYNCED, status.getStage());
+    }
+
+    /**
+     * Verify product sync status for a given product: FAILED
+     * A channel without sync date but with packages was filled by other means, for example by an
+     * inter-server sync, so it is not reported as never synchronized.
+     *
+     * @throws Exception if something goes wrong
+     */
+    @Test
+    public void testGetProductSyncStatusChannelWithPackagesIsNotNotSynced() throws Exception {
+        Map<String, com.redhat.rhn.domain.channel.Channel> channelByLabel = new HashMap<>();
+
+        SetupWizardProductDto product = createFakeProduct("P", channelByLabel);
+        com.redhat.rhn.domain.channel.Channel dbChannel = channelByLabel.values().iterator().next();
+        dbChannel.setLastSynced(null);
+        dbChannel.addPackage(PackageTest.createTestPackage(user.getOrg()));
+        ChannelFactory.getSession().flush();
+
+        SyncStatus status = getProductSyncStatus(product, channelByLabel);
+        assertEquals(SyncStatus.SyncStage.FAILED, status.getStage());
+    }
+
+    /**
+     * Verify product sync status for a given product: FAILED
+     * A channel that never synchronized is FAILED, not NOT_SYNCED, if its synchronization failed.
+     *
+     * @throws Exception if something goes wrong
+     */
+    @Test
+    public void testGetProductSyncStatusNeverSyncedAfterFailedRun() throws Exception {
+        Map<String, com.redhat.rhn.domain.channel.Channel> channelByLabel = new HashMap<>();
+
+        SetupWizardProductDto product = createFakeProduct("PPP", channelByLabel);
+        channelByLabel.values().forEach(c -> c.setLastSynced(null));
+        productInsertTaskoRun(product, TaskoRun.STATUS_FAILED);
+
         SyncStatus status = getProductSyncStatus(product, channelByLabel);
         assertEquals(SyncStatus.SyncStage.FAILED, status.getStage());
     }

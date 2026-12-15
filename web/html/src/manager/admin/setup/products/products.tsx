@@ -58,6 +58,7 @@ const _PRODUCT_STATUS = {
 
 const _CHANNEL_STATUS = {
   notSynced: "NOT_MIRRORED",
+  neverSynced: "NOT_SYNCED",
   syncing: "IN_PROGRESS",
   synced: "FINISHED",
   failed: "FAILED",
@@ -871,6 +872,14 @@ export class CheckListItem extends Component<CheckListItemProps, CheckListItemSt
           {wrapSuffix}
         </span>
       );
+    } else if (channelList.filter((c) => c.status === _CHANNEL_STATUS.neverSynced).length > 0) {
+      return (
+        <span className="text-muted" title={t(testPrefix + " channels not synced yet")}>
+          {wrapPrefix}
+          <i className={"fa fa-circle-o " + iconSize}></i>
+          {wrapSuffix}
+        </span>
+      );
     } else if (channelList.filter((c) => c.status === _CHANNEL_STATUS.synced).length > 0) {
       return (
         <span className="text-success" title={t(testPrefix + " channels synced")}>
@@ -1186,6 +1195,9 @@ const decodeChannelStatus = (status) => {
   switch (status) {
     case _CHANNEL_STATUS.notSynced:
       decoded = <span className="text-muted">{t("not synced")}</span>;
+      break;
+    case _CHANNEL_STATUS.neverSynced:
+      decoded = <span className="text-muted">{t("not synced yet")}</span>;
       break;
     case _CHANNEL_STATUS.syncing:
       decoded = <span className="text-info">{t("sync in progress")}</span>;
