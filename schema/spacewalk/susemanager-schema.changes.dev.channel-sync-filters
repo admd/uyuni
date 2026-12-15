@@ -1,2 +1,3 @@
 - Add the rhnChannelFilter table to store package filters at
   channel level, and the RBAC endpoints to manage them
+- Add RBAC endpoints for the channel synchronization settings

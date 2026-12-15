@@ -5,3 +5,5 @@
   yet instead of failed in the products page
 - Allow adding products without synchronizing some of their
   channels
+- Add a Synchronization tab to the channel details to set
+  auto-sync and package filters and to synchronize now

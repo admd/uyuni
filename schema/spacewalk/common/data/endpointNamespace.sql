@@ -2430,6 +2430,26 @@ INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     ON CONFLICT DO NOTHING;
 INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
     SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'software.manage.synchronization' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/channels/Synchronization.do' AND ep.http_method = 'GET'
+    ON CONFLICT DO NOTHING;
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'software.manage.synchronization' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/channels/Synchronization.do' AND ep.http_method = 'POST'
+    ON CONFLICT DO NOTHING;
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'software.manage.synchronization' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/api/channels/:id/sync' AND ep.http_method = 'GET'
+    ON CONFLICT DO NOTHING;
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
+    WHERE ns.namespace = 'software.manage.synchronization' AND ns.access_mode = 'W'
+    AND ep.endpoint = '/manager/api/channels/:id/sync' AND ep.http_method = 'POST'
+    ON CONFLICT DO NOTHING;
+INSERT INTO access.endpointNamespace (namespace_id, endpoint_id)
+    SELECT ns.id, ep.id FROM access.namespace ns, access.endpoint ep
     WHERE ns.namespace = 'software.distro' AND ns.access_mode = 'R'
     AND ep.endpoint = '/channels/manage/DistChannelMap.do' AND ep.http_method = 'GET'
     ON CONFLICT DO NOTHING;

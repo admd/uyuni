@@ -83,6 +83,7 @@ import com.suse.manager.webui.controllers.admin.handlers.HubApiController;
 import com.suse.manager.webui.controllers.appstreams.AppStreamsController;
 import com.suse.manager.webui.controllers.bootstrap.RegularMinionBootstrapper;
 import com.suse.manager.webui.controllers.bootstrap.SSHMinionBootstrapper;
+import com.suse.manager.webui.controllers.channels.ChannelSyncController;
 import com.suse.manager.webui.controllers.channels.ChannelsApiController;
 import com.suse.manager.webui.controllers.contentmanagement.ContentManagementApiController;
 import com.suse.manager.webui.controllers.contentmanagement.ContentManagementViewsController;
@@ -190,6 +191,7 @@ public class Router implements SparkApplication {
 
         // Channels
         ChannelsApiController.initRoutes();
+        new ChannelSyncController(taskomaticApi).initRoutes();
 
         // Admin Router
         AdminViewsController.initRoutes(jade);

@@ -24207,6 +24207,18 @@ given channel.</source>
         <trans-unit id="channel.jsp.repoautosync.false" xml:space="preserve">
         <source> Disabled </source>
       </trans-unit>
+      <trans-unit id="channel.sync.tab" xml:space="preserve">
+        <source>Synchronization</source>
+      </trans-unit>
+      <trans-unit id="channel.sync.header" xml:space="preserve">
+        <source>Channel Synchronization</source>
+      </trans-unit>
+      <trans-unit id="channel.sync.notfound" xml:space="preserve">
+        <source>The channel does not exist or is not accessible.</source>
+      </trans-unit>
+      <trans-unit id="channel.sync.forbidden" xml:space="preserve">
+        <source>You are not allowed to change the synchronization settings of this channel.</source>
+      </trans-unit>
       <trans-unit id="channel.jsp.gpgcheck" xml:space="preserve">
         <source>Enable GPG Check </source>
       </trans-unit>

@@ -84,6 +84,18 @@ public class ChannelAclHandler extends BaseHandler {
     }
 
     /**
+     * Is the user allowed to change the synchronization settings of the specified channel?
+     * @param ctx request context (user,cid)
+     * @param params check parameters
+     * @return true if allowed, false else
+     */
+    public boolean aclUserCanChangeChannelSync(Map<String, Object> ctx, String[] params) {
+        User usr = (User)ctx.get(USER);
+        Channel chan = getChannel(usr, ctx);
+        return chan != null && ChannelManager.canChangeChannelFilters(usr, chan);
+    }
+
+    /**
      * Does the channel have the specified setting? (??)
      * @param ctx request context  (user,cid)
      * @param params check parameters [not_globally_subscribable]

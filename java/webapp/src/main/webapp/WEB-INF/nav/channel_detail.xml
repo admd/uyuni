@@ -34,5 +34,8 @@ SPDX-License-Identifier: GPL-2.0-only
   <rhn-tab name="AppStreams" acl="is_modular_channel()">
     <rhn-tab-url>/rhn/channels/AppStreams.do</rhn-tab-url>
   </rhn-tab>
+  <rhn-tab name="channel.sync.tab" acl="authorized_for(software.manage.synchronization);user_can_change_channel_sync()">
+    <rhn-tab-url>/rhn/channels/Synchronization.do</rhn-tab-url>
+  </rhn-tab>
 </rhn-navi-tree>
 

@@ -7011,6 +7011,12 @@ SPDX-License-Identifier: GPL-2.0-only
         <forward name="default" path="/WEB-INF/pages/channel/appstreams.jsp" />
       </action>
 
+     <action path="/channels/Synchronization"
+        type="com.redhat.rhn.frontend.action.channel.ChannelSyncAction"
+            className="com.redhat.rhn.frontend.struts.RhnActionMapping">
+        <forward name="default" path="/WEB-INF/pages/channel/synchronization.jsp" />
+      </action>
+
      <action path="/channels/TargetSystems"
         type="com.redhat.rhn.frontend.action.channel.TargetSystemsAction"
             className="com.redhat.rhn.frontend.struts.RhnActionMapping">
