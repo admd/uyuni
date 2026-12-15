@@ -2,3 +2,5 @@
   instead of failed in the products page
 - Ask which channels of the selected products to synchronize
   when adding products
+- Add a Synchronization tab to the channel details to set
+  auto-sync and package filters and to synchronize now

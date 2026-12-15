@@ -21,6 +21,7 @@ import { initializeTooltips } from "../components/tooltips";
 import Admin from "./admin";
 import Appstreams from "./appstreams";
 import Audit from "./audit";
+import Channels from "./channels";
 import ContentManagement from "./content-management";
 import Errors from "./errors";
 import Groups from "./groups";
@@ -46,6 +47,7 @@ const pages = {
   ...Admin,
   ...Appstreams,
   ...Audit,
+  ...Channels,
   ...ContentManagement,
   ...Errors,
   ...Groups,
