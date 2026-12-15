@@ -932,8 +932,10 @@ class RepoSync(object):
                 [self.channel_label], [], "server.app.yumreposync"
             )
             taskomatic.add_to_erratacache_queue(self.channel_label)
-        self.update_date()
-        rhnSQL.commit()
+        if not self.show_packages_only:
+            # only a real synchronization counts as a sync of the channel
+            self.update_date()
+            rhnSQL.commit()
         if self.regenerate_bootstrap_repo and DB_CFG.get_bool(
             "AUTO_GENERATE_BOOTSTRAP_REPO"
         ):
@@ -1391,19 +1393,18 @@ class RepoSync(object):
     def _load_filters(self, source_id):
         """Get the filters to apply to the packages of a repository
 
-        The filters of the channel come first, followed by the ones of the repository.
-        Filters given on the command line replace both.
+        Filters given on the command line win. Otherwise the filters of the channel
+        replace the ones of the repository: the latter only apply to channels
+        without filters.
         """
         if self.filters:
             return self.filters
-        filters = self._fetch_filters(
+        channel_filters = self._fetch_filters(
             "rhnChannelFilter", "channel_id", int(self.channel["id"])
         )
-        if source_id:
-            filters += self._fetch_filters(
-                "rhnContentSourceFilter", "source_id", source_id
-            )
-        return filters
+        if channel_filters or not source_id:
+            return channel_filters
+        return self._fetch_filters("rhnContentSourceFilter", "source_id", source_id)
 
     def import_packages(self, plug, source_id, url, is_non_local_repo):
         failed_packages = 0

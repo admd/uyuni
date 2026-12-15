@@ -270,6 +270,33 @@ class RepoSyncTest(unittest.TestCase):
         self.assertFalse(self.reposync.taskomatic.add_to_erratacache_queue.called)
 
     @patch("spacewalk.common.rhnConfig.initCFG", Mock())
+    def test_sync_show_packages_only_does_not_update_sync_date(self):
+        rs = _init_reposync(self.reposync, show_packages_only=True)
+        # pylint: disable-next=invalid-name
+        CFG = Mock()
+        CFG.MOUNT_POINT = "/tmp"
+
+        rs.urls = [
+            {
+                "source_url": ["http://none.host/bogus-url"],
+                "id": 42,
+                "metadata_signed": "N",
+                "repo_label": None,
+                "repo_type": "yum",
+            }
+        ]
+
+        _mock_rhnsql(self.reposync, [None, []])
+        rs = _mock_sync(self.reposync, rs)
+        rs.show_packages = Mock()
+
+        with patch("spacewalk.common.rhnConfig.CFG", CFG):
+            rs.sync()
+
+        self.assertTrue(rs.show_packages.called)
+        self.assertFalse(rs.update_date.called)
+
+    @patch("spacewalk.common.rhnConfig.initCFG", Mock())
     def test_sync_success_regen(self):
         rs = _init_reposync(self.reposync)
         # pylint: disable-next=invalid-name
@@ -368,6 +395,7 @@ class RepoSyncTest(unittest.TestCase):
         self.reposync.rhnSQL.prepare = Mock(side_effect=prepare)
 
     def test_load_filters_without_any_filter(self):
+        # pylint: disable=protected-access
         rs = _init_reposync(self.reposync)
         self._mock_filter_rows()
 
@@ -375,6 +403,7 @@ class RepoSyncTest(unittest.TestCase):
         self.assertEqual([], rs._load_filters(7))
 
     def test_load_filters_channel_level_applies_without_repository(self):
+        # pylint: disable=protected-access
         rs = _init_reposync(self.reposync)
         self._mock_filter_rows(
             channel_rows=[{"flag": "+", "filter": "zsh*, kernel*"}],
@@ -382,19 +411,27 @@ class RepoSyncTest(unittest.TestCase):
 
         self.assertEqual([("+", ["zsh*", "kernel*"])], rs._load_filters(None))
 
-    def test_load_filters_channel_rules_come_before_repository_rules(self):
+    def test_load_filters_channel_filters_replace_repository_filters(self):
+        # pylint: disable=protected-access
         rs = _init_reposync(self.reposync)
         self._mock_filter_rows(
             channel_rows=[{"flag": "+", "filter": "zsh*"}],
             source_rows=[{"flag": "-", "filter": "zsh-html"}],
         )
 
-        self.assertEqual(
-            [("+", ["zsh*"]), ("-", ["zsh-html"])],
-            rs._load_filters(7),
+        self.assertEqual([("+", ["zsh*"])], rs._load_filters(7))
+
+    def test_load_filters_repository_filters_apply_without_channel_filters(self):
+        # pylint: disable=protected-access
+        rs = _init_reposync(self.reposync)
+        self._mock_filter_rows(
+            source_rows=[{"flag": "-", "filter": "zsh-html"}],
         )
 
+        self.assertEqual([("-", ["zsh-html"])], rs._load_filters(7))
+
     def test_load_filters_command_line_replaces_database_filters(self):
+        # pylint: disable=protected-access
         cli_filters = [("-", ["debug*"])]
         rs = _init_reposync(self.reposync, filters=cli_filters)
         self._mock_filter_rows(

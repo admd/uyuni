@@ -1,2 +1,4 @@
 - Apply the package filters defined at channel level in reposync,
-  before the filters of each repository
+  replacing the filters of each repository
+- Do not update the last synchronization date when only showing
+  the packages with `spacewalk-repo-sync -s`
