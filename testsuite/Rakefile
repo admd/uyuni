@@ -113,13 +113,13 @@ namespace :cucumber do
         cucumber_error = RuntimeError.new("Cucumber was killed: #{$CHILD_STATUS}")
       end
     end
-    if filename == :reference_reposync
+    if filename == :reposync
       # The SLES 15 SP7 product-sync scenario in this run set waits on ~19 channels sequentially;
       # individual channel syncs have been observed taking up to 1110s, so the default 2400s
       # per-scenario watchdog (env.rb SCENARIO_HARD_LIMIT) trips before the sync finishes and kills
-      # the browser mid-run. Bump it to 5400s (90 min) for this job only, via a prerequisite task
-      # that sets the env var right before this task's cucumber process starts - other run_sets
-      # (e.g. core.yml, which also runs srv_sync_products.feature) are unaffected since their task
+      # the browser mid-run. Bump it to 5400s (90 min) for this run set (CI and reference jobs), via a
+      # prerequisite task that sets the env var right before this task's cucumber process starts - other
+      # run_sets (e.g. core.yml, which also runs srv_sync_products.feature) are unaffected since their task
       # never invokes this prerequisite. `||=` still lets an explicit external override win.
       # NOTE: the prerequisite is declared with a bare symbol (not "cucumber:...") so Rake's
       # namespace macro prefixes it exactly once; it's then attached via Rake::Task[task_name],
@@ -159,9 +159,11 @@ namespace :cucumber do
       sh "mkdir -p #{File.dirname(path_export_file)} && echo '#{html_results}' > #{path_export_file}", verbose: false
       if File.exist?(html_results)
         html_content = File.read(html_results)
-        sort_call = 'i.sort(((e,t)=>(e.uri||"").localeCompare(t.uri||"")))'
+        sort_call = 't.sort((e,t)=>function(e,t){const n=e.split("/"),r=t.split("/"),a=Math.min(n.length,r.length);' \
+                    'for(let e=0;e<a;e++){const t=n[e],a=r[e];if(t!==a){const i=e===n.length-1,o=e===r.length-1;' \
+                    'return i&&!o?1:!i&&o?-1:t.localeCompare(a)}}return n.length-r.length}(e.uri||"",t.uri||""))'
         raise "Could not find sort patch target in #{html_results} - report ordering will be broken. Update sort_call if the formatter was upgraded." unless html_content.include?(sort_call)
-        patched = html_content.gsub(sort_call, "i#{' ' * (sort_call.length - 1)}")
+        patched = html_content.gsub(sort_call, "t#{' ' * (sort_call.length - 1)}")
         File.write(html_results, patched)
       end
       raise cucumber_error if cucumber_error
@@ -181,7 +183,9 @@ namespace :parallel do
       timestamp = Time.now.strftime('%Y%m%d%H%M%S')
       json_results = "-f json -o #{result_folder}/output_#{timestamp}-#{run_set}-$TEST_ENV_NUMBER.json"
       html_results = "-f html -o #{result_folder}/output_#{timestamp}-#{run_set}-$TEST_ENV_NUMBER.html"
-      features = YAML.safe_load(File.read(File.join(Dir.pwd, 'run_sets', "#{run_set}.yml"))).join(' ')
+      features = YAML.safe_load(File.read(File.join(Dir.pwd, 'run_sets', "#{run_set}.yml")))
+      fail "Skipping rake task for #{entry}, the YAML file is empty." if features.nil? || features.empty?
+      features = features.join(' ')
       profiles = ENV.fetch('PROFILE', nil)
       include_profiles = profiles.nil? ? '--profile default' : "--profile #{profiles.gsub(',', ' --profile ')}"
       tags = ENV.fetch('TAGS', nil)

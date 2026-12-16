@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import com.redhat.rhn.common.hibernate.HibernateFactory;
 import com.redhat.rhn.domain.action.Action;
 import com.redhat.rhn.domain.action.ActionBuilder;
 import com.redhat.rhn.domain.action.ActionChain;
@@ -30,6 +31,7 @@ import com.redhat.rhn.domain.action.ansible.PlaybookActionDetails;
 import com.redhat.rhn.domain.action.channel.SubscribeChannelsAction;
 import com.redhat.rhn.domain.action.channel.SubscribeChannelsActionDetails;
 import com.redhat.rhn.domain.action.config.ConfigAction;
+import com.redhat.rhn.domain.action.salt.ApplyStatesAction;
 import com.redhat.rhn.domain.action.script.ScriptActionDetails;
 import com.redhat.rhn.domain.action.script.ScriptRunAction;
 import com.redhat.rhn.domain.action.server.ServerAction;
@@ -51,6 +53,7 @@ import com.redhat.rhn.domain.server.Server;
 import com.redhat.rhn.domain.server.ServerConstants;
 import com.redhat.rhn.domain.server.ServerFactory;
 import com.redhat.rhn.domain.server.ServerFactoryTest;
+import com.redhat.rhn.domain.server.TransactionalMode;
 import com.redhat.rhn.manager.action.ActionChainManager;
 import com.redhat.rhn.manager.action.ActionManager;
 import com.redhat.rhn.manager.system.SystemManager;
@@ -68,9 +71,11 @@ import com.suse.manager.webui.controllers.utils.ContactMethodUtil;
 import com.suse.manager.webui.services.iface.SaltApi;
 import com.suse.manager.webui.services.iface.SystemQuery;
 import com.suse.manager.webui.services.impl.SaltService;
+import com.suse.manager.webui.utils.IdentifiableSaltState;
 import com.suse.manager.webui.utils.SaltModuleRun;
 import com.suse.manager.webui.utils.SaltState;
 import com.suse.manager.webui.utils.SaltSystemReboot;
+import com.suse.manager.webui.utils.salt.custom.ScheduleMetadata;
 import com.suse.salt.netapi.calls.LocalAsyncResult;
 import com.suse.salt.netapi.calls.LocalCall;
 import com.suse.salt.netapi.datatypes.Event;
@@ -611,6 +616,71 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
         saltServerActionService.executeActionChain(testActionChain.getId());
     }
 
+    /**
+     * The actions of the first chunk are picked up when the start call is accepted, later chunks stay queued.
+     */
+    @Test
+    public void testExecuteActionChainPicksUpFirstChunk() throws Exception {
+        MinionServer chainMinion = MinionServerFactoryTest.createTestMinionServer(user);
+        SystemManager.giveCapability(chainMinion.getId(), SystemManager.CAP_SCRIPT_RUN, 1L);
+
+        // script and reboot are in chunk 1, the highstate in chunk 2, as after a reboot
+        SaltActionChainGeneratorService generatorService = new SaltActionChainGeneratorService() {
+            @Override
+            public Map<MinionSummary, Integer> createActionChainSLSFiles(ActionChain actionChain,
+                        MinionSummary minionServer, List<SaltState> states, Optional<String> extraFileRefs) {
+                for (int i = 0; i < states.size(); i++) {
+                    IdentifiableSaltState state = (IdentifiableSaltState) states.get(i);
+                    state.setId(state.getId() + ACTION_STATE_ID_CHUNK_PREFIX + (i < 2 ? 1 : 2));
+                }
+                return null;
+            }
+        };
+        SaltApi saltApi = new TestSaltApi() {
+            @Override
+            public <T> Optional<LocalAsyncResult<T>> callAsync(LocalCall<T> callIn, Target<?> target,
+                                                               Optional<ScheduleMetadata> metadataIn) {
+                return Optional.of(new LocalAsyncResult<>() {
+                    @Override
+                    public List<String> getMinions() {
+                        return List.of(chainMinion.getMinionId());
+                    }
+                });
+            }
+        };
+        SaltServerActionService service = createSaltServerActionService(new TestSystemQuery(), saltApi);
+        service.setSaltActionChainGeneratorService(generatorService);
+        ActionChainFactory.setTaskomaticApi(taskomaticMock);
+        context().checking(new Expectations() { {
+            allowing(taskomaticMock).scheduleActionChainExecution(with(any(ActionChain.class)));
+        } });
+
+        ActionChain chain = ActionChainFactory.createActionChain(TestUtils.randomString(), user);
+        Date earliest = new Date();
+        ScriptActionDetails sad = ActionFactory.createScriptActionDetails("root", "root", 10L, "#!/bin/sh\ntrue");
+        Action script = ActionChainManager.scheduleScriptRuns(user, List.of(chainMinion.getId()), "script", sad,
+                earliest, chain).iterator().next();
+        Action reboot = ActionChainManager.scheduleRebootActions(user, Set.of(chainMinion.getId()), earliest, chain)
+                .iterator().next();
+        Action highstate = ActionChainManager.scheduleApplyStates(user, List.of(chainMinion.getId()), Optional.empty(),
+                earliest, chain).iterator().next();
+        ActionChainFactory.schedule(chain, earliest);
+
+        service.executeActionChain(chain.getId());
+
+        assertTrue(serverActionOf(script, chainMinion).isStatusPickedUp());
+        assertTrue(serverActionOf(reboot, chainMinion).isStatusPickedUp());
+        assertTrue(serverActionOf(highstate, chainMinion).isStatusQueued());
+    }
+
+    private static ServerAction serverActionOf(Action action, MinionServer minion) {
+        ServerAction serverAction = action.getServerActions().stream()
+                .filter(sa -> sa.getServer().equals(minion)).findFirst().orElseThrow();
+        // the status was changed with a database update
+        HibernateFactory.getSession().refresh(serverAction);
+        return serverAction;
+    }
+
     private Event getJobReturnEvent(String filename, long actionId, Map<String, String> placeholders) throws Exception {
         Path path = new File(TestUtils.findTestData(
                 "/com/suse/manager/reactor/messaging/" + filename).getPath()).toPath();
@@ -628,6 +698,50 @@ public class SaltServerActionServiceTest extends JMockBaseTestCaseWithUser {
         JsonParser<Event> eventsJsonParser = new JsonParser<>(new TypeToken<>() {
         });
         return eventsJsonParser.parse(eventString);
+    }
+
+    /**
+     * A chunk on a transactional minion already runs in one transaction, so its states must be plain
+     * state.apply calls with all requested states, not nested transactional_update.apply calls.
+     */
+    @Test
+    public void testExecuteActionChainOnTransactionalMinion() throws Exception {
+        List<MinionSummary> generatedFor = new ArrayList<>();
+        SaltActionChainGeneratorService generatorService = new SaltActionChainGeneratorService() {
+            @Override
+            public Map<MinionSummary, Integer> createActionChainSLSFiles(ActionChain actionChain,
+                        MinionSummary minionServer, List<SaltState> states, Optional<String> extraFileRefs) {
+                assertEquals(2, states.size());
+                SaltModuleRun applyStates = (SaltModuleRun) states.get(0);
+                assertTrue(states.get(1) instanceof SaltSystemReboot);
+
+                assertEquals("state.apply", applyStates.getName());
+                assertEquals(Map.of("mods", List.of("packages", "mystate")), applyStates.getArgs());
+                assertTrue(minionServer.isTransactionalUpdate());
+                generatedFor.add(minionServer);
+                return Map.of(minionServer, 1);
+            }
+        };
+        saltServerActionService.setSaltActionChainGeneratorService(generatorService);
+        ActionChainFactory.setTaskomaticApi(taskomaticMock);
+        context().checking(new Expectations() { {
+            allowing(taskomaticMock).scheduleActionChainExecution(with(any(ActionChain.class)));
+        } });
+
+        MinionServer transactionalMinion = MinionServerFactoryTest.createTestMinionServer(user);
+        transactionalMinion.setTransactionalMode(TransactionalMode.TRANSACTIONAL);
+        TestUtils.saveAndFlush(transactionalMinion);
+        ActionChain chain = ActionChainFactory.createActionChain(TestUtils.randomString(), user);
+        Date earliest = new Date();
+        // "packages" runs in the transactional phase and "mystate" live after the reboot when scheduled alone
+        ApplyStatesAction applyStates = ActionManager.scheduleApplyStates(user, List.of(transactionalMinion.getId()),
+                List.of("packages", "mystate"), Optional.empty(), earliest, Optional.empty(), false, false, false);
+        ActionChainFactory.queueActionChainEntry(applyStates, chain, transactionalMinion);
+        ActionChainManager.scheduleRebootActions(user, Set.of(transactionalMinion.getId()), earliest, chain);
+        ActionChainFactory.schedule(chain, earliest);
+
+        saltServerActionService.executeActionChain(chain.getId());
+        assertEquals(1, generatedFor.size());
     }
 
     @Test

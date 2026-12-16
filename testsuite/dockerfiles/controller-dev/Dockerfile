@@ -2,10 +2,26 @@
 #
 # SPDX-License-Identifier: MIT
 
-FROM docker.io/opensuse/leap:16.0@sha256:f239b4819f4dd322d99509f1b5b14f2107bf23857f9ccd3c14333f0928a2bcc6
+# Keep PLAYWRIGHT_VERSION aligned with the `playwright-ruby-client` gem pin in testsuite/Gemfile.
+ARG PLAYWRIGHT_VERSION=1.65.1
+
+# Download the Playwright browsers of the target architecture with the native Node of the build host.
+# Running the Playwright downloader under QEMU (the arm64 image built on an amd64 runner) crashes with an
+# illegal instruction.
+FROM --platform=$BUILDPLATFORM registry.opensuse.org/opensuse/leap:16.0@sha256:613e8f412410c9e4ea2b11da08ecb27d8e87a05d7fb5d3805ba1366a469075f3 AS playwright-browsers
+ARG PLAYWRIGHT_VERSION
+ARG TARGETARCH
+RUN zypper -n install npm-default && zypper -n clean -a
+RUN npm install -g playwright@${PLAYWRIGHT_VERSION} && \
+    PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="ubuntu24.04-$(echo "${TARGETARCH}" | sed 's/amd64/x64/')" \
+    playwright install chromium
+
+FROM registry.opensuse.org/opensuse/leap:16.0@sha256:613e8f412410c9e4ea2b11da08ecb27d8e87a05d7fb5d3805ba1366a469075f3
 # Ruby 3 devel repos
 RUN zypper -n ar -f --no-gpgcheck http://download.opensuse.org/repositories/devel:/languages:/ruby/16.0/ ruby_devel
 
+# libopenssl-3-devel is explicit: without it postgresql18-devel pulls in libressl-devel and gems built
+# here (openssl, pulled in by net-ssh) link against LibreSSL, which cannot find the system CA bundle.
 RUN zypper ref -f && \
     zypper -n ar --no-gpgcheck http://download.opensuse.org/repositories/systemsmanagement:/sumaform:/tools/openSUSE_Leap_16.0/ tools && \
     zypper -n install tar gzip iputils \
@@ -38,7 +54,8 @@ RUN zypper ref -f && \
       iproute2 \
       vim \
       libssh4 \
-      libssh-devel && \
+      libssh-devel \
+      libopenssl-3-devel && \
     zypper -n clean -a
 COPY etc_pam.d_sshd /etc/pam.d/sshd
 CMD ssh-keygen -A && /usr/sbin/sshd -De
@@ -63,13 +80,12 @@ RUN ln -sf /usr/bin/ri.ruby.ruby4.0 /usr/bin/ri
 RUN ruby -v
 RUN gem env
 
-# Playwright CLI + Chromium for the Capybara Playwright driver.
+# Playwright CLI + Chromium for the Capybara Playwright driver; the browsers come from the first stage.
 # NOTE: no --with-deps — Playwright only supports apt/dnf for OS deps, not zypper.
 # The distro `chromium` package (installed above) provides the required shared libraries.
-# Keep PLAYWRIGHT_VERSION aligned with the `playwright-ruby-client` gem pin in testsuite/Gemfile.
-ARG PLAYWRIGHT_VERSION=1.60.0
-RUN npm install -g playwright@${PLAYWRIGHT_VERSION} && \
-    playwright install chromium
+ARG PLAYWRIGHT_VERSION
+RUN npm install -g playwright@${PLAYWRIGHT_VERSION}
+COPY --from=playwright-browsers /root/.cache/ms-playwright /root/.cache/ms-playwright
 ENV PLAYWRIGHT_CLI_EXECUTABLE_PATH=/usr/local/bin/playwright
 
 ARG GEMFILE_BRANCH=master

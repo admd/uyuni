@@ -23,7 +23,7 @@ Feature: Setup containerized proxy3 on peripheral2
     When I reboot the "proxy3" host through SSH, waiting until it comes back
 
   Scenario: Log in as admin user
-    Given I am authorized for the "Admin" section on "peripheral2"
+    Given I am authorized for the "Admin" section on peripheral2
 
   Scenario: Bootstrap the proxy3 host as a salt minion of peripheral2
     When I follow the left menu "Systems > Bootstrapping"
@@ -39,6 +39,13 @@ Feature: Setup containerized proxy3 on peripheral2
 @transactional_proxy3
   Scenario: Reboot the proxy3 host
     When I reboot the "proxy3" host through SSH, waiting until it comes back
+
+@transactional_proxy3
+  Scenario: Reboot the proxy3 host again to activate the registration states
+    When I wait at most 600 seconds until "proxy3" is registered and its refreshes are completed from peripheral2
+    And I wait until I see "There is a pending transaction for this system, please reboot it to activate the changes." text, refreshing the page
+    And I wait until no Salt job is running on "proxy3"
+    And I reboot the "proxy3" host through SSH, waiting until it comes back
 
   Scenario: Wait until the proxy3 host appears
     When I wait until onboarding is completed for "proxy3"

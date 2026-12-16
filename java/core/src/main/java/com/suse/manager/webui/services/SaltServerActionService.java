@@ -48,6 +48,7 @@ import com.suse.manager.utils.SaltKeyUtils;
 import com.suse.manager.utils.SaltUtils;
 import com.suse.manager.webui.services.iface.SaltApi;
 import com.suse.manager.webui.services.impl.SaltSSHService;
+import com.suse.manager.webui.utils.IdentifiableSaltState;
 import com.suse.manager.webui.utils.SaltModuleRun;
 import com.suse.manager.webui.utils.SaltState;
 import com.suse.manager.webui.utils.SaltSystemReboot;
@@ -102,7 +103,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -349,10 +349,14 @@ public class SaltServerActionService {
      * @param actionChain the action chain to execute
      * @param targetMinions a list containing target minions
      */
-    private void startActionChainExecution(ActionChain actionChain, Set<MinionSummary> targetMinions) {
+    private void startActionChainExecution(ActionChain actionChain, Set<MinionSummary> targetMinions,
+                                           Map<MinionSummary, List<SaltState>> statesPerMinion) {
         // prepare the start action chain call
         Map<Boolean, ? extends Collection<MinionSummary>> results =
                 callAsyncActionChainStart(actionChain, targetMinions);
+
+        results.get(true).forEach(minionSummary ->
+                setFirstChunkPickedUp(actionChain, minionSummary, statesPerMinion.get(minionSummary)));
 
         results.get(false).forEach(minionSummary -> {
             LOG.warn("Failed to schedule action chain for minion: {}", minionSummary.getMinionId());
@@ -364,6 +368,27 @@ public class SaltServerActionService {
             failActionChain(minionSummary.getMinionId(), Optional.of(actionChain.getId()), firstActionId,
                     Optional.of("Got empty result."));
         });
+    }
+
+    /**
+     * The first chunk of an action chain runs as soon as the start call is accepted by the minion, so its
+     * actions are picked up. Actions of later chunks stay queued until their chunk starts. Actions that already
+     * completed or failed are not changed.
+     */
+    private void setFirstChunkPickedUp(ActionChain actionChain, MinionSummary minion, List<SaltState> states) {
+        Set<String> firstChunkStateIds = states.stream()
+                .filter(IdentifiableSaltState.class::isInstance)
+                .map(state -> ((IdentifiableSaltState) state).getId())
+                .collect(Collectors.toSet());
+
+        actionChain.getEntries().stream()
+                .map(ActionChainEntry::getAction)
+                .distinct()
+                .filter(action -> firstChunkStateIds.contains(
+                        SaltActionChainGeneratorService.createStateId(actionChain.getId(), action.getId()) +
+                                SaltActionChainGeneratorService.ACTION_STATE_ID_CHUNK_PREFIX + 1))
+                .forEach(action -> ServerActionFactory.updateServerActions(action, List.of(minion.getServerId()),
+                        ActionFactory.STATUS_PICKED_UP));
     }
 
     private void startSSHActionChain(ActionChain actionChain, Set<MinionSummary> sshMinions,
@@ -664,22 +689,26 @@ public class SaltServerActionService {
                         return;
                     }
 
-                    // get Salt calls for this action
-                    Map<LocalCall<?>, List<MinionSummary>> actionCalls = callsForAction(actionIn, minions);
+                    // get Salt calls for this action. On transactional minions mgractionchains runs each
+                    // chunk in one transaction, so the calls must not start a transaction of their own.
+                    Map<LocalCall<?>, List<MinionSummary>> actionCalls = callsForAction(actionIn,
+                            minions.stream().map(MinionSummary::withoutTransactionalUpdate).toList());
 
                     // OLDTODO how to handle staging jobs?
 
-                    // Salt calls for each minion
-                    Map<MinionSummary, List<LocalCall<?>>> callsPerMinion =
-                            actionCalls.values().stream().flatMap(Collection::stream)
-                                .collect(Collectors
-                                        .toMap(Function.identity(),
-                                                m -> actionCalls.entrySet()
-                                                        .stream()
-                                                        .filter(e -> e.getValue().contains(m))
-                                                        .map(Map.Entry::getKey)
-                                                        .collect(Collectors.toList())
-                                ));
+                    // Salt calls for each minion, keyed by the original summaries: the SLS generation
+                    // needs the real transactional flag. The copies equal the original summaries, because
+                    // MinionSummary equality does not include the transactional flag.
+                    Map<MinionSummary, List<LocalCall<?>>> callsPerMinion = new HashMap<>();
+                    minions.forEach(m -> {
+                        List<LocalCall<?>> calls = actionCalls.entrySet().stream()
+                                .filter(e -> e.getValue().contains(m))
+                                .map(Map.Entry::getKey)
+                                .collect(Collectors.toList());
+                        if (!calls.isEmpty()) {
+                            callsPerMinion.put(m, calls);
+                        }
+                    });
 
                     // append the Salt calls for this action to the list of calls of each minion
                     callsPerMinion.forEach((minion, calls) -> {
@@ -765,7 +794,7 @@ public class SaltServerActionService {
 
         // start the execution
         if (!regularMinionIds.isEmpty()) {
-            startActionChainExecution(actionChain, regularMinionIds);
+            startActionChainExecution(actionChain, regularMinionIds, statesPerMinion);
         }
 
         if (!sshMinionIds.isEmpty()) {
@@ -814,14 +843,6 @@ public class SaltServerActionService {
                             serverAction.getParentAction().getId(),
                             !mods.isEmpty() ?
                                     singletonMap("mods", mods) : emptyMap(),
-                            createStateApplyKwargs(kwargs));
-                case TransactionalUpdateCalls.APPLY_FUNCTION:
-                    List<String> transactionalMods = (List<String>)kwargs.get("mods");
-                    return new SaltModuleRun(stateId,
-                            TransactionalUpdateCalls.APPLY_FUNCTION,
-                            serverAction.getParentAction().getId(),
-                            !CollectionUtils.isEmpty(transactionalMods) ?
-                                    singletonMap("mods", transactionalMods) : emptyMap(),
                             createStateApplyKwargs(kwargs));
                 case SaltParameters.SYSTEM_REBOOT:
                     Integer time = (Integer)kwargs.get("at_time");
@@ -1365,7 +1386,9 @@ public class SaltServerActionService {
                                 Optional<ServerAction> serverAction = action.get()
                                         .getServerActions()
                                         .stream()
-                                        .filter(sa -> sa.getServer().equals(minionServer)).findFirst();
+                                        .filter(sa -> sa.getServer().equals(minionServer))
+                                        .filter(ServerAction::isStatusQueued)
+                                        .findFirst();
 
                                 serverAction.ifPresent(this::setActionAsPickedUp);
                             });

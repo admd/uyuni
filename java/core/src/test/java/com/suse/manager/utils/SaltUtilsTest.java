@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.redhat.rhn.domain.action.ActionFactoryTest;
 import com.redhat.rhn.domain.action.ActionTypeEnum;
 import com.redhat.rhn.domain.action.channel.SubscribeChannelsAction;
+import com.redhat.rhn.domain.action.salt.ApplyStatesAction;
 import com.redhat.rhn.domain.action.server.ServerAction;
 import com.redhat.rhn.domain.rhnpackage.PackageArch;
 import com.redhat.rhn.domain.rhnpackage.PackageEvr;
@@ -33,6 +34,7 @@ import com.redhat.rhn.domain.server.InstalledPackage;
 import com.redhat.rhn.domain.server.MinionServer;
 import com.redhat.rhn.domain.server.MinionServerFactoryTest;
 import com.redhat.rhn.domain.server.TransactionalMode;
+import com.redhat.rhn.manager.action.ActionManager;
 import com.redhat.rhn.testing.BaseTestCaseWithUser;
 import com.redhat.rhn.testing.TestUtils;
 
@@ -84,7 +86,7 @@ public class SaltUtilsTest extends BaseTestCaseWithUser {
             "\"arch\": \"x86_64\"" +
         "}";
         Pkg.Info atomInfo = Json.GSON.fromJson(atomJson, new TypeToken<Pkg.Info>() { }.getType());
-        assertEquals("atom-1.42.0-0.1.x86_64", SaltUtils.packageToKey("atom", atomInfo));
+        assertEquals("atom-1.42.0-0.1.x86_64", SaltUtils.packageToKey("atom", atomInfo, PackageType.RPM));
 
 
         // initramfs-tools package, Debian style, from database
@@ -111,7 +113,26 @@ public class SaltUtilsTest extends BaseTestCaseWithUser {
         "}";
         Pkg.Info initramfsToolsInfo = Json.GSON.fromJson(initramfsToolsJson, new TypeToken<Pkg.Info>() { }.getType());
         assertEquals("initramfs-tools-0.130ubuntu3.8.all",
-                SaltUtils.packageToKey("initramfs-tools", initramfsToolsInfo));
+                SaltUtils.packageToKey("initramfs-tools", initramfsToolsInfo, PackageType.DEB));
+
+        // RPM package with an empty release, which Salt omits and the database stores as "0"
+        var noReleaseName = new PackageName();
+        noReleaseName.setName("no-release");
+
+        var noReleaseIp = new InstalledPackage();
+        noReleaseIp.setName(noReleaseName);
+        noReleaseIp.setEvr(new PackageEvr("0", "7.12", "0", PackageType.RPM));
+        noReleaseIp.setArch(x86Arch);
+
+        var noReleaseJson = "{" +
+            "\"install_date_time_t\": 1772536489," +
+            "\"epoch\": \"0\"," +
+            "\"version\": \"7.12\"," +
+            "\"arch\": \"x86_64\"" +
+        "}";
+        Pkg.Info noReleaseInfo = Json.GSON.fromJson(noReleaseJson, new TypeToken<Pkg.Info>() { }.getType());
+        assertEquals(SaltUtils.packageToKey(noReleaseIp),
+                SaltUtils.packageToKey("no-release", noReleaseInfo, PackageType.RPM));
     }
 
     @Test
@@ -257,5 +278,22 @@ public class SaltUtilsTest extends BaseTestCaseWithUser {
 
         assertTrue(serverAction.isStatusFailed());
         assertTrue(serverAction.getResultMsg().contains("Failed to apply state"));
+    }
+
+    /**
+     * A state of an action chain whose requisite failed returns no changes, so its result is null.
+     */
+    @Test
+    public void testUpdateServerActionForApplyStatesWithoutResult() throws Exception {
+        MinionServer minion = MinionServerFactoryTest.createTestMinionServer(user);
+        ApplyStatesAction action = ActionManager.scheduleApplyStates(user, List.of(minion.getId()),
+                List.of("mystate"), new Date());
+        ServerAction serverAction = action.getServerActions().iterator().next();
+
+        new SaltUtils(null, null).updateServerAction(serverAction, -1L, false, "test-jid-requisite",
+                null, Optional.of(Xor.right("state.apply")), new Date());
+
+        assertTrue(serverAction.isStatusFailed());
+        assertEquals("Failed to apply state(s): [mystate]", serverAction.getResultMsg());
     }
 }

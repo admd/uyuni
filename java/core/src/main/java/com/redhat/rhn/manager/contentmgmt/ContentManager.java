@@ -33,6 +33,7 @@ import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.partitioningBy;
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toSet;
+import static org.hibernate.resource.transaction.spi.TransactionStatus.COMMITTED;
 
 import com.redhat.rhn.common.hibernate.HibernateFactory;
 import com.redhat.rhn.common.hibernate.LookupException;
@@ -564,7 +565,7 @@ public class ContentManager {
             throw new EntityExistsException(cp);
         });
 
-        ContentPropertiesValidator.validateFilterProperties(name);
+        ContentPropertiesValidator.validateFilterProperties(name, criteria.getValue());
         ContentPropertiesValidator.validateDateCriteria(
         criteria.getField(),
         criteria.getValue());
@@ -592,7 +593,8 @@ public class ContentManager {
         ContentFilter filter = lookupFilterById(id, user)
                 .orElseThrow(() -> new EntityNotExistsException(id));
 
-        ContentPropertiesValidator.validateFilterProperties(name.orElse(filter.getName()));
+        ContentPropertiesValidator.validateFilterProperties(name.orElse(filter.getName()),
+                criteria.map(FilterCriteria::getValue).orElse(null));
         if (criteria.isPresent()) {
             ContentPropertiesValidator.validateDateCriteria(
                 criteria.get().getField(),
@@ -1253,7 +1255,15 @@ public class ContentManager {
 
         AlignSoftwareTargetMsg msg = new AlignSoftwareTargetMsg(src, tgt, filters, user);
         if (async) {
-            MessageQueue.publish(msg);
+            msg.getTransaction().runAfterCompletion(status -> {
+                if (status == COMMITTED) {
+                    MessageQueue.publish(msg);
+                }
+                else {
+                    LOG.warn("Skipping alignment for target {}: transaction completed with status {}",
+                        tgt.getId(), status);
+                }
+            });
         }
         else {
             new AlignSoftwareTargetAction().execute(msg);
