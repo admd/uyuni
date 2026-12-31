@@ -19,6 +19,8 @@ import com.redhat.rhn.domain.credentials.CredentialsFactory;
 import com.redhat.rhn.domain.credentials.RegistryCredentials;
 import com.redhat.rhn.domain.user.User;
 
+import java.util.Set;
+
 /**
  * Utility methods for testing the container registry mirroring feature.
  */
@@ -74,11 +76,24 @@ public class ContainerRegistryTestUtils {
      */
     public static ContainerRegistryImage createImage(ContainerRegistry registry, String repository, String tag,
             String arch) {
+        return createImage(registry, repository, tag, Set.of(arch));
+    }
+
+    /**
+     * Create a mirrored repository entry under a registry.
+     * @param registry the registry
+     * @param repository the repository path
+     * @param tag the tag
+     * @param arches the OCI platform architectures
+     * @return the image entry
+     */
+    public static ContainerRegistryImage createImage(ContainerRegistry registry, String repository, String tag,
+            Set<String> arches) {
         ContainerRegistryImage image = new ContainerRegistryImage();
         image.setRegistry(registry);
         image.setRepository(repository);
         image.setTag(tag);
-        image.setArch(arch);
+        image.setArches(arches);
         // A tracking image must carry the pattern selecting its series, so
         // derive it the same way the API does. Non-numeric tags end up pinned,
         // which is also what the API does.

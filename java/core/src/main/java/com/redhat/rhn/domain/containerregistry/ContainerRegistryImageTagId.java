@@ -19,14 +19,19 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 
 /**
- * Composite primary key of {@link ContainerRegistryImageTag}: the owning image
- * and the tag name.
+ * Composite primary key of {@link ContainerRegistryImageTag}: the owning image,
+ * the tag name and the architecture.
+ *
+ * <p>A tag is published as a manifest list, and each of its manifests is a
+ * different image with its own digest and size, so the architecture is part of
+ * the identity.</p>
  */
 @Embeddable
 public class ContainerRegistryImageTagId implements Serializable {
 
     private Long imageId;
     private String tag;
+    private String arch;
 
     /**
      * Default constructor for Hibernate.
@@ -37,10 +42,12 @@ public class ContainerRegistryImageTagId implements Serializable {
     /**
      * @param imageIdIn the owning image id
      * @param tagIn the tag name
+     * @param archIn the OCI platform architecture
      */
-    public ContainerRegistryImageTagId(Long imageIdIn, String tagIn) {
+    public ContainerRegistryImageTagId(Long imageIdIn, String tagIn, String archIn) {
         this.imageId = imageIdIn;
         this.tag = tagIn;
+        this.arch = archIn;
     }
 
     /**
@@ -74,6 +81,21 @@ public class ContainerRegistryImageTagId implements Serializable {
     }
 
     /**
+     * @return the OCI platform architecture, e.g. "amd64"
+     */
+    @Column(name = "arch")
+    public String getArch() {
+        return arch;
+    }
+
+    /**
+     * @param archIn the architecture to set
+     */
+    public void setArch(String archIn) {
+        this.arch = archIn;
+    }
+
+    /**
      * {@inheritDoc}
      */
     @Override
@@ -84,7 +106,9 @@ public class ContainerRegistryImageTagId implements Serializable {
         if (!(other instanceof ContainerRegistryImageTagId that)) {
             return false;
         }
-        return Objects.equals(imageId, that.imageId) && Objects.equals(tag, that.tag);
+        return Objects.equals(imageId, that.imageId) &&
+                Objects.equals(tag, that.tag) &&
+                Objects.equals(arch, that.arch);
     }
 
     /**
@@ -92,6 +116,6 @@ public class ContainerRegistryImageTagId implements Serializable {
      */
     @Override
     public int hashCode() {
-        return Objects.hash(imageId, tag);
+        return Objects.hash(imageId, tag, arch);
     }
 }

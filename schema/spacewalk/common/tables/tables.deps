@@ -246,6 +246,7 @@ suseImageInfoInstalledProduct      :: suseInstalledProduct suseImageInfo
 suseImageProfile                   :: rhnRegTokenChannels web_customer suseImageStore
 suseContainerRegistry              :: suseCredentials
 suseContainerRegistryImage         :: suseContainerRegistry
+suseContainerRegistryImageArch     :: suseContainerRegistryImage
 suseContainerRegistryImageTag      :: suseContainerRegistryImage
 suseImageStore                     :: suseCredentials web_customer suseImageStoreType
 suseISSHub                         :: suseCredentials

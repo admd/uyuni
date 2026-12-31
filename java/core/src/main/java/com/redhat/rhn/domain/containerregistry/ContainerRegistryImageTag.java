@@ -18,13 +18,12 @@ import org.apache.commons.lang3.builder.HashCodeBuilder;
 import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 
 /**
- * A local tag currently held by a mirrored repository, besides the current one
- * recorded on {@link ContainerRegistryImage} itself.
+ * A local tag currently held by a mirrored repository, for one architecture,
+ * besides the current one recorded on {@link ContainerRegistryImage} itself.
  *
  * <p>This is a snapshot written by the sync script and kept for display; the
  * local registry remains the source of truth for what actually exists.</p>
@@ -34,7 +33,6 @@ import jakarta.persistence.Table;
 public class ContainerRegistryImageTag {
 
     private ContainerRegistryImageTagId id;
-    private ContainerRegistryImage image;
     private String digest;
     private Long sizeBytes;
 
@@ -54,26 +52,19 @@ public class ContainerRegistryImageTag {
     }
 
     /**
-     * @return the image this tag belongs to
+     * @return the tag name
      */
-    @ManyToOne
-    @JoinColumn(name = "image_id", insertable = false, updatable = false)
-    public ContainerRegistryImage getImage() {
-        return image;
-    }
-
-    /**
-     * @param imageIn the image to set
-     */
-    public void setImage(ContainerRegistryImage imageIn) {
-        this.image = imageIn;
-    }
-
-    /**
-     * @return the tag name, without the architecture suffix
-     */
+    @Transient
     public String getTag() {
         return id == null ? null : id.getTag();
+    }
+
+    /**
+     * @return the OCI platform architecture of this manifest, e.g. "amd64"
+     */
+    @Transient
+    public String getArch() {
+        return id == null ? null : id.getArch();
     }
 
     /**

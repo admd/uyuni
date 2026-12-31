@@ -162,9 +162,19 @@ class ContainerRegistries extends Component<Props, State> {
               comparator={Utils.sortByText}
               header={t("Label")}
               cell={(row) => (
-                <a className="js-spa" href={`/rhn/manager/admin/setup/containerregistry/view/${row.id}`}>
-                  {row.label}
-                </a>
+                <>
+                  <a className="js-spa" href={`/rhn/manager/admin/setup/containerregistry/view/${row.id}`}>
+                    {row.label}
+                  </a>
+                  {row.isDefault && (
+                    <span
+                      className="label label-info ms-2"
+                      title={t("The default registry is provided with the product and cannot be deleted.")}
+                    >
+                      {t("default")}
+                    </span>
+                  )}
+                </>
               )}
             />
             <Column
@@ -204,10 +214,11 @@ class ContainerRegistries extends Component<Props, State> {
                     />
                     <ModalButton
                       className="btn-default btn-sm"
-                      title={t("Delete")}
+                      title={row.isDefault ? t("The default registry cannot be deleted") : t("Delete")}
                       icon="fa-trash"
                       target="delete-modal"
                       item={row}
+                      disabled={row.isDefault}
                       onClick={this.selectRegistry}
                     />
                   </div>

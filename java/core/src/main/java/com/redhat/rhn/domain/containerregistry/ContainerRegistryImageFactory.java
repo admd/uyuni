@@ -68,24 +68,21 @@ public class ContainerRegistryImageFactory extends HibernateFactory {
     }
 
     /**
-     * Lookup a {@link ContainerRegistryImage} by its unique (repository, arch) pair.
+     * Lookup a {@link ContainerRegistryImage} by its unique repository path.
      *
      * <p>The lookup spans every registry: all registries mirror into the same
-     * local registry namespace, so the same repository and architecture cannot
-     * be mirrored twice.</p>
+     * local registry namespace, so the same repository cannot be mirrored
+     * twice. The architectures it serves are part of the row, not of its
+     * identity.</p>
      *
      * @param repository the repository path, e.g. "suse/kea"
-     * @param arch the OCI platform architecture, e.g. "amd64"
      * @return the matching image entry, if any
      */
-    public static Optional<ContainerRegistryImage> lookupByRepositoryAndArch(
-            String repository, String arch) {
+    public static Optional<ContainerRegistryImage> lookupByRepository(String repository) {
         CriteriaBuilder builder = getSession().getCriteriaBuilder();
         CriteriaQuery<ContainerRegistryImage> criteria = builder.createQuery(ContainerRegistryImage.class);
         Root<ContainerRegistryImage> root = criteria.from(ContainerRegistryImage.class);
-        criteria.where(builder.and(
-                builder.equal(root.get("repository"), repository),
-                builder.equal(root.get("arch"), arch)));
+        criteria.where(builder.equal(root.get("repository"), repository));
         return getSession().createQuery(criteria).uniqueResultOptional();
     }
 
@@ -116,7 +113,7 @@ public class ContainerRegistryImageFactory extends HibernateFactory {
     }
 
     /**
-     * List the local tags currently held by an image, besides its current one.
+     * List the local tags currently held by an image, for every architecture.
      * @param image the image
      * @return the tag entries
      */

@@ -13,6 +13,7 @@
 package com.redhat.rhn.frontend.xmlrpc.containerregistry;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -39,6 +40,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @ExtendWith(JUnit5Mockery.class)
 public class ContainerRegistryHandlerTest extends BaseHandlerTestCase {
@@ -125,16 +127,16 @@ public class ContainerRegistryHandlerTest extends BaseHandlerTestCase {
         int ret = handler.create(admin, "registry.mgr", "registry.suse.com", null);
         assertEquals(1, ret);
 
-        ret = handler.addImage(admin, "registry.mgr", "suse/kea", "3.0", "amd64");
+        ret = handler.addImage(admin, "registry.mgr", "suse/kea", "3.0", List.of("amd64"));
         assertEquals(1, ret);
 
         try {
-            handler.addImage(admin, "registry.mgr", "suse/kea", "3.1", "amd64");
+            handler.addImage(admin, "registry.mgr", "suse/kea", "3.1", List.of("amd64"));
             fail("Should throw InvalidParameterException.");
         }
         catch (InvalidParameterException e) {
             assertEquals(
-                    "This repository and architecture is already mirrored from registry " +
+                    "This repository is already mirrored from registry " +
                     "'registry.mgr'.", e.getMessage());
         }
 
@@ -142,20 +144,39 @@ public class ContainerRegistryHandlerTest extends BaseHandlerTestCase {
         assertEquals(1, images.size());
         assertEquals("suse/kea", images.get(0).getRepository());
         assertEquals("3.0", images.get(0).getTag());
-        assertEquals("amd64", images.get(0).getArch());
+        assertEquals(Set.of("amd64"), images.get(0).getArches());
 
-        ret = handler.removeImage(admin, "registry.mgr", "suse/kea", "amd64");
+        ret = handler.removeImage(admin, "registry.mgr", "suse/kea");
         assertEquals(1, ret);
         assertTrue(handler.listImages(admin, "registry.mgr").isEmpty());
 
         try {
-            handler.removeImage(admin, "registry.mgr", "suse/kea", "amd64");
+            handler.removeImage(admin, "registry.mgr", "suse/kea");
             fail("Should throw NoSuchContainerRegistryImageException.");
         }
         catch (NoSuchContainerRegistryImageException e) {
             // expected
             assertNotNull(e.getMessage());
         }
+    }
+
+    @Test
+    public void testTagWithoutSeriesIsPinnedWhenTrackingIsRequested() {
+        // "latest" has no numeric series to follow, so asking to track it can
+        // only be honoured by mirroring it as it is. Storing a tracked row with
+        // no pattern is rejected by the database.
+        int ret = handler.create(admin, "registry.mgr", "registry.suse.com", null);
+        assertEquals(1, ret);
+
+        ret = handler.addImage(admin, "registry.mgr", "suse/kea", "latest",
+                List.of("amd64"), Boolean.TRUE, null, null);
+        assertEquals(1, ret);
+
+        ContainerRegistryImage image = handler.listImages(admin, "registry.mgr").get(0);
+        assertEquals("latest", image.getTag());
+        assertFalse(image.isTrackLatest(), "a tag without a series cannot be tracked");
+        assertNull(image.getTagPattern());
+        assertNull(image.getKeepPreviousCount(), "a pinned image keeps no previous tags");
     }
 
     @Test

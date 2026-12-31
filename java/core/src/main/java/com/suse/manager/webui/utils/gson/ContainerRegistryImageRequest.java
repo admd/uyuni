@@ -12,14 +12,17 @@
  */
 package com.suse.manager.webui.utils.gson;
 
+import java.util.List;
+
 /**
- * JSON request wrapper identifying a (repository, tag, arch) image mirrored from a container registry.
+ * JSON request wrapper identifying a repository mirrored from a container registry,
+ * optionally together with its tag and the architectures to publish.
  */
 public class ContainerRegistryImageRequest {
 
     private String repository;
     private String tag;
-    private String arch;
+    private List<String> arches;
     private Boolean trackLatest;
     private String tagPattern;
     private Integer keepPreviousCount;
@@ -39,10 +42,10 @@ public class ContainerRegistryImageRequest {
     }
 
     /**
-     * @return the OCI platform architecture, e.g. "amd64"
+     * @return the OCI platform architectures to publish, e.g. ["amd64"]
      */
-    public String getArch() {
-        return arch;
+    public List<String> getArches() {
+        return arches;
     }
 
     /**

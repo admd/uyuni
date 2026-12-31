@@ -273,12 +273,12 @@ public class ContainerRegistryHandler extends BaseHandler {
     }
 
     /**
-     * Add a repository/tag/architecture to mirror from a container registry
+     * Add a repository/architecture to mirror from a container registry
      * @param loggedInUser the current User
      * @param label the container registry label
      * @param repository the repository path, e.g. "suse/kea"
      * @param tag the tag to mirror
-     * @param arch the OCI platform architecture, e.g. "amd64"
+     * @param arches the OCI platform architectures to publish, e.g. ["amd64"]
      * @param trackLatest whether to follow newer tags of the same series; when false the
      *                    given tag is mirrored as it is
      * @param tagPattern pattern selecting the tags to follow, derived from the tag when
@@ -287,13 +287,13 @@ public class ContainerRegistryHandler extends BaseHandler {
      *                          one, -1 to use the global default
      * @return 1 on success
      *
-     * @apidoc.doc Add a repository/architecture to mirror from a container registry.
-     * It is synced on the next scheduled or on-demand sync.
+     * @apidoc.doc Add a repository to mirror from a container registry, publishing the
+     * given architectures. It is synced on the next scheduled or on-demand sync.
      * @apidoc.param #session_key()
      * @apidoc.param #param("string", "label")
      * @apidoc.param #param("string", "repository")
      * @apidoc.param #param("string", "tag")
-     * @apidoc.param #param("string", "arch")
+     * @apidoc.param #param("array", "arches")
      * @apidoc.param #param_desc("boolean", "trackLatest",
      *      "follow newer tags of the same series, defaults to true")
      * @apidoc.param #param_desc("string", "tagPattern",
@@ -303,56 +303,64 @@ public class ContainerRegistryHandler extends BaseHandler {
      * @apidoc.returntype #return_int_success()
      */
     public int addImage(User loggedInUser, String label, String repository, String tag,
-            String arch, Boolean trackLatest, String tagPattern, Integer keepPreviousCount) {
-        return addImageInternal(loggedInUser, label, repository, tag, arch, trackLatest,
+            List<String> arches, Boolean trackLatest, String tagPattern,
+            Integer keepPreviousCount) {
+        return addImageInternal(loggedInUser, label, repository, tag, arches, trackLatest,
                 tagPattern, keepPreviousCount);
     }
 
     /**
-     * Add a repository/architecture to mirror, following newer tags of the tag's series
-     * with the default settings.
+     * Add a repository to mirror, following newer tags of the tag's series with the
+     * default settings.
      *
      * @param loggedInUser the current User
      * @param label the container registry label
      * @param repository the repository path, e.g. "suse/kea"
      * @param tag the starting tag
-     * @param arch the OCI platform architecture, e.g. "amd64"
+     * @param arches the OCI platform architectures to publish, e.g. ["amd64"]
      * @return 1 on success
      *
-     * @apidoc.doc Add a repository/architecture to mirror from a container registry,
-     * following newer tags of the same series. It is synced on the next scheduled or
-     * on-demand sync.
+     * @apidoc.doc Add a repository to mirror from a container registry, following newer
+     * tags of the same series. It is synced on the next scheduled or on-demand sync.
      * @apidoc.param #session_key()
      * @apidoc.param #param("string", "label")
      * @apidoc.param #param("string", "repository")
      * @apidoc.param #param("string", "tag")
-     * @apidoc.param #param("string", "arch")
+     * @apidoc.param #param("array", "arches")
      * @apidoc.returntype #return_int_success()
      */
     public int addImage(User loggedInUser, String label, String repository, String tag,
-            String arch) {
-        return addImageInternal(loggedInUser, label, repository, tag, arch, null, null, null);
+            List<String> arches) {
+        return addImageInternal(loggedInUser, label, repository, tag, arches, null, null, null);
     }
 
     private int addImageInternal(User loggedInUser, String label, String repository, String tag,
-            String arch, Boolean trackLatest, String tagPattern, Integer keepPreviousCount) {
+            List<String> arches, Boolean trackLatest, String tagPattern,
+            Integer keepPreviousCount) {
         ContainerRegistry registry = lookupRegistry(loggedInUser, label);
 
-        if (StringUtils.isEmpty(repository) || StringUtils.isEmpty(tag) || StringUtils.isEmpty(arch)) {
-            throw new InvalidParameterException("Repository, tag and arch cannot be empty.");
+        if (StringUtils.isEmpty(repository) || StringUtils.isEmpty(tag) ||
+                arches == null || arches.isEmpty()) {
+            throw new InvalidParameterException("Repository, tag and architectures cannot be empty.");
         }
 
         Optional<ContainerRegistryImage> existing =
-                ContainerRegistryImageFactory.lookupByRepositoryAndArch(repository, arch);
+                ContainerRegistryImageFactory.lookupByRepository(repository);
         if (existing.isPresent()) {
             throw new InvalidParameterException(
-                    "This repository and architecture is already mirrored from registry '" +
+                    "This repository is already mirrored from registry '" +
                     existing.get().getRegistry().getLabel() + "'.");
         }
 
         boolean track = trackLatest == null || trackLatest;
         String pattern = StringUtils.isEmpty(tagPattern) ?
                 ContainerRegistryImage.tagPatternFor(tag, track) : tagPattern;
+        // A tag with no numeric series (e.g. "latest") cannot be tracked. It is
+        // mirrored as it is, which means pinned: tracking it without a pattern is
+        // rejected by the database.
+        if (pattern == null) {
+            track = false;
+        }
         if (track) {
             try {
                 Pattern.compile(pattern);
@@ -366,11 +374,14 @@ public class ContainerRegistryHandler extends BaseHandler {
         image.setRegistry(registry);
         image.setRepository(repository);
         image.setTag(tag);
-        image.setArch(arch);
+        image.setArches(new HashSet<>(arches));
         image.setTrackLatest(track);
         image.setTagPattern(pattern);
+        // A pinned image has no window to keep, so a supplied count would
+        // contradict the pinned state and is ignored.
         image.setKeepPreviousCount(
-                keepPreviousCount == null || keepPreviousCount < 0 ? null : keepPreviousCount);
+                !track || keepPreviousCount == null || keepPreviousCount < 0 ?
+                        null : keepPreviousCount);
         ContainerRegistryImageFactory.save(image);
 
         return 1;
@@ -394,25 +405,23 @@ public class ContainerRegistryHandler extends BaseHandler {
     }
 
     /**
-     * Remove a mirrored repository/architecture
+     * Remove a mirrored repository
      * @param loggedInUser the current User
      * @param label the container registry label
      * @param repository the repository path
-     * @param arch the OCI platform architecture
      * @return 1 on success
      *
-     * @apidoc.doc Stop mirroring a repository/architecture. Any content already synced
-     * locally is left in place.
+     * @apidoc.doc Stop mirroring a repository, for every architecture. Any content
+     * already synced locally is left in place.
      * @apidoc.param #session_key()
      * @apidoc.param #param("string", "label")
      * @apidoc.param #param("string", "repository")
-     * @apidoc.param #param("string", "arch")
      * @apidoc.returntype #return_int_success()
      */
-    public int removeImage(User loggedInUser, String label, String repository, String arch) {
+    public int removeImage(User loggedInUser, String label, String repository) {
         lookupRegistry(loggedInUser, label);
         ContainerRegistryImage image = ContainerRegistryImageFactory
-                .lookupByRepositoryAndArch(repository, arch)
+                .lookupByRepository(repository)
                 .orElseThrow(NoSuchContainerRegistryImageException::new);
         ContainerRegistryImageFactory.delete(image);
         return 1;

@@ -21,7 +21,6 @@ CREATE TABLE suseContainerRegistryImage
                                ON DELETE CASCADE,
     repository           VARCHAR(255) NOT NULL,
     tag                  VARCHAR(128) NOT NULL,
-    arch                 VARCHAR(32) NOT NULL,
     track_latest         BOOLEAN
                            DEFAULT TRUE NOT NULL,
     tag_pattern          VARCHAR(255),
@@ -47,9 +46,10 @@ CREATE TABLE suseContainerRegistryImage
         CHECK (keep_previous_count IS NULL OR keep_previous_count >= 0)
 );
 
--- A mirrored repository is identified by its repository path and
--- architecture only: the tag is mutable state and advances over time.
--- The key is deliberately not scoped to a registry, because all registries
--- mirror into the same local registry namespace.
+-- A mirrored repository is identified by its repository path only: the tag is
+-- mutable state that advances over time, and the architectures it serves are
+-- recorded in suseContainerRegistryImageArch. The key is deliberately not
+-- scoped to a registry, because all registries mirror into the same local
+-- registry namespace.
 CREATE UNIQUE INDEX suse_cntregimage_uq
-    ON suseContainerRegistryImage (repository, arch);
+    ON suseContainerRegistryImage (repository);

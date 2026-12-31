@@ -18,21 +18,28 @@ import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 
 import java.util.Date;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 
 /**
- * A single repository and architecture mirrored locally from a
- * {@link ContainerRegistry}, along with the status of its last sync attempt.
+ * A single repository mirrored locally from a {@link ContainerRegistry}, along
+ * with the architectures it publishes and the status of its last sync attempt.
  *
  * <p>The tag it points at advances over time when the image tracks newer
  * releases of its series, so the tag is state rather than identity.</p>
@@ -58,6 +65,10 @@ public class ContainerRegistryImage extends BaseDomainHelper {
      * tag of 5.2.2 selects 5.2.x and never jumps to 5.3.x. A trailing build
      * suffix such as the "-1" of "5.1.3-1" is part of the same series.</p>
      *
+     * <p>The pattern is also evaluated by the Python synchronization script,
+     * which does not understand Java's \Q...\E quoting, so the literal series is
+     * escaped one metacharacter at a time instead.</p>
+     *
      * @param tag the starting tag
      * @param track whether the image tracks newer tags at all
      * @return the derived pattern, or null when the tag has no dotted numeric
@@ -71,7 +82,17 @@ public class ContainerRegistryImage extends BaseDomainHelper {
         if (!matcher.matches()) {
             return null;
         }
-        return "^" + Pattern.quote(matcher.group("series")) + "\\.\\d+(-\\d+)?$";
+        return "^" + escapeRegex(matcher.group("series")) + "\\.\\d+(-\\d+)?$";
+    }
+
+    /**
+     * Escape the characters that are special to both Java and Python regexes.
+     *
+     * @param literal the literal text to escape
+     * @return the escaped text
+     */
+    private static String escapeRegex(String literal) {
+        return literal.replaceAll("([.\\\\^$|?*+()\\[\\]{}])", "\\\\$1");
     }
     /** Last sync attempt failed. */
     public static final String STATUS_FAILED = "failed";
@@ -80,7 +101,7 @@ public class ContainerRegistryImage extends BaseDomainHelper {
     private ContainerRegistry registry;
     private String repository;
     private String tag;
-    private String arch;
+    private Set<ContainerRegistryImageArch> archEntries = new HashSet<>();
     private boolean trackLatest = true;
     private String tagPattern;
     private Integer keepPreviousCount;
@@ -154,18 +175,57 @@ public class ContainerRegistryImage extends BaseDomainHelper {
     }
 
     /**
-     * @return the OCI platform architecture, e.g. "amd64"
+     * The architectures this repository publishes.
+     *
+     * <p>Plain rows rather than an {@code @ElementCollection}: the same table is
+     * also mapped as {@link ContainerRegistryImageArch}, and declaring both made
+     * Hibernate delete and reinsert the whole collection whenever the image was
+     * merged, which lost architectures.</p>
+     *
+     * <p>There is deliberately no cascade: the rows are written because they are
+     * part of this association, and cascading a failed insert would re-persist
+     * the same children in a loop until the stack overflows, hiding the real
+     * database error.</p>
+     *
+     * @return the architecture rows
      */
-    @Column(name = "arch")
-    public String getArch() {
-        return arch;
+    @OneToMany(mappedBy = "image", fetch = FetchType.EAGER, orphanRemoval = true)
+    public Set<ContainerRegistryImageArch> getArchEntries() {
+        return archEntries;
     }
 
     /**
-     * @param archIn the arch to set
+     * @param archEntriesIn the architecture rows to set
      */
-    public void setArch(String archIn) {
-        this.arch = archIn;
+    public void setArchEntries(Set<ContainerRegistryImageArch> archEntriesIn) {
+        this.archEntries = archEntriesIn == null ? new HashSet<>() : archEntriesIn;
+    }
+
+    /**
+     * @return the OCI platform architectures this repository publishes, e.g.
+     * ["amd64", "arm64"]
+     */
+    @Transient
+    public Set<String> getArches() {
+        return archEntries.stream()
+                .map(ContainerRegistryImageArch::getArch)
+                .collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    /**
+     * Replace the architectures this repository publishes.
+     *
+     * <p>Mutates the mapped collection in place. Swapping the collection
+     * instance would detach Hibernate's own set and make the dirty check look
+     * like every element was removed.</p>
+     *
+     * @param archesIn the architectures to set
+     */
+    public void setArches(Set<String> archesIn) {
+        archEntries.clear();
+        if (archesIn != null) {
+            archesIn.forEach(arch -> archEntries.add(new ContainerRegistryImageArch(this, arch)));
+        }
     }
 
     /**
@@ -316,7 +376,6 @@ public class ContainerRegistryImage extends BaseDomainHelper {
         }
         return new EqualsBuilder().append(registry, castOther.registry)
                                   .append(repository, castOther.repository)
-                                  .append(arch, castOther.arch)
                                   .isEquals();
     }
 
@@ -327,7 +386,6 @@ public class ContainerRegistryImage extends BaseDomainHelper {
     public int hashCode() {
         return new HashCodeBuilder().append(registry)
                                     .append(repository)
-                                    .append(arch)
                                     .toHashCode();
     }
 }

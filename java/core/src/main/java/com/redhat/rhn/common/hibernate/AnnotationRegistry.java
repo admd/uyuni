@@ -159,6 +159,8 @@ import com.redhat.rhn.domain.config.ConfigInfo;
 import com.redhat.rhn.domain.config.ConfigRevision;
 import com.redhat.rhn.domain.containerregistry.ContainerRegistry;
 import com.redhat.rhn.domain.containerregistry.ContainerRegistryImage;
+import com.redhat.rhn.domain.containerregistry.ContainerRegistryImageArch;
+import com.redhat.rhn.domain.containerregistry.ContainerRegistryImageTag;
 import com.redhat.rhn.domain.contentmgmt.ContentEnvironment;
 import com.redhat.rhn.domain.contentmgmt.ContentEnvironmentDiff;
 import com.redhat.rhn.domain.contentmgmt.ContentFilter;
@@ -489,6 +491,8 @@ public class AnnotationRegistry {
             ContactMethod.class,
             ContainerRegistry.class,
             ContainerRegistryImage.class,
+            ContainerRegistryImageArch.class,
+            ContainerRegistryImageTag.class,
             ContentEnvironment.class,
             ContentEnvironmentDiff.class,
             ContentFilter.class,

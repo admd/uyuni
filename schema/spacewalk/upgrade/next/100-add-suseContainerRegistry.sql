@@ -40,7 +40,6 @@ CREATE TABLE IF NOT EXISTS suseContainerRegistryImage
                                ON DELETE CASCADE,
     repository           VARCHAR(255) NOT NULL,
     tag                  VARCHAR(128) NOT NULL,
-    arch                 VARCHAR(32) NOT NULL,
     track_latest         BOOLEAN
                            DEFAULT TRUE NOT NULL,
     tag_pattern          VARCHAR(255),
@@ -67,7 +66,18 @@ CREATE TABLE IF NOT EXISTS suseContainerRegistryImage
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS suse_cntregimage_uq
-    ON suseContainerRegistryImage (repository, arch);
+    ON suseContainerRegistryImage (repository);
+
+CREATE TABLE IF NOT EXISTS suseContainerRegistryImageArch
+(
+    image_id  BIGINT NOT NULL
+                CONSTRAINT suse_cntregimagearch_img_fk
+                    REFERENCES suseContainerRegistryImage (id)
+                    ON DELETE CASCADE,
+    arch      VARCHAR(32) NOT NULL,
+    CONSTRAINT suse_cntregimagearch_pk
+        PRIMARY KEY (image_id, arch)
+);
 
 CREATE TABLE IF NOT EXISTS suseContainerRegistryImageTag
 (
@@ -76,10 +86,11 @@ CREATE TABLE IF NOT EXISTS suseContainerRegistryImageTag
                       REFERENCES suseContainerRegistryImage (id)
                       ON DELETE CASCADE,
     tag         VARCHAR(128) NOT NULL,
+    arch        VARCHAR(32) NOT NULL,
     digest      VARCHAR(128) NOT NULL,
     size_bytes  BIGINT,
     synced      TIMESTAMPTZ
                   DEFAULT (current_timestamp) NOT NULL,
     CONSTRAINT suse_cntregimagetag_pk
-        PRIMARY KEY (image_id, tag)
+        PRIMARY KEY (image_id, tag, arch)
 );

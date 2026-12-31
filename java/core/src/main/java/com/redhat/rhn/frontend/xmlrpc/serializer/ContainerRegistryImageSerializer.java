@@ -18,6 +18,8 @@ import com.suse.manager.api.ApiResponseSerializer;
 import com.suse.manager.api.SerializationBuilder;
 import com.suse.manager.api.SerializedApiResponse;
 
+import java.util.stream.Collectors;
+
 /**
  * ContainerRegistryImageSerializer
  *
@@ -25,7 +27,7 @@ import com.suse.manager.api.SerializedApiResponse;
  * #struct_begin("mirrored repository information")
  *   #prop("string", "repository")
  *   #prop("string", "tag")
- *   #prop("string", "arch")
+ *   #prop_array("string", "arches", "the architectures published for this repository")
  *   #prop("boolean", "trackLatest")
  *   #prop_desc("string", "tagPattern", "empty when the image is pinned to its tag")
  *   #prop_desc("long", "keepPreviousCount",
@@ -49,7 +51,7 @@ public class ContainerRegistryImageSerializer extends ApiResponseSerializer<Cont
         return new SerializationBuilder()
                 .add("repository", src.getRepository())
                 .add("tag", src.getTag())
-                .add("arch", src.getArch())
+                .add("arches", src.getArches().stream().sorted().collect(Collectors.toList()))
                 .add("trackLatest", src.isTrackLatest())
                 .add("tagPattern", src.getTagPattern() != null ? src.getTagPattern() : "")
                 .add("keepPreviousCount",

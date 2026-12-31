@@ -48,6 +48,7 @@ import org.apache.logging.log4j.Logger;
 
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -296,7 +297,7 @@ public class ContainerRegistryController {
     }
 
     /**
-     * Processes a POST request to add a repository/tag/architecture to mirror from a container registry
+     * Processes a POST request to add a repository to mirror from a container registry
      *
      * @param req the request object
      * @param res the response object
@@ -308,11 +309,11 @@ public class ContainerRegistryController {
         ContainerRegistryImageRequest imageRequest = parseImageRequest(req);
 
         if (StringUtils.isEmpty(imageRequest.getRepository()) || StringUtils.isEmpty(imageRequest.getTag()) ||
-                StringUtils.isEmpty(imageRequest.getArch())) {
+                imageRequest.getArches() == null || imageRequest.getArches().isEmpty()) {
             return result(res, ResultJson.error("repository_tag_arch_required"), new TypeToken<>() { });
         }
         Optional<ContainerRegistryImage> existing = ContainerRegistryImageFactory
-                .lookupByRepositoryAndArch(imageRequest.getRepository(), imageRequest.getArch());
+                .lookupByRepository(imageRequest.getRepository());
         if (existing.isPresent()) {
             return result(res, ResultJson.error("image_exists", existing.get().getRegistry().getLabel()),
                     new TypeToken<>() { });
@@ -322,23 +323,33 @@ public class ContainerRegistryController {
         String tagPattern = StringUtils.isEmpty(imageRequest.getTagPattern()) ?
                 ContainerRegistryImage.tagPatternFor(imageRequest.getTag(), trackLatest) :
                 imageRequest.getTagPattern();
+        // A tag with no numeric series (e.g. "latest") cannot be tracked. It is
+        // mirrored as it is, which means pinned: tracking it without a pattern is
+        // rejected by the database and would leave the request failing.
+        if (tagPattern == null) {
+            trackLatest = false;
+        }
 
         ContainerRegistryImage image = new ContainerRegistryImage();
         image.setRegistry(registry);
         image.setRepository(imageRequest.getRepository());
         image.setTag(imageRequest.getTag());
-        image.setArch(imageRequest.getArch());
+        image.setArches(new HashSet<>(imageRequest.getArches()));
         image.setTrackLatest(trackLatest);
         image.setTagPattern(tagPattern);
+        // A pinned image has no window to keep, so a posted count would contradict
+        // the pinned state and is ignored rather than rejected.
         Integer keepPreviousCount = imageRequest.getKeepPreviousCount();
-        image.setKeepPreviousCount(keepPreviousCount == null || keepPreviousCount < 0 ? null : keepPreviousCount);
+        image.setKeepPreviousCount(
+                !trackLatest || keepPreviousCount == null || keepPreviousCount < 0 ?
+                        null : keepPreviousCount);
         ContainerRegistryImageFactory.save(image);
 
         return result(res, ResultJson.success(toJson(image)), new TypeToken<>() { });
     }
 
     /**
-     * Processes a POST request to stop mirroring a repository/architecture
+     * Processes a POST request to stop mirroring a repository
      *
      * @param req the request object
      * @param res the response object
@@ -350,7 +361,7 @@ public class ContainerRegistryController {
         ContainerRegistryImageRequest imageRequest = parseImageRequest(req);
 
         Optional<ContainerRegistryImage> image = ContainerRegistryImageFactory
-                .lookupByRepositoryAndArch(imageRequest.getRepository(), imageRequest.getArch());
+                .lookupByRepository(imageRequest.getRepository());
         if (image.isEmpty()) {
             return result(res, ResultJson.error("not_found"), new TypeToken<>() { });
         }
@@ -432,11 +443,14 @@ public class ContainerRegistryController {
             return result(res, ResultJson.error("not_found"), new TypeToken<>() { });
         }
 
-        boolean autoSync;
+        Boolean autoSync;
         try {
             autoSync = GSON.fromJson(req.body(), Boolean.class);
         }
         catch (JsonParseException e) {
+            throw Spark.halt(HttpStatus.SC_BAD_REQUEST);
+        }
+        if (autoSync == null) {
             throw Spark.halt(HttpStatus.SC_BAD_REQUEST);
         }
 
@@ -507,7 +521,9 @@ public class ContainerRegistryController {
         json.addProperty("autoSync", image.getAutoSync());
         json.addProperty("repository", image.getRepository());
         json.addProperty("tag", image.getTag());
-        json.addProperty("arch", image.getArch());
+        JsonArray arches = new JsonArray();
+        image.getArches().stream().sorted().forEach(arches::add);
+        json.add("arches", arches);
         json.addProperty("trackLatest", image.isTrackLatest());
         json.addProperty("tagPattern", image.getTagPattern() != null ? image.getTagPattern() : "");
         json.addProperty("keepPreviousCount", image.getKeepPreviousCount());
@@ -532,6 +548,7 @@ public class ContainerRegistryController {
         for (ContainerRegistryImageTag tag : ContainerRegistryImageFactory.listTags(image)) {
             JsonObject json = new JsonObject();
             json.addProperty("tag", tag.getTag());
+            json.addProperty("arch", tag.getArch());
             json.addProperty("digest", tag.getDigest() != null ? tag.getDigest() : "");
             json.addProperty("sizeBytes", tag.getSizeBytes());
             tags.add(json);
