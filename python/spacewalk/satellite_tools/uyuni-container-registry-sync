@@ -1,0 +1,975 @@
+#!/usr/bin/python3 -u
+# pylint: disable=missing-module-docstring,invalid-name
+#
+# Copyright (c) 2026 SUSE LLC
+#
+# This software is licensed to you under the GNU General Public License,
+# version 2 (GPLv2). There is NO WARRANTY for this software, express or
+# implied, including the implied warranties of MERCHANTABILITY or FITNESS
+# FOR A PARTICULAR PURPOSE. You should have received a copy of GPLv2
+# along with this software; if not, see
+# http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt.
+#
+# SPDX-License-Identifier: GPL-2.0-only
+#
+
+import base64
+import functools
+import hashlib
+import json
+import re
+import subprocess
+import sys
+from optparse import OptionParser
+from typing import NamedTuple
+from urllib import error as urlerror
+from urllib import request as urlrequest
+from urllib.parse import urlparse
+
+from spacewalk.server import rhnSQL
+from uyuni.common import rhn_rpm
+
+DEFAULT_LOCAL_REGISTRY = "uyuni-registry:5000"
+DEFAULT_KEEP_PREVIOUS_COUNT = 1
+# Seconds allowed for a copy, and for the much quicker metadata calls.
+DEFAULT_COMMAND_TIMEOUT = 3600
+METADATA_COMMAND_TIMEOUT = 120
+
+_QUERY_REGISTRY = rhnSQL.Statement(
+    """
+    SELECT uri, creds_id FROM suseContainerRegistry WHERE id = :id
+    """
+)
+
+_QUERY_CREDENTIALS = rhnSQL.Statement(
+    """
+    SELECT username, password FROM suseCredentials WHERE id = :id
+    """
+)
+
+_QUERY_PRIMARY_SCC_CREDENTIALS = rhnSQL.Statement(
+    """
+    SELECT username, password FROM suseCredentials
+     WHERE type = 'scc'
+     ORDER BY (url IS NOT NULL) DESC, id
+    """
+)
+
+_QUERY_IMAGES = rhnSQL.Statement(
+    """
+    SELECT id, repository, tag, track_latest, tag_pattern,
+           keep_previous_count
+      FROM suseContainerRegistryImage
+     WHERE registry_id = :registry_id
+    """
+)
+
+_QUERY_IMAGES_BY_IDS_TEMPLATE = """
+    SELECT id, repository, tag, track_latest, tag_pattern,
+           keep_previous_count
+      FROM suseContainerRegistryImage
+     WHERE registry_id = :registry_id
+       AND id IN (%s)
+    """
+
+# The architectures a repository publishes. A repository is mirrored as one
+# row, and every architecture it serves goes into the same manifest list.
+_QUERY_IMAGE_ARCHES = rhnSQL.Statement(
+    """
+    SELECT arch FROM suseContainerRegistryImageArch WHERE image_id = :image_id
+    """
+)
+
+_QUERY_IMAGE_TAGS = rhnSQL.Statement(
+    """
+    SELECT DISTINCT tag FROM suseContainerRegistryImageTag WHERE image_id = :image_id
+    """
+)
+
+
+# A failed sync keeps the tag, digest and size of the last successful one.
+_UPDATE_IMAGE_FAILED = rhnSQL.Statement(
+    """
+    UPDATE suseContainerRegistryImage
+       SET last_sync_date = current_timestamp,
+           last_sync_status = 'failed',
+           error_message = :error_message,
+           modified = current_timestamp
+     WHERE id = :id
+    """
+)
+
+_UPDATE_IMAGE_SUCCESS = rhnSQL.Statement(
+    """
+    UPDATE suseContainerRegistryImage
+       SET last_sync_date = current_timestamp,
+           last_sync_status = 'success',
+           tag = :tag,
+           digest = :digest,
+           size_bytes = :size_bytes,
+           error_message = NULL,
+           modified = current_timestamp
+     WHERE id = :id
+    """
+)
+
+_DELETE_IMAGE_TAGS = rhnSQL.Statement(
+    """
+    DELETE FROM suseContainerRegistryImageTag WHERE image_id = :image_id
+    """
+)
+
+_INSERT_IMAGE_TAG = rhnSQL.Statement(
+    """
+    INSERT INTO suseContainerRegistryImageTag (image_id, tag, arch, digest, size_bytes)
+    VALUES (:image_id, :tag, :arch, :digest, :size_bytes)
+    """
+)
+
+
+def systemExit(code, msg=None):
+    "Exit with a code and optional message. Saved a few lines of code."
+    if msg:
+        sys.stderr.write(str(msg) + "\n")
+    sys.exit(code)
+
+
+def _decode_password(password):
+    """Decode a stored password, reporting a missing or corrupt value clearly.
+
+    A password that is absent or not valid base64 is a configuration fault, not
+    a crash: it is surfaced as a LookupError so the registry sync records it
+    against the images instead of aborting with an opaque error.
+    """
+    if not password:
+        raise LookupError("Stored credential has no password")
+    try:
+        return base64.b64decode(password.encode()).decode()
+    except (ValueError, UnicodeDecodeError) as error:
+        raise LookupError(
+            f"Stored credential password is not readable: {error}"
+        ) from error
+
+
+def _bind_many(values):
+    """Return bind parameters and ":name" placeholders for an "IN (...)" clause."""
+    params = {}
+    placeholders = []
+    for i, value in enumerate(values):
+        key = f"p_{i}"
+        params[key] = value
+        placeholders.append(":" + key)
+    return params, placeholders
+
+
+def _lookup_credentials(creds_id):
+    h = rhnSQL.prepare(_QUERY_CREDENTIALS)
+    h.execute(id=creds_id)
+    row = h.fetchone_dict()
+    if not row:
+        return None
+    return (row["username"], _decode_password(row["password"]))
+
+
+def _lookup_scc_credentials():
+    """Return every usable SCC credential, the primary one (with a URL) first.
+
+    Which credential grants access depends on the customer's subscriptions, so
+    all are candidates. An unusable row is skipped; if none is usable the image
+    fails rather than being pulled anonymously.
+    """
+    h = rhnSQL.prepare(_QUERY_PRIMARY_SCC_CREDENTIALS)
+    h.execute()
+    rows = h.fetchall_dict() or []
+
+    candidates = []
+    for row in rows:
+        try:
+            candidates.append((row["username"], _decode_password(row["password"])))
+        except LookupError as error:
+            username = row["username"]
+            sys.stderr.write(f"Ignoring SCC credential {username}: {error}\n")
+
+    if not candidates:
+        raise LookupError(
+            "No usable SCC credential: none is configured, "
+            "or every stored password is missing or unreadable"
+        )
+    return candidates
+
+
+def _resolve_credentials(uri, creds_id):
+    """Return the candidate credentials to pull from an upstream registry.
+
+    A registry with stored credentials uses only those, and fails if they are
+    gone. registry.suse.com has none and uses the SCC credentials.
+    """
+    if creds_id:
+        credentials = _lookup_credentials(creds_id)
+        if credentials is None:
+            raise LookupError(
+                f"Container registry {uri} refers to credential {creds_id}, "
+                "which no longer exists"
+            )
+        return [credentials]
+    if urlparse("//" + uri).hostname == "registry.suse.com":
+        return _lookup_scc_credentials()
+    return [None]
+
+
+def _is_auth_failure(error_message):
+    """Whether a failure looks like the registry rejecting our credentials.
+
+    The markers are deliberately narrow. A bare "denied" also appears in local
+    permission errors and TLS policy failures, and matching those would send the
+    sync retrying the next credential for a problem no credential can fix.
+    """
+    lowered = (error_message or "").lower()
+    return any(
+        marker in lowered
+        for marker in (
+            "unauthorized",
+            "authentication required",
+            "denied: requested access",
+            "denied: access",
+            " 401",
+            " 403",
+        )
+    )
+
+
+def _run(cmd, **kwargs):
+    """Run a command and capture its output; encoding=None returns bytes.
+
+    A timeout is reported as a failed command (exit code 124).
+    """
+    kwargs.setdefault("encoding", "utf-8")
+    kwargs.setdefault("timeout", DEFAULT_COMMAND_TIMEOUT)
+    try:
+        return subprocess.run(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+            **kwargs,
+        )
+    except subprocess.TimeoutExpired:
+        limit = kwargs["timeout"]
+        message = f"Command timed out after {limit}s: {cmd[0]}"
+        binary = not kwargs["encoding"]
+        return subprocess.CompletedProcess(
+            cmd,
+            124,
+            stdout=b"" if binary else "",
+            stderr=message.encode() if binary else message,
+        )
+
+
+def _matches(pattern, tag):
+    """Whether a tag matches a series pattern, tolerating a bad pattern."""
+    try:
+        return re.fullmatch(pattern, tag) is not None
+    except re.error:
+        return False
+
+
+def _compare_tags(tag1, tag2):
+    """Compare two tags using the same rules as RPM versions.
+
+    The comparison treats "." and "-" as separators and compares numeric
+    components numerically, so 5.1.3 < 5.1.3-1 < 5.1.3-2 < 5.1.4 and
+    5.2.2 < 5.2.10.
+    """
+    return rhn_rpm.labelCompare((None, tag1, ""), (None, tag2, ""))
+
+
+def _sort_tags(tags):
+    return sorted(tags, key=functools.cmp_to_key(_compare_tags))
+
+
+def _with_credentials(cmd, credentials, flag):
+    if credentials:
+        cmd.append(f"{flag}={credentials[0]}:{credentials[1]}")
+    else:
+        # copy has no --no-creds, only --src-no-creds
+        cmd.append("--" + flag.lstrip("-").replace("creds", "no-creds"))
+    return cmd
+
+
+def _list_upstream_tags(uri, repository, credentials=None):
+    """Return (tags, error) for an upstream repository; tags is None on failure."""
+    cmd = _with_credentials(
+        ["skopeo", "list-tags", "--tls-verify=false"], credentials, "--creds"
+    )
+    cmd.append(f"docker://{uri}/{repository}")
+
+    result = _run(cmd, timeout=METADATA_COMMAND_TIMEOUT)
+    if result.returncode != 0:
+        return None, result.stderr.strip()
+    return json.loads(result.stdout).get("Tags") or [], None
+
+
+def _list_local_tags(local_registry, repository):
+    """Return the tags currently present in the local registry for a repository.
+
+    A repository that does not exist locally yet yields an empty list, which is
+    normal. Any other failure is reported: returning an empty list silently
+    would skip pruning without a trace.
+    """
+    result = _run(
+        [
+            "skopeo",
+            "list-tags",
+            "--tls-verify=false",
+            "--no-creds",
+            f"docker://{local_registry}/{repository}",
+        ],
+        timeout=METADATA_COMMAND_TIMEOUT,
+    )
+    if result.returncode != 0:
+        detail = (result.stderr or "").strip()
+        if "name unknown" not in detail.lower():
+            sys.stderr.write(
+                f"Could not list the local tags of {repository}: {detail}\n"
+            )
+        return []
+    return json.loads(result.stdout).get("Tags") or []
+
+
+def _delete_local_tag(local_registry, repository, tag):
+    """Delete a tag from the local registry."""
+    result = _run(
+        [
+            "skopeo",
+            "delete",
+            "--tls-verify=false",
+            "--no-creds",
+            f"docker://{local_registry}/{repository}:{tag}",
+        ],
+        timeout=METADATA_COMMAND_TIMEOUT,
+    )
+    if result.returncode != 0:
+        sys.stderr.write(
+            f"Could not delete {repository}:{tag} locally: {result.stderr.strip()}\n"
+        )
+        return False
+    return True
+
+
+_DOCKER_MANIFEST = "application/vnd.docker.distribution.manifest.v2+json"
+_DOCKER_LIST = "application/vnd.docker.distribution.manifest.list.v2+json"
+_OCI_MANIFEST = "application/vnd.oci.image.manifest.v1+json"
+_OCI_INDEX = "application/vnd.oci.image.index.v1+json"
+
+_INDEX_TYPES = (_DOCKER_LIST, _OCI_INDEX)
+
+
+def _inspect_raw(image_ref, credentials=None):
+    """Return (parsed_manifest, digest, size_bytes, error).
+
+    On failure the first three are None and error is skopeo's message.
+    """
+    cmd = _with_credentials(
+        ["skopeo", "inspect", "--raw", "--tls-verify=false"], credentials, "--creds"
+    )
+    cmd.append("docker://" + image_ref)
+
+    result = _run(cmd, timeout=METADATA_COMMAND_TIMEOUT, encoding=None)
+    if result.returncode != 0:
+        return None, None, None, result.stderr.decode("utf-8", "replace").strip()
+    # Hash the served bytes: re-encoding decoded text could change them.
+    body = result.stdout
+    return (
+        json.loads(body),
+        "sha256:" + hashlib.sha256(body).hexdigest(),
+        len(body),
+        None,
+    )
+
+
+def _inspect_config_arch(image_ref, credentials=None):
+    """Return (architecture, error) read from the image configuration."""
+    cmd = _with_credentials(
+        ["skopeo", "inspect", "--config", "--tls-verify=false"], credentials, "--creds"
+    )
+    cmd.append("docker://" + image_ref)
+
+    result = _run(cmd, timeout=METADATA_COMMAND_TIMEOUT)
+    if result.returncode != 0:
+        return None, (result.stderr or "").strip()
+    return json.loads(result.stdout).get("architecture"), None
+
+
+def _resolve_arch_descriptors(uri, credentials, repository, tag, wanted_arches):
+    """Return ({arch: descriptor}, error) for the selected architectures a tag has.
+
+    A tag fails only when it publishes none of them: older tags often lack a
+    later architecture. A plain manifest's architecture is read from its config.
+    """
+    ref = f"{uri}/{repository}:{tag}"
+    raw, digest, size_bytes, inspect_error = _inspect_raw(ref, credentials)
+    if raw is None:
+        return None, f"Could not inspect {ref}: {inspect_error}"
+
+    media_type = raw.get("mediaType")
+    if media_type in _INDEX_TYPES or "manifests" in raw:
+        available = {}
+        for manifest in raw.get("manifests", []):
+            platform = manifest.get("platform") or {}
+            arch = platform.get("architecture")
+            if platform.get("os") != "linux" or not arch:
+                continue
+            available[arch] = {
+                "mediaType": manifest["mediaType"],
+                "digest": manifest["digest"],
+                "size": manifest["size"],
+                "platform": {"architecture": arch, "os": "linux"},
+            }
+
+        matched = {arch: available[arch] for arch in wanted_arches if arch in available}
+        if not matched:
+            selected = ", ".join(wanted_arches)
+            available_list = ", ".join(sorted(available)) or "none"
+            return (
+                None,
+                f"{repository}:{tag} publishes none of the selected "
+                f"architectures ({selected}); it publishes {available_list}",
+            )
+
+        missing = [arch for arch in wanted_arches if arch not in available]
+        if missing:
+            missing_list = ", ".join(missing)
+            matched_list = ", ".join(matched)
+            sys.stderr.write(
+                f"Warning: {repository}:{tag} does not publish {missing_list}; "
+                f"mirroring {matched_list}\n"
+            )
+        return matched, None
+
+    # A plain manifest: verify the platform rather than assume it.
+    actual, config_error = _inspect_config_arch(ref, credentials)
+    if actual is None:
+        return None, f"Could not read the image configuration of {ref}: {config_error}"
+    if actual not in wanted_arches:
+        selected = ", ".join(wanted_arches)
+        return (
+            None,
+            f"{repository}:{tag} is a {actual} image, which is not among the "
+            f"selected architectures ({selected})",
+        )
+    return {
+        actual: {
+            "mediaType": media_type or _DOCKER_MANIFEST,
+            "digest": digest,
+            "size": size_bytes,
+            "platform": {"architecture": actual, "os": "linux"},
+        }
+    }, None
+
+
+def _copy_by_digest(uri, credentials, local_registry, repository, digest):
+    """Copy one image into the local registry by digest, creating no tag.
+
+    A manifest list then names it. skopeo rejects a reference with both a tag
+    and a digest, so the source is addressed by digest only.
+    """
+    cmd = [
+        "skopeo",
+        "copy",
+        "--preserve-digests",
+        "--remove-signatures",
+        "--src-tls-verify=false",
+        "--dest-tls-verify=false",
+    ]
+    _with_credentials(cmd, credentials, "--src-creds")
+    cmd += [
+        f"docker://{uri}/{repository}@{digest}",
+        f"docker://{local_registry}/{repository}@{digest}",
+    ]
+
+    result = _run(cmd)
+    if result.returncode != 0:
+        return result.stderr.strip()
+    return None
+
+
+def _registry_url(local_registry):
+    return f"http://{local_registry}"
+
+
+def _manifest_head(local_registry, repository, reference, media_type):
+    """Return (digest, size) of a locally stored manifest, or (None, None)."""
+    url = f"{_registry_url(local_registry)}/v2/{repository}/manifests/{reference}"
+    request = urlrequest.Request(url, method="HEAD")
+    request.add_header("Accept", media_type)
+    try:
+        with urlrequest.urlopen(request, timeout=30) as response:
+            digest = response.headers.get("Docker-Content-Digest")
+            length = response.headers.get("Content-Length")
+            return digest, int(length) if length else None
+    except (urlerror.URLError, OSError):
+        return None, None
+
+
+def _put_manifest_list(local_registry, repository, tag, document):
+    """Publish a manifest list under a tag; return (digest, size_bytes, error)."""
+    url = f"{_registry_url(local_registry)}/v2/{repository}/manifests/{tag}"
+    body = json.dumps(document).encode("utf-8")
+    digest = "sha256:" + hashlib.sha256(body).hexdigest()
+    request = urlrequest.Request(url, data=body, method="PUT")
+    request.add_header("Content-Type", document["mediaType"])
+    try:
+        with urlrequest.urlopen(request, timeout=60):
+            return digest, len(body), None
+    except urlerror.HTTPError as error:
+        detail = error.read().decode("utf-8", "replace")
+        return (
+            None,
+            None,
+            f"Could not publish {repository}:{tag}: HTTP {error.code} {detail.strip()}",
+        )
+    except (urlerror.URLError, OSError) as error:
+        return None, None, f"Could not reach the local registry: {error}"
+
+
+def _publish_tag(uri, credentials, local_registry, repository, tag, wanted_arches):
+    """Mirror the wanted architectures of one upstream tag and publish it.
+
+    Returns (per_arch, list_digest, list_size, error), where per_arch maps each
+    architecture to the (digest, size) actually served locally and the list_*
+    values describe the manifest list that was published.
+    """
+    if not wanted_arches:
+        return None, None, None, f"No architectures are selected for {repository}"
+
+    descriptors, error = _resolve_arch_descriptors(
+        uri, credentials, repository, tag, wanted_arches
+    )
+    if descriptors is None:
+        return None, None, None, error
+
+    entries = []
+    per_arch = {}
+    # A plain manifest resolves to one architecture whatever was selected.
+    for arch, descriptor in descriptors.items():
+        error = _copy_by_digest(
+            uri, credentials, local_registry, repository, descriptor["digest"]
+        )
+        if error:
+            # Fatal: a missing architecture must mean upstream lacks it.
+            return None, None, None, error
+
+        # The list must declare the stored manifest's exact digest and size.
+        digest, size_bytes = _manifest_head(
+            local_registry, repository, descriptor["digest"], descriptor["mediaType"]
+        )
+        if digest is None:
+            stored_ref = descriptor["digest"]
+            return (
+                None,
+                None,
+                None,
+                f"Copied {repository}:{tag} ({arch}) but the local registry does not "
+                f"serve it at {stored_ref}",
+            )
+        per_arch[arch] = (digest, size_bytes)
+        entries.append(
+            {
+                "mediaType": descriptor["mediaType"],
+                "size": size_bytes,
+                "digest": digest,
+                "platform": descriptor["platform"],
+            }
+        )
+
+    # An OCI index needs OCI children, a Docker list Docker ones.
+    if all(entry["mediaType"] == _OCI_MANIFEST for entry in entries):
+        list_type = _OCI_INDEX
+    else:
+        list_type = _DOCKER_LIST
+
+    document = {
+        "schemaVersion": 2,
+        "mediaType": list_type,
+        "manifests": entries,
+    }
+    list_digest, list_size, error = _put_manifest_list(
+        local_registry, repository, tag, document
+    )
+    if error:
+        return None, None, None, error
+    return per_arch, list_digest, list_size, None
+
+
+def _tracked_range(image, upstream_tags, keep_previous, mirrored=None):
+    """Return the newest keep_previous + 1 tags of the series, oldest first.
+
+    No tag older than the floor is taken: the oldest of the row's tag and the
+    tags already mirrored. The row's tag advances each sync, so it alone would
+    shrink the window.
+    """
+    matching = [tag for tag in upstream_tags if _matches(image["tag_pattern"], tag)]
+    if not matching:
+        return []
+
+    floor = min(
+        [image["tag"], *(mirrored or [])], key=functools.cmp_to_key(_compare_tags)
+    )
+
+    ordered = [tag for tag in _sort_tags(matching) if _compare_tags(tag, floor) >= 0]
+    return ordered[-(keep_previous + 1) :]
+
+
+class SyncResult(NamedTuple):
+    """Outcome of mirroring one image row.
+
+    window lists (tag, arch, digest, size_bytes) for every local tag row the
+    repository now holds; pruned lists the local tags that were deleted.
+    """
+
+    success: bool
+    tag: str
+    digest: str = None
+    size_bytes: int = None
+    window: tuple = ()
+    error: str = None
+    pruned: tuple = ()
+
+
+def _sync_tracked(uri, credentials, local_registry, image, keep_previous):
+    repository = image["repository"]
+    arches = image["arches"]
+
+    upstream_tags, error = _list_upstream_tags(uri, repository, credentials)
+    if upstream_tags is None:
+        return SyncResult(False, image["tag"], error=f"Could not list tags: {error}")
+
+    wanted = _tracked_range(image, upstream_tags, keep_previous, _mirrored_tags(image))
+    if not wanted:
+        pattern = image["tag_pattern"]
+        return SyncResult(
+            False,
+            image["tag"],
+            error=f"No upstream tag of {repository} matches {pattern}",
+        )
+
+    window = []
+    for tag in wanted:
+        per_arch, list_digest, list_size, error = _publish_tag(
+            uri, credentials, local_registry, repository, tag, arches
+        )
+        if per_arch is None:
+            return SyncResult(False, image["tag"], error=error)
+
+        for arch, (digest, size_bytes) in per_arch.items():
+            window.append((tag, arch, digest, size_bytes))
+
+    # Retention counts tags, so an architecture no kept tag publishes is lost.
+    served = {arch for _, arch, _, _ in window}
+    vanished = [arch for arch in arches if arch not in served]
+    if vanished:
+        vanished_list = ", ".join(vanished)
+        sys.stderr.write(
+            f"Warning: {repository} no longer serves {vanished_list}: "
+            f"no retained tag publishes it\n"
+        )
+
+    pruned = _prune(local_registry, repository, image["tag_pattern"], wanted)
+
+    return SyncResult(True, wanted[-1], list_digest, list_size, window, pruned=pruned)
+
+
+def _sync_pinned(uri, credentials, local_registry, image):
+    repository = image["repository"]
+    tag = image["tag"]
+
+    per_arch, list_digest, list_size, error = _publish_tag(
+        uri, credentials, local_registry, repository, tag, image["arches"]
+    )
+    if per_arch is None:
+        return SyncResult(False, tag, error=error)
+
+    window = [(tag, arch, digest, size) for arch, (digest, size) in per_arch.items()]
+    return SyncResult(True, tag, list_digest, list_size, window)
+
+
+def _tag_manifest(local_registry, repository, reference):
+    """Return the digest of a local tag; only manifest lists are published."""
+    accept = f"{_DOCKER_LIST}, {_OCI_INDEX}"
+    return _manifest_head(local_registry, repository, reference, accept)[0]
+
+
+def _prune(local_registry, repository, tag_pattern, kept):
+    """Delete the local tags of a repository that this image no longer keeps.
+
+    Only tags matching the series pattern are considered. Registries delete by
+    digest, so a tag sharing a manifest with a kept tag is left alone.
+    """
+    to_delete = [
+        tag
+        for tag in _list_local_tags(local_registry, repository)
+        if _matches(tag_pattern, tag) and tag not in kept
+    ]
+    if not to_delete:
+        return []
+
+    kept_digests = set()
+    for tag in kept:
+        digest = _tag_manifest(local_registry, repository, tag)
+        if digest is None:
+            # An unresolved kept tag could share a digest with a deleted one.
+            sys.stderr.write(
+                f"Not pruning {repository}: could not read the manifest of the "
+                f"kept tag {tag}\n"
+            )
+            return []
+        kept_digests.add(digest)
+
+    pruned = []
+    deleted_digests = set()
+    for tag in to_delete:
+        digest = _tag_manifest(local_registry, repository, tag)
+        if digest is None:
+            # Already gone.
+            continue
+        if digest in kept_digests:
+            sys.stderr.write(
+                f"Not deleting {repository}:{tag}: shared with a kept tag\n"
+            )
+            continue
+        if digest in deleted_digests:
+            # Deleted along with a tag naming the same manifest.
+            continue
+        if _delete_local_tag(local_registry, repository, tag):
+            pruned.append(tag)
+            deleted_digests.add(digest)
+
+    return pruned
+
+
+def _sync_image(uri, credentials, local_registry, image, keep_previous):
+    """Mirror one image row, advancing its tag when it tracks the latest."""
+    if not image["track_latest"]:
+        return _sync_pinned(uri, credentials, local_registry, image)
+
+    return _sync_tracked(uri, credentials, local_registry, image, keep_previous)
+
+
+def _update_image_failed(image_id, error_message):
+    h = rhnSQL.prepare(_UPDATE_IMAGE_FAILED)
+    h.execute(id=image_id, error_message=error_message)
+
+
+def _update_image_success(image_id, tag, digest, size_bytes, tag_window):
+    h = rhnSQL.prepare(_UPDATE_IMAGE_SUCCESS)
+    h.execute(id=image_id, tag=tag, digest=digest, size_bytes=size_bytes)
+
+    h = rhnSQL.prepare(_DELETE_IMAGE_TAGS)
+    h.execute(image_id=image_id)
+
+    h = rhnSQL.prepare(_INSERT_IMAGE_TAG)
+    for tag_name, arch, tag_digest, tag_size in tag_window:
+        h.execute(
+            image_id=image_id,
+            tag=tag_name,
+            arch=arch,
+            digest=tag_digest,
+            size_bytes=tag_size,
+        )
+
+
+def _failure_line(image, error):
+    repository = image["repository"]
+    tag = image["tag"]
+    arches = ", ".join(image["arches"])
+    sys.stderr.write(f"Failed to sync {repository}:{tag} ({arches}): {error}\n")
+
+
+def _record_result(image, result):
+    """Store the outcome of one image, commit it and log it."""
+    if result.success:
+        _update_image_success(
+            image["id"], result.tag, result.digest, result.size_bytes, result.window
+        )
+    else:
+        _update_image_failed(image["id"], result.error)
+    rhnSQL.commit()
+
+    if not result.success:
+        _failure_line(image, result.error)
+        return
+    repository = image["repository"]
+    previous_tag = image["tag"]
+    arches = ", ".join(image["arches"])
+    if result.tag != previous_tag:
+        sys.stderr.write(
+            f"Advanced {repository} ({arches}) from {previous_tag} to {result.tag}\n"
+        )
+    for pruned_tag in result.pruned:
+        sys.stderr.write(f"Pruned {repository}:{pruned_tag} ({arches})\n")
+
+
+def _query_images(registry_id, image_ids):
+    if image_ids:
+        params, placeholders = _bind_many(image_ids)
+        h = rhnSQL.prepare(_QUERY_IMAGES_BY_IDS_TEMPLATE % ", ".join(placeholders))
+        params["registry_id"] = registry_id
+        h.execute(**params)
+    else:
+        h = rhnSQL.prepare(_QUERY_IMAGES)
+        h.execute(registry_id=registry_id)
+
+    images = h.fetchall_dict() or []
+    for image in images:
+        image["arches"] = _image_arches(image["id"])
+    return images
+
+
+def _image_arches(image_id):
+    """Return the architectures an image publishes, in a stable order."""
+    h = rhnSQL.prepare(_QUERY_IMAGE_ARCHES)
+    h.execute(image_id=image_id)
+    return sorted(row["arch"] for row in (h.fetchall_dict() or []))
+
+
+def _mirrored_tags(image):
+    """Return the tags the image already holds locally, as recorded by its rows."""
+    h = rhnSQL.prepare(_QUERY_IMAGE_TAGS)
+    h.execute(image_id=image["id"])
+    return [row["tag"] for row in (h.fetchall_dict() or [])]
+
+
+def sync_registry(
+    registry_id,
+    local_registry,
+    image_ids=None,
+    keep_previous=DEFAULT_KEEP_PREVIOUS_COUNT,
+):
+    """Sync mirrored repositories of a container registry: every one of them,
+    or, if image_ids is given, only those specific ids. Returns the number of
+    images that failed to sync."""
+    h = rhnSQL.prepare(_QUERY_REGISTRY)
+    h.execute(id=registry_id)
+    registry = h.fetchone_dict()
+    if not registry:
+        systemExit(1, f"No such container registry: {registry_id}")
+
+    images = _query_images(registry_id, image_ids)
+
+    try:
+        candidates = _resolve_credentials(registry["uri"], registry["creds_id"])
+    except LookupError as error:
+        # Record every image as failed so an old success is not shown as fine.
+        for image in images:
+            _update_image_failed(image["id"], str(error))
+            _failure_line(image, error)
+        rhnSQL.commit()
+        return len(images)
+
+    failures = 0
+    for image in images:
+        keep = image["keep_previous_count"]
+        image_keep_previous = keep_previous if keep is None else keep
+
+        try:
+            for credentials in candidates:
+                result = _sync_image(
+                    registry["uri"],
+                    credentials,
+                    local_registry,
+                    image,
+                    image_keep_previous,
+                )
+                if (
+                    result.success
+                    or not credentials
+                    or not _is_auth_failure(result.error)
+                ):
+                    break
+            else:
+                result = SyncResult(
+                    False,
+                    image["tag"],
+                    error="No configured credentials grant access to this image",
+                )
+            _record_result(image, result)
+            failures += not result.success
+        except Exception as error:  # pylint: disable=broad-except
+            # One image must not stop the rest; drop its half-written rows.
+            rhnSQL.rollback()
+            failures += 1
+            message = f"Unexpected error: {error}"
+            _failure_line(image, message)
+            try:
+                _update_image_failed(image["id"], message)
+                rhnSQL.commit()
+            except Exception:  # pylint: disable=broad-except
+                # Best effort: must not mask the original problem.
+                rhnSQL.rollback()
+
+    return failures
+
+
+def main():
+    parser = OptionParser()
+    parser.add_option(
+        "--registry-id",
+        action="store",
+        type="int",
+        dest="registry_id",
+        help="Id of the container registry to sync.",
+    )
+    parser.add_option(
+        "--image-id",
+        action="append",
+        type="int",
+        dest="image_ids",
+        help="Id of a specific mirrored repository to sync (repeatable). "
+        "If omitted, every image of the registry is synced.",
+    )
+    parser.add_option(
+        "--local-registry",
+        action="store",
+        dest="local_registry",
+        default=DEFAULT_LOCAL_REGISTRY,
+        help="host:port of the local Uyuni-hosted registry to mirror into.",
+    )
+    parser.add_option(
+        "--keep-previous-count",
+        action="store",
+        type="int",
+        dest="keep_previous",
+        default=DEFAULT_KEEP_PREVIOUS_COUNT,
+        help="How many previous tags of a tracked series to keep locally in "
+        "addition to the newest one (default: %default).",
+    )
+    parser.add_option(
+        "--non-interactive",
+        action="store_true",
+        dest="non_interactive",
+        default=False,
+        help="Accepted for compatibility with the Taskomatic invocation; has no effect.",
+    )
+    options, _ = parser.parse_args()
+
+    if not options.registry_id:
+        systemExit(1, "--registry-id is required.")
+    if options.keep_previous < 0:
+        systemExit(1, "--keep-previous-count cannot be negative.")
+
+    rhnSQL.initDB()
+    try:
+        failures = sync_registry(
+            options.registry_id,
+            options.local_registry,
+            options.image_ids,
+            options.keep_previous,
+        )
+    finally:
+        rhnSQL.closeDB()
+
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
