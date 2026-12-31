@@ -30,6 +30,7 @@ import com.redhat.rhn.taskomatic.TaskomaticApi;
 import com.redhat.rhn.taskomatic.TaskomaticApiException;
 
 import com.suse.manager.webui.errors.NotFoundException;
+import com.suse.manager.webui.utils.gson.ContainerRegistryAutoSyncRequest;
 import com.suse.manager.webui.utils.gson.ContainerRegistryCreateRequest;
 import com.suse.manager.webui.utils.gson.ContainerRegistryImageRequest;
 import com.suse.manager.webui.utils.gson.ResultJson;
@@ -409,7 +410,10 @@ public class ContainerRegistryController {
             return result(res, ResultJson.error("not_found"), new TypeToken<>() { });
         }
 
-        Boolean autoSync = parseBody(req, Boolean.class);
+        Boolean autoSync = parseBody(req, ContainerRegistryAutoSyncRequest.class).getAutoSync();
+        if (autoSync == null) {
+            throw Spark.halt(HttpStatus.SC_BAD_REQUEST);
+        }
 
         ContainerRegistryImage found = image.get();
         found.setAutoSync(autoSync);

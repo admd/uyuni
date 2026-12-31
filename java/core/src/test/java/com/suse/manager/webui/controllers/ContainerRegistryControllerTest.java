@@ -15,6 +15,7 @@ package com.suse.manager.webui.controllers;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.redhat.rhn.domain.containerregistry.ContainerRegistry;
@@ -36,6 +37,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import spark.HaltException;
 import spark.Request;
 
 /**
@@ -188,7 +190,7 @@ public class ContainerRegistryControllerTest extends BaseControllerTestCase {
     public void testSetImageAutoSync() throws Exception {
         ContainerRegistryImage image = ContainerRegistryTestUtils.createImage(registry, "suse/kea", "5.2.1", "amd64");
 
-        Request request = SparkTestUtils.createMockRequestWithBody(AUTO_SYNC_URL, Map.of(), "true",
+        Request request = SparkTestUtils.createMockRequestWithBody(AUTO_SYNC_URL, Map.of(), "{\"autoSync\":true}",
                 registry.getId(), image.getId());
         JsonObject json = call(ContainerRegistryController.setImageAutoSync(request, response, user));
 
@@ -198,11 +200,22 @@ public class ContainerRegistryControllerTest extends BaseControllerTestCase {
     }
 
     @Test
+    public void testSetImageAutoSyncWithoutValueIsRejected() throws Exception {
+        ContainerRegistryImage image = ContainerRegistryTestUtils.createImage(registry, "suse/kea", "5.2.1", "amd64");
+
+        Request request = SparkTestUtils.createMockRequestWithBody(AUTO_SYNC_URL, Map.of(), "{}",
+                registry.getId(), image.getId());
+
+        assertThrows(HaltException.class,
+                () -> ContainerRegistryController.setImageAutoSync(request, response, user));
+    }
+
+    @Test
     public void testSetImageAutoSyncOfAnotherRegistryIsRejected() throws Exception {
         ContainerRegistry other = ContainerRegistryTestUtils.createRegistry("registry.other");
         ContainerRegistryImage image = ContainerRegistryTestUtils.createImage(other, "suse/kea", "5.2.1", "amd64");
 
-        Request request = SparkTestUtils.createMockRequestWithBody(AUTO_SYNC_URL, Map.of(), "true",
+        Request request = SparkTestUtils.createMockRequestWithBody(AUTO_SYNC_URL, Map.of(), "{\"autoSync\":true}",
                 registry.getId(), image.getId());
         JsonObject json = call(ContainerRegistryController.setImageAutoSync(request, response, user));
 
