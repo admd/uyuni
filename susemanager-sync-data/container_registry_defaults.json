@@ -1,0 +1,26 @@
+{
+  "registries": [
+    {
+      "label": "suse",
+      "uri": "registry.suse.com",
+      "isDefault": true,
+      "images": [
+        {
+          "repository": "suse/multi-linux-manager/5.1/x86_64/proxy-httpd",
+          "architectures": ["amd64"],
+          "tag": "5.1.5"
+        },
+        {
+          "repository": "suse/multi-linux-manager/5.2/x86_64/proxy-httpd",
+          "architectures": ["amd64"],
+          "tag": "5.2.0"
+        },
+        {
+          "repository": "suse/kea",
+          "architectures": ["amd64", "arm64", "ppc64le", "s390x"],
+          "tag": "3.0-30.17"
+        }
+      ]
+    }
+  ]
+}

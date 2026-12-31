@@ -1,0 +1,3 @@
+- Add container registries and a nightly job that mirrors selected
+  container images into the local registry
+- Add the containerregistry XML-RPC API namespace
