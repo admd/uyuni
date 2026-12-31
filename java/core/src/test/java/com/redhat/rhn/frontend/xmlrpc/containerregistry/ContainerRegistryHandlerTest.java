@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import com.redhat.rhn.common.hibernate.HibernateFactory;
 import com.redhat.rhn.domain.containerregistry.ContainerRegistry;
 import com.redhat.rhn.domain.containerregistry.ContainerRegistryImage;
 import com.redhat.rhn.frontend.xmlrpc.BaseHandlerTestCase;
@@ -177,6 +178,27 @@ public class ContainerRegistryHandlerTest extends BaseHandlerTestCase {
         assertFalse(image.isTrackLatest(), "a tag without a series cannot be tracked");
         assertNull(image.getTagPattern());
         assertNull(image.getKeepPreviousCount(), "a pinned image keeps no previous tags");
+    }
+
+    @Test
+    public void testAddedImagePersistsItsArchitectures() {
+        // Reading the arches back from the instance that created them proves
+        // nothing: setArches() builds the child rows in memory, so the test
+        // passes even when no cascade writes them, which left repositories with
+        // no architectures and the sync failing with "no architectures are
+        // selected". Flush and clear forces the rows to come from the database.
+        int ret = handler.create(admin, "registry.mgr", "registry.suse.com", null);
+        assertEquals(1, ret);
+
+        ret = handler.addImage(admin, "registry.mgr", "suse/kea", "3.0", List.of("amd64", "arm64"));
+        assertEquals(1, ret);
+
+        HibernateFactory.getSession().flush();
+        HibernateFactory.getSession().clear();
+
+        ContainerRegistryImage image = handler.listImages(admin, "registry.mgr").get(0);
+        assertEquals(Set.of("amd64", "arm64"), image.getArches(),
+                "the architecture rows must reach the database with the image");
     }
 
     @Test

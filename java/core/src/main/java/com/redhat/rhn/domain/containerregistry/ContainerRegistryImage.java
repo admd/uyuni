@@ -25,6 +25,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -182,14 +183,18 @@ public class ContainerRegistryImage extends BaseDomainHelper {
      * Hibernate delete and reinsert the whole collection whenever the image was
      * merged, which lost architectures.</p>
      *
-     * <p>There is deliberately no cascade: the rows are written because they are
-     * part of this association, and cascading a failed insert would re-persist
-     * the same children in a loop until the stack overflows, hiding the real
-     * database error.</p>
+     * <p>There must be a cascade, because the rows are created by {@link
+     * #setArches} as new, transient instances that hang off this association:
+     * without one they are never written and the repository ends up with no
+     * architectures at all, which the sync then reports as "no architectures are
+     * selected". It is {@code MERGE} and {@code PERSIST} rather than {@code ALL}
+     * so that a failing insert surfaces as its own database error instead of
+     * being retried through the remove path until the stack overflows.</p>
      *
      * @return the architecture rows
      */
-    @OneToMany(mappedBy = "image", fetch = FetchType.EAGER, orphanRemoval = true)
+    @OneToMany(mappedBy = "image", fetch = FetchType.EAGER, orphanRemoval = true,
+            cascade = { CascadeType.MERGE, CascadeType.PERSIST })
     public Set<ContainerRegistryImageArch> getArchEntries() {
         return archEntries;
     }

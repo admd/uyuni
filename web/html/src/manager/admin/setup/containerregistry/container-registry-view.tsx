@@ -45,6 +45,29 @@ const POLL_INTERVAL_MS = 5000;
 const SYNC_TIMEOUT_MS = 3 * 60 * 1000;
 
 /**
+ * Whether a scheduled synchronization has reached an image.
+ *
+ * A row that has never been synchronized carries a null lastSyncDate, so
+ * comparing it for equality against the value held before the request reports
+ * "unchanged" on the very first reload, before the job has had any chance to
+ * run. That reported a sync that never happened as finished. Every sync that
+ * does reach an image moves lastSyncDate forward, including a failed one, so a
+ * strictly later date is the only sound signal.
+ */
+const hasSyncConcluded = (image: any, baseline: number | null): boolean => {
+  const now = image.lastSyncDate;
+  if (now === null || now === undefined) {
+    // Nothing has recorded a sync for this image yet.
+    return false;
+  }
+  if (baseline === null || baseline === undefined) {
+    // Never synchronized before this request, so any recorded date is this run's.
+    return true;
+  }
+  return now > baseline;
+};
+
+/**
  * Order by a possibly missing numeric value, keeping rows without a value last
  * regardless of the direction. The shared Utils.sortByNumber compares raw
  * values, so nulls never move.
@@ -297,7 +320,7 @@ class ContainerRegistryView extends Component<Props, State> {
         // A sync is finished for an image once its lastSyncDate moved on.
         const remaining = Object.entries(syncingSince).filter(([id, since]) => {
           const image = images.find((candidate) => candidate.id === Number(id));
-          return image !== undefined && image.lastSyncDate === since;
+          return image !== undefined && !hasSyncConcluded(image, since);
         });
 
         if (remaining.length === 0) {
@@ -324,18 +347,32 @@ class ContainerRegistryView extends Component<Props, State> {
    * Report the outcome of the images this synchronization covered only. Other
    * rows that happen to be in a failed state are not this run's business, and
    * reporting them made a successful sync look like it had failed.
+   *
+   * An image with no recorded outcome is reported separately from a failure:
+   * the batch stopped before reaching it, which is not the same thing as the
+   * image having failed, and calling it a success would hide the difference.
    */
   reportSyncOutcome = (ids: number[]) => {
-    const failed = this.state.images.filter((image) => ids.includes(image.id) && image.lastSyncStatus === "failed");
-    if (failed.length === 0) {
+    const covered = this.state.images.filter((image) => ids.includes(image.id));
+    const failed = covered.filter((image) => image.lastSyncStatus === "failed");
+    const unreported = covered.filter((image) => image.lastSyncStatus !== "failed" && !image.lastSyncDate);
+
+    if (failed.length === 0 && unreported.length === 0) {
       this.showSuccess(t("Synchronization finished."));
       return;
     }
-    this.showErrors({
-      messages: failed.map(
-        (image) => `${image.repository} (${(image.arches ?? []).join(", ")}): ${image.errorMessage}`
-      ),
-    });
+
+    const messages = failed.map(
+      (image) => `${image.repository} (${(image.arches ?? []).join(", ")}): ${image.errorMessage}`
+    );
+    messages.push(
+      ...unreported.map((image) =>
+        t("{repository} was not synchronized. Check the task engine for the reason.", {
+          repository: image.repository,
+        })
+      )
+    );
+    this.showErrors({ messages });
   };
 
   clearMessages = () => {

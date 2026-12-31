@@ -12,6 +12,7 @@
  */
 package com.redhat.rhn.taskomatic.task;
 
+import com.redhat.rhn.common.RhnRuntimeException;
 import com.redhat.rhn.common.conf.Config;
 import com.redhat.rhn.common.conf.ConfigDefaults;
 import com.redhat.rhn.common.hibernate.HibernateFactory;
@@ -121,6 +122,16 @@ public class ContainerRegistrySyncTask extends RhnJavaJob {
         catch (JobExecutionException e) {
             notificationData = new ContainerRegistrySyncFailed(registryId, registryLabel, e.getMessage());
             log.error("Unable to sync container registry {}", registryId, e);
+        }
+        catch (RhnRuntimeException e) {
+            // The command could not be started at all, most likely because the
+            // sync script is missing or not executable. This surfaces as a
+            // RhnRuntimeException, not a JobExecutionException, so without this
+            // the failure would reach the scheduler before any notification was
+            // stored: the task would show as failed while the administrator saw
+            // nothing, and the run would look like it had succeeded silently.
+            notificationData = new ContainerRegistrySyncFailed(registryId, registryLabel, e.getMessage());
+            log.error("Unable to start the sync command for container registry {}", registryId, e);
         }
 
         // Registries are global, so there is no organization to scope the
