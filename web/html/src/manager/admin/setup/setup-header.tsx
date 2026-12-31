@@ -28,6 +28,11 @@ export const SetupHeader = () => {
       label: t("PAYG Connections"),
       url: "/rhn/manager/admin/setup/payg",
     },
+    {
+      id: "wizard-step-container-registries",
+      label: t("Container Registries"),
+      url: "/rhn/manager/admin/setup/containerregistry",
+    },
   ];
 
   return (
