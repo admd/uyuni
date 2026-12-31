@@ -30,6 +30,8 @@ public enum NotificationType implements Labeled {
     // Keep the alphabetical order
     CHANNEL_SYNC_FAILED(ChannelSyncFailed.class, ERROR, "channelsyncfailed"),
     CHANNEL_SYNC_FINISHED(ChannelSyncFinished.class, INFO, "channelsyncfinished"),
+    CONTAINER_REGISTRY_SYNC_FAILED(ContainerRegistrySyncFailed.class, ERROR, "containerregistrysyncfailed"),
+    CONTAINER_REGISTRY_SYNC_FINISHED(ContainerRegistrySyncFinished.class, INFO, "containerregistrysyncfinished"),
     CREATE_BOOTSTRAP_REPO_FAILED(CreateBootstrapRepoFailed.class, ERROR, "createbootstraprepofailed"),
     DISK_CHECK(DiskCheck.class, WARNING, "diskcheckwarning"),
     END_OF_LIFE_PERIOD(EndOfLifePeriod.class, WARNING, "endoflifeperiod"),

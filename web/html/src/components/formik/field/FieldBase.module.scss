@@ -11,7 +11,15 @@
   .fieldWrapper {
     display: flex;
     flex: 1 1 auto;
-    gap: 8px
+    gap: 8px;
+  }
+
+  .hint {
+    display: block;
+    margin-top: 5px;
+    color: $eos-bc-gray-700;
+    font-size: $font-size-small;
+    line-height: 1.4;
   }
 
   .helpBlock {

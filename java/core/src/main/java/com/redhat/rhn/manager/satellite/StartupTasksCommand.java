@@ -18,6 +18,7 @@
 package com.redhat.rhn.manager.satellite;
 
 import com.redhat.rhn.common.hibernate.HibernateFactory;
+import com.redhat.rhn.domain.containerregistry.ContainerRegistrySeeder;
 import com.redhat.rhn.domain.contentmgmt.ContentProjectFactory;
 import com.redhat.rhn.manager.BaseTransactionCommand;
 
@@ -47,6 +48,8 @@ public class StartupTasksCommand extends BaseTransactionCommand {
             if (numOfUpgradedTgts > 0) {
                 LOG.warn("Set {} stale Content Environment Targets to FAILED state", numOfUpgradedTgts);
             }
+
+            new ContainerRegistrySeeder().seed();
         }
         catch (Exception e) {
             LOG.error("Error when executing startup tasks", e);
