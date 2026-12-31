@@ -231,6 +231,10 @@ suseContentEnvironment             :: suseContentProject
 suseContentEnvironmentDiff         :: suseContentProject suseContentEnvironment rhnChannel
 suseContentEnvironmentTarget       :: suseContentEnvironment rhnChannel
 suseCredentials                    :: web_contact susePaygSshData
+suseContainerRegistry              :: suseCredentials
+suseContainerRegistryImage         :: suseContainerRegistry
+suseContainerRegistryImageArch     :: suseContainerRegistryImage
+suseContainerRegistryImageTag      :: suseContainerRegistryImage
 suseCloudRmtHost                   :: susePaygSshData
 suseCVEImageChannel                :: suseImageInfo rhnChannel
 suseCVEServerChannel               :: rhnServer rhnChannel
