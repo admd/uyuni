@@ -30,4 +30,7 @@ export type FieldProps<ValueType, MaybeProps> = Omit<FieldHookConfig<ValueType>,
     // TODO: Rename to fieldClass once everything is done
     /** CSS class to use for the <div> element wrapping the field input part, overrides `divClass` set on the `Form` */
     divClass?: string;
+
+    /** Help text rendered below the input. */
+    hint?: React.ReactNode;
   };

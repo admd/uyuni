@@ -141,6 +141,7 @@ const AllFieldTypesComponent = () => {
               label="Text Field"
               required
               validate={(value) => (value.length < 2 ? "Minimum 2 characters" : "")}
+              hint="Help text rendered below the input."
             />
 
             <Field name="checkbox" label="Checkbox" as={Field.Check} />
